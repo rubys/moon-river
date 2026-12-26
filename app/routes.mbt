@@ -22,6 +22,7 @@ pub fn Site::handle(
       } else {
         plain(403, "Access to this page is forbidden.")
       }
+    Invalid(why) => plain(422, why)
     @web.BadRequest(what) => plain(400, "Bad request: \{what}")
     e => {
       println("\{request.meth} \{request.path}: \{e}")
@@ -64,9 +65,11 @@ fn Site::route(
     notice: request.notice(),
     font_size: None,
     cable: self.cable_url(request),
+    origin: origin(request),
     body: @web.Html::empty(),
   }
   self.allow(rule(request.meth, parts), access)
+  let get = name => request.params.get(name)
   let form = () => request.params.expect("studio")
   if self.read_only && request.meth != "GET" {
     return self.redirect(
@@ -76,6 +79,24 @@ fn Site::route(
   }
   match (request.meth, parts) {
     ("GET", ["up"]) => { response: @web.Response::text("ok"), broadcasts: [], }
+    ("GET", ["scores", judge, "heatlist"]) =>
+      self.heatlist(page, id_of(judge), get("style")).answer(self)
+    ("GET", ["scores", judge, "heatlist", "qrcode"]) =>
+      self.heatlist_qrcode(page, id_of(judge), get("style"))
+    ("POST", ["scores", judge, "sort"]) =>
+      self.judge_setting(id_of(judge), get("style"), judge => {
+        ..judge,
+        sort: get("sort"),
+      })
+    ("POST", ["people", judge, "show_assignments"]) => {
+      guard get("show") is Some(show) else {
+        raise @web.BadRequest("show is missing")
+      }
+      self.judge_setting(id_of(judge), get("style"), judge => {
+        ..judge,
+        show_assignments: show,
+      })
+    }
     ("GET", ["studios"]) => self.studios_index(page).answer(self)
     ("GET", ["studios", "new"]) => self.studio_new(page).answer(self)
     ("POST", ["studios"]) => self.studio_create(page, form())

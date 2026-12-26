@@ -91,3 +91,13 @@ fn button_to(
   out.raw("</form>")
   out.html()
 }
+
+///|
+/// A setting sent along with a form. One that isn't set is sent empty.
+fn hidden_setting(name : String, value : String?) -> @web.Html {
+  @web.tag("input", [
+    ("type", Some("hidden")),
+    ("name", Some(name)),
+    ("value", Some(value.unwrap_or(""))),
+  ])
+}

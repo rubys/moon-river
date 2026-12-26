@@ -24,3 +24,26 @@ fn downcase(s : String) -> String {
   }
   out.to_string()
 }
+
+///|
+/// `Person#display_name`: names are kept as "Last, First" and shown as First Last.
+fn display_name(name : String) -> String {
+  let parts = name
+    .split(",")
+    .to_array()
+    .mapi((i, p) => {
+      if i == 0 {
+        p.to_owned()
+      } else {
+        p.trim_start(chars=" \t\r\n").to_owned()
+      }
+    })
+  while parts is [.., ""] {
+    ignore(parts.pop())
+  }
+  if parts is [first, .. rest] {
+    [..rest.to_owned(), first].join(" ")
+  } else {
+    ""
+  }
+}

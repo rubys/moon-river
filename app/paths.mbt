@@ -79,3 +79,62 @@ fn Site::root_path(self : Site) -> String {
     self.root
   }
 }
+
+///|
+/// `?a=1&b=2` from those that are there, encoded as Rails does.
+fn query_text(pairs : Array[(String, String?)]) -> String {
+  let parts = pairs.filter_map(p => {
+    p.1.map(v => "\{p.0}=\{@web.percent(v).replace_all(old="%20", new="+")}")
+  })
+  if parts.is_empty() {
+    ""
+  } else {
+    "?\{parts.join("&")}"
+  }
+}
+
+///|
+fn Site::heatlist_path(
+  self : Site,
+  judge : Int64,
+  style : String?,
+  sort? : String,
+) -> String {
+  "\{self.root}/scores/\{judge}/heatlist\{query_text([("sort", sort), ("style", style)])}"
+}
+
+///|
+fn Site::heatlist_qrcode_path(
+  self : Site,
+  judge : Int64,
+  style : String?,
+) -> String {
+  "\{self.root}/scores/\{judge}/heatlist/qrcode\{query_text([("style", style)])}"
+}
+
+///|
+fn Site::sort_scores_path(self : Site, judge : Int64) -> String {
+  "\{self.root}/scores/\{judge}/sort"
+}
+
+///|
+fn Site::show_assignments_path(self : Site, judge : Int64) -> String {
+  "\{self.root}/people/\{judge}/show_assignments"
+}
+
+///|
+/// Where a judge scores a heat, or its first dance if it has several. In the `recordings` style,
+/// where they record what they have to say.
+fn Site::listed_heat_path(
+  self : Site,
+  list : Heatlist,
+  heat : Placed,
+) -> String {
+  let slot = if heat.category == "Multi" { "/1" } else { "" }
+  let at = "\{list.judge.id}/heat/\{number_text(heat.number)}\{slot}"
+  if list.style == Some("recordings") {
+    "\{self.root}/recordings/\{at}"
+  } else {
+    "\{self.root}/scores/\{at}\{query_text([("style", list.style)])}"
+  }
+}

@@ -63,6 +63,12 @@ pub(all) suberror NotFound {
 }
 
 ///|
+/// What was asked can't be saved (422).
+pub(all) suberror Invalid {
+  Invalid(String)
+}
+
+///|
 /// The event itself: `events` has one row.
 fn Site::event(self : Site) -> @rows.Event raise {
   match @rows.first(self.db, "", []) {

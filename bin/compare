@@ -177,6 +177,7 @@ check = lambda do |run|
         live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
         note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live
         next unless [200, 422].include?(rails['status'])
+        next if rails['body'].empty? # it raised, and only its status is known
         next lock.synchronize { counts[:meant] += 1 } if q['differs']
         theirs, mine = dom(rails['body']), dom(res.body.force_encoding('utf-8'))
         note.('page', theirs, mine) if theirs != mine

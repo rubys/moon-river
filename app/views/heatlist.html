@@ -1,0 +1,78 @@
+<%! heatlist(site : Site, page : Page, list : Heatlist) %>
+<div class="mx-auto w-full md:w-2/3">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box<%= if list.help { " block" } else { "" } %>">
+    <li>Be sure to do a dry run before the event.
+<% if list.style == Some("recordings") { %>
+    <li>Students can later visit the studio, scan a QRCode, and hear these comments for themselves.
+<% } else { %>
+    <li>While entering comments, the input area will have a <span class="bg-yellow-200 p-1">yellow</span> background until
+    the data is sent to the server.  Pressing ESC, tabbing to the next field, clicking outside the box,
+    or waiting 10 seconds will cause the data to be sent and the yellow background removed.
+    <li>Even if you are planning on having judges enter scores in realtime during the application, it is best to print out paper copies in case of application or network failures.
+<% } %>
+<% if !list.unassigned.is_empty() { %>
+    <li class="text-red-600">Heats with unassigned couples are shown in red. This may be because scores were entered before assigning heats to judges. If the event hasn't started yet, remove the scores, reset assignments, and reassign judges.
+<% } %>
+  </ul>
+  </div>
+
+  <h1 class="font-bold text-4xl"><a href="<%= site.person_path(list.judge.id) %>"><%= display_name(list.judge.name) %></a></h1>
+
+  <div class="float-right w-60" title="<%= list.url %>">
+  <img src="<%= site.heatlist_qrcode_path(list.judge.id, list.style) %>" alt="QR Code" class="w-full">
+
+  <% if list.style != Some("emcee") { %>
+  <h2 class="mt-12 font-bold text-2xl">Sort order</h2>
+  <form method="post" data-controller="auto-submit" action="<%= site.sort_scores_path(list.judge.id) %>">
+    <%= hidden_setting("style", list.style) %>
+    <%= hidden_setting("show", Some(list.settings.show_assignments)) %>
+    <%= choice("sort", "back", "Back Number", list.settings.sort is (None | Some("back"))) %>
+    <%= choice("sort", "level", "Level", list.settings.sort == Some("level")) %>
+  </form>
+
+  <% if list.assigned { %>
+  <h2 class="mt-12 font-bold text-2xl">Show assignments</h2>
+  <form method="post" data-controller="auto-submit" action="<%= site.show_assignments_path(list.judge.id) %>">
+    <%= hidden_setting("style", list.style) %>
+    <%= hidden_setting("sort", list.settings.sort) %>
+    <%= choice("show", "first", "First", list.settings.show_assignments == "first") %>
+    <%= choice("show", "only", "Only", list.settings.show_assignments == "only") %>
+    <%= choice("show", "mixed", "In Sort Order", list.settings.show_assignments == "mixed") %>
+  </form>
+  <% } %>
+  <% } %>
+  </div>
+
+  <% if !list.unassigned.is_empty() { %>
+  <p class="mt-4 text-red-500">Unassigned couples in heats: <%= list.unassigned.map(number_text).join(", ") %></p>
+  <% } %>
+
+  <table>
+    <tbody>
+      <% for line in list.lines { %>
+        <% match line { %>
+        <% Heading(name, color~) => { %>
+        <tr class="text-<%= color %>">
+          <td colspan="2" class="py-4 text-xl"><%= name %></td>
+        </tr>
+        <% } %>
+        <% Heat(listed, color~, incomplete~) => { %>
+        <% let link = site.listed_heat_path(list, listed.heat) %>
+        <tr id="heat_<%= listed.id %>" class="text-<%= color %>">
+          <td><a href="<%= link %>"><%= number_text(listed.heat.number) %></a></td>
+          <td><a href="<%= link %>"><%= listed.label %></a>
+          <% if incomplete { %>
+          <span class="text-black">*</span>
+          <% } %>
+          </td>
+        </tr>
+        <% } %>
+        <% } %>
+      <% } %>
+    </tbody>
+  </table>
+</div>

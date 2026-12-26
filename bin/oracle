@@ -43,3 +43,40 @@ File.write(File.join(here, 'app/lower.mbt'), <<~MBT)
   ///|
   let small_letters = #{quote.(capitals.map(&:downcase).join)}
 MBT
+
+# QR codes, as rqrcode draws them: for each length, the code's size and a sum over its squares.
+require 'rqrcode'
+address = 'https://smooth.fly.dev/showcase/2025/boston/scores/17/heatlist?style=radio&é='
+codes = ([3, 13, 14, 30, 45, 57, 58, 80, 97, 118, 119, 160, 200, 250, 300, 380]).map do |length|
+  text = (address * 6).byteslice(0, length).scrub('~')
+  code = RQRCode::QRCode.new(text, mode: :byte_8bit).qrcode
+  sum = 7
+  code.modules.flatten.each { |dark| sum = (sum * 31 + (dark ? 1 : 0)) % 1_000_003 }
+  "    (#{quote.(text)}, #{code.module_count}, #{sum}),"
+end
+File.write(File.join(here, 'qr/qr_test.mbt'), <<~MBT)
+  // Written by bin/oracle, from what the rqrcode gem draws.
+
+  ///|
+  test "QR codes are the ones showcase draws" {
+    for t in [
+  #{codes.join("\n")}
+    ] {
+      let (text, size, sum) = t
+      guard @qr.encode(text) is Some(code) else { fail("too long: \\{text}") }
+      assert_eq(code.size, size)
+      let mut mine = 7
+      for row in 0..<size {
+        for col in 0..<size {
+          mine = (mine * 31 + (if code.at(row, col) { 1 } else { 0 })) % 1_000_003
+        }
+      }
+      assert_eq((text.length(), mine), (text.length(), sum))
+    }
+  }
+
+  ///|
+  test "text that's too long for a QR code is refused" {
+    assert_true(@qr.encode("x".repeat(400)) is None)
+  }
+MBT

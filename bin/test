@@ -10,7 +10,7 @@ check() { name=$1; shift; "$@" >"$logs/$name" 2>&1; echo $? >"$logs/$name.exit";
 # These two use moon, which lets one run at a time.
 { check native bin/moon test --target native --release
   check javascript env NODE_OPTIONS="--import $PWD/offline/web/preload.mjs" bin/moon test --target js --release offline; } &
-check compare bin/compare --workers 4 studios -- $(bin/sample) &
+check compare bin/compare --workers 4 studios heatlist -- $(bin/sample) &
 { check access bin/compare-access "$event"
   check browser node test/studios.mjs "$event"; } &
 check offline node test/offline.mjs &

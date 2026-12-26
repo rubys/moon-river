@@ -1,0 +1,5 @@
+<%! choice(name : String, value : String, text : String, chosen : Bool) %>
+<div>
+  <%= @web.tag("input", [("type", Some("radio")), ("name", Some(name)), ("value", Some(value)), ("checked", if chosen { Some("") } else { None })]) %>
+  <span><%= text %></span>
+</div>

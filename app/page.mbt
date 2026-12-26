@@ -5,6 +5,8 @@ priv struct Page {
   font_size : String?
   /// Where the page connects for live updates.
   cable : String
+  /// The scheme and host the browser asked: https://smooth.fly.dev
+  origin : String
   body : @web.Html
 }
 
@@ -28,14 +30,15 @@ fn Page::answer(self : Page, site : Site, status~ : Int32 = 200) -> Answer {
 fn Site::redirect(
   self : Site,
   to : String,
-  notice~ : String,
+  notice? : String,
   status~ : Int32 = 302,
 ) -> Answer {
+  let response = @web.Response::redirect(to, status~)
   {
-    response: @web.Response::redirect(to, status~).with_notice(
-      notice,
-      root=self.root,
-    ),
+    response: match notice {
+      Some(text) => response.with_notice(text, root=self.root)
+      None => response
+    },
     broadcasts: [],
   }
 }
@@ -59,20 +62,24 @@ fn Site::body_attributes(self : Site) -> Array[(String, String?)] {
 }
 
 ///|
-/// The WebSocket for live updates, which Navigator answers. The page's scripts want a whole URL.
-fn Site::cable_url(self : Site, request : @web.Request) -> String {
+/// Where the browser asked, through Navigator or not: `https://` and the host.
+fn origin(request : @web.Request) -> String {
   let last = name => {
     request
     .header(name)
     .map(v => @web.strip(v.split(",").last().unwrap_or("").to_owned()))
   }
-  let scheme = if last("x-forwarded-proto") == Some("https") {
-    "wss"
-  } else {
-    "ws"
-  }
+  let scheme = last("x-forwarded-proto").unwrap_or("http")
   let host = last("x-forwarded-host").unwrap_or(
     request.header("host").unwrap_or(""),
   )
-  "\{scheme}://\{host}\{self.cable.unwrap_or("\{self.root}/cable")}"
+  "\{scheme}://\{host}"
+}
+
+///|
+/// The WebSocket for live updates, which Navigator answers. The page's scripts want a whole URL.
+fn Site::cable_url(self : Site, request : @web.Request) -> String {
+  // http and https become ws and wss.
+  let at = origin(request).strip_prefix("http").unwrap_or("").to_owned()
+  "ws\{at}\{self.cable.unwrap_or("\{self.root}/cable")}"
 }

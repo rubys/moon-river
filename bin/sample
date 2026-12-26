@@ -3,7 +3,7 @@
 # routine runs; a full run over every live database is for now and then.
 #
 #   bin/sample [--extra N] [--seed S] [--why] [--all]
-#   bin/compare studios $(bin/sample)
+#   bin/compare studios -- $(bin/sample)
 #
 # Each feature below (finals, four-part solos, rotating ballrooms, ...) is covered by the smallest
 # live database that has it, so the run stays quick. N more databases (default 2) are drawn at
@@ -79,6 +79,18 @@ FEATURES = {
   'start times' => '(SELECT heat_length > 0 FROM events)',
   'feedback' => '(SELECT count(*) FROM feedbacks)',
   'a current heat' => '(SELECT current_heat IS NOT NULL FROM events)',
+  # Judges' heat lists.
+  'a judge who takes some solos' => "(SELECT count(*) FROM judges WHERE lower(review_solos) IN ('none', 'even', 'odd'))",
+  'a judge who sorts by level' => "(SELECT count(*) FROM judges WHERE sort = 'level')",
+  'a judge who sees only their own' => "(SELECT count(*) FROM judges WHERE show_assignments <> 'first')",
+  'assigned judges with scores' => '(SELECT assign_judges > 0 FROM events) AND (SELECT count(*) FROM scores)',
+  'couples without a judge' => "(SELECT assign_judges > 0 FROM events) AND (SELECT count(*) FROM heats WHERE number > 0 AND category IN ('Open', 'Closed') AND id NOT IN (SELECT heat_id FROM scores)) AND (SELECT count(*) FROM scores)",
+  'solos to two dances' => '(SELECT count(*) FROM solos WHERE combo_dance_id IS NOT NULL)',
+  'solos in a category of their own' => '(SELECT count(*) FROM solos WHERE category_override_id IS NOT NULL)',
+  'categories in parts' => '(SELECT count(*) FROM cat_extensions WHERE start_heat IS NOT NULL)',
+  'dances made by a split' => '(SELECT count(*) FROM heats JOIN dances ON dances.id = dance_id WHERE "order" < 0 AND number > 0)',
+  'professionals dancing together' => "(SELECT count(*) FROM categories WHERE pro)",
+  'heats outside the agenda' => "(SELECT count(*) FROM heats JOIN dances ON dances.id = dance_id WHERE number > 0 AND category = 'Closed' AND closed_category_id IS NULL)",
   # Studios.
   'paired studios' => '(SELECT count(*) FROM studio_pairs)',
   'a studio with its own prices' => '(SELECT count(*) FROM studios WHERE heat_cost IS NOT NULL)',
