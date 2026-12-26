@@ -321,6 +321,10 @@ pub fn parse_multipart(
 /// The fields of a JSON object, as text. Those that are null are left out, and so are lists and
 /// objects: no page sends any.
 fn parse_json(body : Bytes) -> Array[(String, String)] raise BadRequest {
+  // A script that only asks for something again says it's sending JSON, and sends nothing.
+  if body.is_empty() {
+    return []
+  }
   let parsed = @json.parse(@utf8.decode_lossy(body)) catch {
     _ => raise BadRequest("the JSON can't be read")
   }

@@ -17,6 +17,8 @@ pub(all) struct Site {
   cable : String?
   region : Region?
   read_only : Bool
+  /// Where uploaded files are kept: RAILS_STORAGE.
+  storage : String?
   /// A random order for so many couples: each one's place, once.
   deal : (Int32) -> Array[Int32]
   auth : Auth?
@@ -49,6 +51,15 @@ pub(all) struct Broadcast {
 ///|
 pub fn Broadcast::markup(self : Broadcast) -> String {
   "<turbo-stream action=\"\{self.action}\" target=\"\{self.target}\">\n  <template>\n    \{self.content.text()}\n  </template>\n</turbo-stream>\n"
+}
+
+///|
+/// The update as the answer to a page that asked for it.
+fn Broadcast::response(self : Broadcast) -> @web.Response {
+  {
+    ..@web.Response::text(self.markup()),
+    headers: [("Content-Type", "text/vnd.turbo-stream.html; charset=utf-8")],
+  }
 }
 
 ///|

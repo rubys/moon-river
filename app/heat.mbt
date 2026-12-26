@@ -373,7 +373,7 @@ fn Site::heat(
     next,
   }
   let body = heat_page(self, page, heat, solos)
-  let answer = { ..page, body, bare: true, }.answer(self)
+  let answer = { ..page, body, bare: true, main: "mx-0 px-5", }.answer(self)
   if ranking is Some({ scored: true, .. }) {
     { ..answer, broadcasts: [self.score_update()], }
   } else {

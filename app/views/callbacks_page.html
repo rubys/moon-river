@@ -1,0 +1,25 @@
+<%! callbacks_page(site : Site, page : Page, event : @rows.Event, action : String, updated : String?, list : Array[Callbacks]) %>
+<div class="mx-auto md:w-5/6 w-full flex">
+  <div class="mx-auto">
+    <% if action == site.callbacks_path(false) { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box" style="display: none;">
+        <li>This page shows callback determination for scrutineering heats (semi-finals and finals).</li>
+        <li>Callbacks are calculated based on judge marks. Dancers with the most marks advance to the next round.</li>
+        <li>Entries with green highlighting were called back to finals.</li>
+        <li>The number of callbacks is determined by the event settings or dance configuration.</li>
+        <li>Judges may use simple marks (checks) or ranked scoring depending on the scoring system configured.</li>
+        <li>Page updates automatically when judges enter new scores during the event.</li>
+      </ul>
+    </div>
+    <% } %>
+    <%= notice(page) %>
+    <%= live("live-scores-\{site.name}") %>
+    <span data-controller="live-scores" action="<%= action %>">
+      <span class="hidden" id="last-score-update"><%= updated %></span>
+    </span>
+    <%= callbacks_list(site, event, list) %>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.multis_path() %>">Back to Multi Scores</a>
+  </div>
+</div>

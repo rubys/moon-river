@@ -21,7 +21,12 @@ priv enum Rule {
 /// Everything is for staff unless it's listed here.
 fn rule(meth : String, parts : Array[String]) -> Rule raise {
   match (meth, parts) {
-    ("GET", ["up"]) => Anyone
+    (
+      "GET",
+      ["up"]
+      | ["public" | "event", "counter"]
+      | ["public", "counter-art", _],
+    ) => Anyone
     ("GET", ["studios"]) => Owners(None)
     ("GET", ["studios", "new"]) => Staff
     ("GET", ["studios", id]) => Owners(Some(id_of(id)))
@@ -32,7 +37,11 @@ fn rule(meth : String, parts : Array[String]) -> Rule raise {
 ///|
 /// Whether a path can be seen without signing in, so the server knows not to ask.
 pub fn Site::is_public(self : Site, path : String) -> Bool {
-  path == "\{self.root}/up"
+  match path.strip_prefix(self.root) {
+    Some("/up" | "/public/counter" | "/event/counter") => true
+    Some(rest) => rest.has_prefix("/public/counter-art/")
+    None => false
+  }
 }
 
 ///|

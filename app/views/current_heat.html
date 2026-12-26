@@ -1,0 +1,17 @@
+<%! current_heat(changed : String?, number : Int64, dance : String, couples : Array[(Int64?, String)]) %>
+<span id="current-heat" data-last-update="<%= changed %>">
+  <span class="counter-number"><%= number %></span>
+  <% if number > 0 { %>
+  <span class="counter-details" style="display:none">
+    <span class="counter-dance"><%= dance %></span>
+    <span class="counter-couples">
+    <% for c in couples { %>
+      <span class="counter-couple">
+        <% if c.0 is Some(back) { %><span class="counter-back"><%= back %></span><% } %>
+        <%= c.1 %>
+      </span>
+    <% } %>
+    </span>
+  </span>
+  <% } %>
+</span>

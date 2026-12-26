@@ -1,0 +1,38 @@
+<%! callbacks_list(site : Site, event : @rows.Event, list : Array[Callbacks]) %>
+<div id="callbacks-scores">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Callback Determination</h1>
+  <% let (first, second) = partners(event) %>
+  <% for dance in list { %>
+  <h2 class="font-bold pt-4 text-2xl pb-5"><%= dance.name %></h2>
+  <table class="mb-8">
+    <thead>
+      <tr>
+        <% for name in ["Callbacks", first, second, "Status", "Judges"] { %>
+        <th class="row-head"><%= name %></th>
+        <% } %>
+      </tr>
+    </thead>
+    <tbody>
+    <% for c in dance.couples { %>
+      <tr class="<%= if c.on { "bg-green-50" } else { "" } %>">
+        <td class="row-main text-right"><%= c.votes %></td>
+        <% for person in c.couple.names(event) { %>
+        <td class="row-main"><a href="<%= site.person_path(person.id) %>"><%= display_name(person.name) %></a></td>
+        <% } %>
+        <td class="row-main">
+          <% if c.on { %>
+          <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">✓ Called Back</span>
+          <% } else { %>
+          <span class="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">Not Called</span>
+          <% } %>
+        </td>
+        <td class="row-main text-sm"><%= c.judges.join(", ") %></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  <% } %>
+  <% if list.is_empty() { %>
+  <p class="my-8">No callback scores entered yet.</p>
+  <% } %>
+</div>

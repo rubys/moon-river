@@ -78,6 +78,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
       shuffled
     },
     read_only: env("SHOWCASE_READONLY") is Some(_),
+    storage: env("RAILS_STORAGE"),
     auth,
   }
   (site, volume)
@@ -211,13 +212,27 @@ async fn main {
       headers[name.to_string().to_lower()] = value
     }
     let answer = answer(site, logins, request, path, headers, body)
+    // Such as a picture that was never copied to this machine.
+    let missing = answer.response.file is Some(file) && !@fs.exists(file)
+    let answer = if missing {
+      { ..answer, response: @web.Response::text("Not found", status=404), }
+    } else {
+      answer
+    }
     let out : Map[@http.CaseInsensitiveString, String] = Map([])
     for h in answer.response.headers {
       out[h.0] = h.1
     }
     conn.send_response(answer.response.status, "", extra_headers=out)
     if !(request.meth is Head) {
-      conn.write_string(answer.response.body)
+      match answer.response.file {
+        Some(file) => {
+          let f = @fs.open(file, mode=ReadOnly)
+          defer f.close()
+          conn.write_reader(f)
+        }
+        None => conn.write_string(answer.response.body)
+      }
     }
     conn.end_response()
     if broadcast_url is Some(url) {

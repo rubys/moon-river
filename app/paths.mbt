@@ -180,3 +180,18 @@ fn Site::listed_heat_path(
     "\{self.root}/scores/\{at}\{query_text([("style", list.style)])}"
   }
 }
+
+///|
+fn Site::callbacks_path(self : Site, details : Bool) -> String {
+  "\{self.root}/scores/\{if details { "details/" } else { "" }}callbacks"
+}
+
+///|
+fn Site::multis_path(self : Site) -> String {
+  "\{self.root}/scores/multis"
+}
+
+///|
+fn Site::counter_art_path(self : Site, art : Art) -> String {
+  "\{self.root}/public/counter-art/\{art.key}"
+}

@@ -207,6 +207,7 @@ fn Site::heatlist_qrcode(
         ("Cache-Control", "public, max-age=31536000, immutable"),
       ],
       body: code.svg(),
+      file: None,
     },
     broadcasts: [],
   }

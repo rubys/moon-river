@@ -411,9 +411,12 @@ fn Site::update_rank(
     target: "rank-heat-container",
     content: heat_ranks(self, judge.id, self.event(), slot, ranking, false),
   }
-  let response = {
-    ..@web.Response::text(update.markup()),
-    headers: [("Content-Type", "text/vnd.turbo-stream.html; charset=utf-8")],
+  {
+    response: update.response(),
+    broadcasts: if scored {
+      [self.score_update()]
+    } else {
+      []
+    },
   }
-  { response, broadcasts: if scored { [self.score_update()] } else { [] }, }
 }

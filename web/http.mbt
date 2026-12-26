@@ -82,6 +82,8 @@ pub(all) struct Response {
   status : Int32
   headers : Array[(String, String)]
   body : String
+  /// A file to send in place of `body`.
+  file : String?
 }
 
 ///|
@@ -90,12 +92,18 @@ pub fn Response::html(body : Html, status~ : Int32 = 200) -> Response {
     status,
     headers: [("Content-Type", "text/html; charset=utf-8")],
     body: body.text(),
+    file: None,
   }
 }
 
 ///|
 pub fn Response::text(body : String, status~ : Int32 = 200) -> Response {
-  { status, headers: [("Content-Type", "text/plain; charset=utf-8")], body, }
+  {
+    status,
+    headers: [("Content-Type", "text/plain; charset=utf-8")],
+    body,
+    file: None,
+  }
 }
 
 ///|
@@ -104,6 +112,17 @@ pub fn Response::json(body : String, status~ : Int32 = 200) -> Response {
     status,
     headers: [("Content-Type", "application/json; charset=utf-8")],
     body,
+    file: None,
+  }
+}
+
+///|
+pub fn Response::file(file : String, kind : String) -> Response {
+  {
+    status: 200,
+    headers: [("Content-Type", kind)],
+    body: "",
+    file: Some(file),
   }
 }
 
@@ -113,6 +132,7 @@ pub fn Response::redirect(to : String, status~ : Int32 = 302) -> Response {
     status,
     headers: [("Location", to), ("Content-Type", "text/html; charset=utf-8")],
     body: "",
+    file: None,
   }
 }
 

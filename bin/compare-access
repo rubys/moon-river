@@ -66,7 +66,7 @@ end
 judge = run.(db, "SELECT id FROM people WHERE type = 'Judge' ORDER BY id LIMIT 1").dig(0, 0)
 heat = run.(db, 'SELECT min(cast(number AS integer)) FROM heats WHERE number > 0 AND number = cast(number AS integer)').dig(0, 0)
 judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/scores/#{judge}/heat/#{heat}"], *%w[post post-feedback update-rank].map { |to| ['POST', "/scores/#{judge}/#{to}"] }] : []
-routes = [%w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+routes = [%w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

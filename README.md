@@ -16,7 +16,8 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Offline scoring | the sync, on a stand-in page; joining it to the judging pages comes after callbacks and the counter |
+| Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
+| Offline scoring | the sync, on a stand-in page; joining it to the judging pages is next |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -37,7 +38,7 @@ then open http://127.0.0.1:3000/studios. **That changes the event's real databas
 
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
-`TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`. It listens on
+`RAILS_STORAGE`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`. It listens on
 127.0.0.1 only, and asks for a password unless it's given `--no-login`.
 
 ## Checking
@@ -50,6 +51,8 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
+| `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
+| `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `node test/offline.mjs` | scoring with the network gone, silent, or losing answers |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 
@@ -88,6 +91,7 @@ Meant, and allowed for in the comparison:
 Not done yet:
 
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
+- A film behind the counter is sent whole. Safari asks for parts and won't play it. (Phase 5, with songs.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
 
@@ -111,6 +115,15 @@ Not changed:
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
 - A solo without dancers shows `[]` for its names. Here it's blank.
+- The callbacks page goes by a dance's name, so when a competition is split, which gives the parts the same
+  name, only the last is listed. Here all are, with the heat and, if they share it, the part's name. Three live
+  events have such dances.
+- It also writes heat 12 as 12.0, and lists the judges in no set order.
+- A picture behind the counter doesn't show if its file name has a `)`. Seven live events have one. Here the
+  address doesn't have the name in it.
+- On the counter, a formation whose solo has no lead or follow starts with "&".
+- An event can't be saved while its counter picture is of a kind no longer accepted. Sydney's in 2023 is a
+  Photoshop file, so starting a heat does nothing there. Here it works.
 - Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
 
 ## Different on purpose

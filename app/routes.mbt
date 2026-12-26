@@ -83,6 +83,7 @@ fn Site::route(
     cable: self.cable_url(request),
     origin: origin(request),
     bare: false,
+    main: "container mx-auto mt-28 px-5 flex",
     body: @web.Html::empty(),
   }
   self.allow(rule(request.meth, parts), access)
@@ -104,6 +105,16 @@ fn Site::route(
   }
   match (request.meth, parts) {
     ("GET", ["up"]) => { response: @web.Response::text("ok"), broadcasts: [], }
+    ("GET", ["public" | "event", "counter"]) =>
+      self.counter(page, get("layout"), get("names")).answer(self)
+    ("GET", ["public", "counter-art", key]) => self.counter_art(key)
+    ("POST", ["event", "start_heat"]) => self.start_heat(get("heat"))
+    ("GET", ["scores", "callbacks"]) =>
+      self.callbacks_page(page, get("details") == Some("true")).answer(self)
+    ("GET", ["scores", "details", "callbacks"]) =>
+      self.callbacks_page(page, true).answer(self)
+    ("POST", ["scores", "callbacks"] | ["scores", "details", "callbacks"]) =>
+      self.callbacks_again()
     ("GET", ["scores", judge, "heatlist"]) =>
       self.heatlist(page, id_of(judge), get("style")).answer(self)
     ("GET", ["scores", judge, "heatlist", "qrcode"]) =>

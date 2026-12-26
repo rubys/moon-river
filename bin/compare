@@ -48,8 +48,12 @@ class Area
 
   def sql(query) = IO.popen(['sqlite3', '-readonly', '-separator', "\t", db, query], err: File::NULL, &:read).lines.map { |l| l.chomp.split("\t", -1) }
   def ids(query) = sql(query).map { |r| r[0].to_i }
+  # `mask`: [pattern, replacement]s for what's meant to be written differently.
+  # `unordered`: a pattern whose second group is a list of names that Rails has in no set order.
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
+  # Anything else. (Areas see this script's own variables, and `requests` is one.)
+  def ask(**request) = @requests << request
   # Changes the copies of the event before anything is asked, for what no event has yet.
   # (An old schema may not have the column. Those aren't compared.)
   def prepare(query)
@@ -198,7 +202,7 @@ check = lambda do |run|
           note.('data', theirs, mine) if theirs != mine
           next
         end
-        theirs, mine = dom(rails['body']), dom(res.body.force_encoding('utf-8'))
+        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }) }
         note.('page', theirs, mine) if theirs != mine
       end
     end

@@ -75,5 +75,9 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 - Two areas on the same copies went wrong again, now because one changes settings. One area at a time.
 - Comparing answers doesn't show that the page works: the scripts copied here were from an older build than
   the pages. A browser test drags, types and clicks, then looks in the database. `bin/assets` builds them.
+- **Callbacks and the counter** took one pass, and the sample found the one difference that mattered: the page
+  asks for itself again with an empty body that it says is JSON, which was refused here (400). Nobody would
+  have seen an error, only a page that didn't update. A test through the real Navigator now covers it.
+- Most of what all live events added was in the names of pictures and formations. All of it was showcase's.
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
   readings of what Rails does.
