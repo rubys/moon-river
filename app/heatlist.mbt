@@ -164,7 +164,7 @@ fn Site::heatlist(
   let mut last = None
   for listed in listed_heats(self.db, event.heat_range_cat == Some(1)) {
     let n = listed.heat.number
-    let some_scored = scored_here(scored, n)
+    let some_scored = scored.contains(n)
     let missed = if by_assignment {
       empty.contains(n)
     } else {
@@ -212,13 +212,6 @@ fn Site::heatlist(
       url: "\{page.origin}\{self.heatlist_path(id, style, sort?=settings.sort)}",
     }),
   )
-}
-
-///|
-/// showcase looks a whole number up as an integer among decimals and never finds it, so only
-/// heats such as 12.5 show that they've been scored. This does the same, to match.
-fn scored_here(scored : Map[Double, Int64], number : Double) -> Bool {
-  !is_whole(number) && scored.contains(number)
 }
 
 ///|

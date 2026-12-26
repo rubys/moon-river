@@ -13,6 +13,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 |---|---|
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | Who may see what | ported for those routes, compared with Rails |
+| Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Offline scoring | the sync, on a stand-in page; the judging pages are next |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
@@ -91,7 +92,8 @@ Not done yet:
 
 ## Problems found in showcase
 
-Nothing in showcase was changed.
+Fixed in showcase, and the same here: a judge's heat list didn't turn whole-numbered heats gray once they
+were scored. The rest haven't been changed.
 
 - The edit form offers a default professional and a default guest package, but `studio_params` permits neither, so choosing one does nothing.
 - For a new studio, `cost_override` runs after the studio is built, so it clears nothing. The form's script hides this by disabling the fields.
