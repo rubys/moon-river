@@ -3,6 +3,8 @@
 priv struct Page {
   notice : String?
   font_size : String?
+  /// Where the page connects for live updates.
+  cable : String
   body : @web.Html
 }
 
@@ -44,4 +46,15 @@ fn Site::body_attributes(self : Site) -> Array[(String, String?)] {
     ("data-turbo-prefetch", Some("false")),
     ("data-locale", Some(self.locale.replace_all(old="_", new="-"))),
   ]
+}
+
+///|
+/// The WebSocket for live updates, which Navigator answers. The page's scripts want a whole URL.
+fn Site::cable_url(self : Site, request : @web.Request) -> String {
+  let last = name => {
+    request.header(name).map(v => @web.strip(v.split(",").last().unwrap_or("").to_owned()))
+  }
+  let scheme = if last("x-forwarded-proto") == Some("https") { "wss" } else { "ws" }
+  let host = last("x-forwarded-host").unwrap_or(request.header("host").unwrap_or(""))
+  "\{scheme}://\{host}\{self.cable.unwrap_or("\{self.root}/cable")}"
 }

@@ -1,3 +1,7 @@
 import {
   "rubys/moon_river/web",
 }
+
+import {
+  "moonbitlang/core/debug",
+} for "test"

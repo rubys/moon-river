@@ -1,0 +1,105 @@
+///|
+fn request(meth : String, target : String, headers : Map[String, String], body? : Bytes = b"") -> @web.Request raise {
+  @web.Request::new(meth, target, headers, body)
+}
+
+///|
+test "what a user typed can't become markup" {
+  let out = @web.Out::new()
+  out.put("<script>alert('x') & \"y\"</script>")
+  assert_eq(out.html().text(), "&lt;script&gt;alert(&#39;x&#39;) &amp; &quot;y&quot;&lt;/script&gt;")
+  assert_eq(@web.tag("a", [("href", Some("\"><b>")), ("title", None)]).text(), "<a href=\"&quot;&gt;&lt;b&gt;\">")
+}
+
+///|
+test "queries and forms are read, the last value counting" {
+  let r = request(
+    "POST",
+    "/x?a=1&b=%C3%A9+%2B",
+    { "content-type": "application/x-www-form-urlencoded" },
+    body=b"a=2&studio%5Bname%5D=O%27Hara&empty=&bad=%zz%4",
+  )
+  @debug.assert_eq(r.params.get("a"), Some("2"))
+  @debug.assert_eq(r.params.get("b"), Some("é +"))
+  @debug.assert_eq(r.params.expect("studio").text("name"), Some("O'Hara"))
+  @debug.assert_eq(r.params.get("empty"), Some(""))
+  @debug.assert_eq(r.params.get("missing"), None)
+  @debug.assert_eq(r.params.get("bad"), Some("%zz%4"))
+  assert_true((try Some(r.params.expect("person")) catch { _ => None }) is None)
+}
+
+///|
+test "a form's _method stands for POST only" {
+  let form = { "content-type": "application/x-www-form-urlencoded" }
+  assert_eq(request("POST", "/x", form, body=b"_method=delete").meth, "DELETE")
+  assert_eq(request("POST", "/x", form, body=b"_method=trace").meth, "POST")
+  assert_eq(request("GET", "/x?_method=delete", {}).meth, "GET")
+}
+
+///|
+test "forms from other sites are refused" {
+  let forged = (meth, headers) => request(meth, "/x", headers).is_forged()
+  assert_true(forged("POST", { "sec-fetch-site": "cross-site" }))
+  assert_true(forged("POST", { "sec-fetch-site": "same-site" }))
+  assert_false(forged("POST", { "sec-fetch-site": "same-origin" }))
+  assert_false(forged("GET", { "sec-fetch-site": "cross-site" }))
+  // Safari before 16.4.
+  assert_true(forged("POST", { "origin": "https://evil.example", "host": "showcase.party" }))
+  assert_true(forged("POST", { "origin": "null", "host": "showcase.party" }))
+  assert_false(forged("POST", { "origin": "https://showcase.party", "host": "showcase.party" }))
+  assert_false(forged("POST", { "origin": "https://showcase.party", "host": "127.0.0.1:3000", "x-forwarded-host": "showcase.party" }))
+}
+
+///|
+test "a notice survives the trip through a cookie" {
+  let said = "O'Hara; \"Sons\" = été\r\nSet-Cookie: x=y"
+  let set = @web.Response::redirect("/studios").with_notice(said, root="/showcase").header("set-cookie").unwrap()
+  assert_false(set.contains("\n"))
+  @debug.assert_eq(request("GET", "/", { "cookie": "other=1; " + @web.cut(set, ";").0 }).notice(), Some(said))
+}
+
+///|
+#derive(Debug, Shrink)
+struct Sent {
+  text : String
+  file : Array[Int]
+}
+
+///|
+impl @quickcheck.Arbitrary for Sent with fn arbitrary(size, rs) {
+  // Bytes a boundary is made of come up often, so near misses do too.
+  let bytes = [13, 10, 45, 66, 0, 255]
+  {
+    text: @quickcheck.Arbitrary::arbitrary(size, rs),
+    file: Array::makei((rs.next_positive_int() % 40).abs(), _ => bytes[(rs.next_positive_int() % 6).abs()]),
+  }
+}
+
+///|
+test "files arrive byte for byte" {
+  @quickcheck.check(
+    (s : Sent) => {
+      let data = Bytes::from_array(s.file.map(n => n.to_byte()))
+      let body = Buffer()
+      let text = s.text.replace_all(old="\r\n--B", new="")
+      body.write_bytesview(@utf8.encode("--Bz\r\nContent-Disposition: form-data; name=\"solo[text]\"\r\n\r\n\{text}\r\n--Bz\r\nContent-Disposition: form-data; name=\"solo[song]\"; filename=\"a;%22b.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n"))
+      body.write_bytesview(data)
+      body.write_bytesview(b"\r\n--Bz--\r\n")
+      let p = @web.parse_multipart("multipart/form-data; boundary=Bz", body.to_bytes())
+      let song = p.file("solo[song]")
+      // A lone surrogate can't be sent as UTF-8.
+      p.get("solo[text]") == Some(@utf8.decode_lossy(@utf8.encode(text))) &&
+      song is Some(song) &&
+      song.data == data &&
+      song.filename == "a;\"b.mp3" &&
+      song.content_type == "audio/mpeg"
+    },
+    count=2000,
+  )
+}
+
+///|
+test "a body cut short is refused" {
+  assert_true((try Some(@web.parse_multipart("multipart/form-data; boundary=B", b"--B\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx")) catch { _ => None }) is None)
+  assert_true((try Some(@web.parse_multipart("multipart/form-data", b"")) catch { _ => None }) is None)
+}

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Every check but the full comparison: about a minute. Builds first.
+#   bin/test            all of them, side by side
+# The full comparison, for the end of an area: bin/compare studios -- $(bin/sample --all)
+cd "$(dirname "$0")/.."
+bin/build >/dev/null 2>&1 && bin/build-offline >/dev/null 2>&1 || { bin/build; bin/build-offline; exit 1; }
+logs=$(mktemp -d)
+event=$(bin/sample | while read -r d; do [ "$(sqlite3 -readonly "$d" "SELECT count(*) > 3 FROM studios WHERE name = trim(name)" 2>/dev/null)" = 1 ] && echo "$d" && break; done)
+check() { name=$1; shift; "$@" >"$logs/$name" 2>&1; echo $? >"$logs/$name.exit"; }
+# These two use moon, which lets one run at a time.
+{ check native bin/moon test --target native --release
+  check javascript env NODE_OPTIONS="--import $PWD/offline/web/preload.mjs" bin/moon test --target js --release offline; } &
+check compare bin/compare --workers 4 studios -- $(bin/sample) &
+{ check access bin/compare-access "$event"
+  check browser node test/studios.mjs "$event"; } &
+check offline node test/offline.mjs &
+wait
+failed=0
+for name in native javascript compare access browser offline; do
+  code=$(cat "$logs/$name.exit")
+  if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed' "$logs/$name" | tail -1)"
+  else failed=1; echo "FAIL  $name ($logs/$name)"; tail -15 "$logs/$name"; fi
+done
+exit $failed

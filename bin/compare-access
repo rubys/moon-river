@@ -1,0 +1,119 @@
+#!/usr/bin/env ruby
+# Compares who may see what with showcase: made-up users, listed for the event, for all events, or
+# owning studios in it, at each level of trust an event can give studio owners.
+#
+#   bin/compare-access DATABASE
+#
+# Works on copies: the users and owners are added to a copy of the index database. This app is asked
+# with real passwords from a made-up htpasswd file; Rails is told who's asking, as in development.
+# (Rails decides much of this when it loads a controller, so each level of trust gets a new process.)
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+if ARGV[1] # the Rails side: DATABASE CASES.json OUT.json, in a process with
+         # the owner in its environment. (Before any `require`, which would load gems ahead of showcase's.)
+  Dir.chdir(showcase)
+  require File.join(showcase, 'config/environment')
+  ActiveRecord::Base.logger = nil
+  Rails.logger.level = :fatal
+  ActionController::Base.allow_forgery_protection = false
+  answers = JSON.parse(File.read(ARGV[1])).map do |meth, path, user|
+    env = { 'PATH_INFO' => path, 'QUERY_STRING' => '', 'REQUEST_METHOD' => meth, 'HTTP_HOST' => 'showcase.test', 'HTTP_ACCEPT' => 'text/html',
+      'HTTP_X_REMOTE_USER' => user, 'rack.url_scheme' => 'http', 'rack.input' => StringIO.new('') }
+    status = nil
+    ActiveRecord::Base.transaction do
+      status = begin
+        Rails.application.routes.call(env)[0]
+      rescue ActiveRecord::RecordNotFound then 404
+      rescue ActionController::ParameterMissing then 400
+      end
+      raise ActiveRecord::Rollback
+    end
+    status
+  end
+  File.write(ARGV[2], JSON.generate(answers))
+  exit
+end
+
+require 'json'
+require 'net/http'
+require 'fileutils'
+require 'socket'
+require 'tmpdir'
+
+here = File.expand_path('..', __dir__)
+database = File.expand_path(ARGV[0] || abort('usage: bin/compare-access DATABASE'))
+
+
+work = Dir.mktmpdir('moon-river-access')
+name = File.basename(database, '.sqlite3')
+db, index = File.join(work, "#{name}.sqlite3"), File.join(work, 'index.sqlite3')
+FileUtils.cp(database, db)
+FileUtils.cp(File.join(showcase, 'db/index.sqlite3'), index)
+run = ->(file, sql) { IO.popen(['sqlite3', '-separator', "\t", file, sql], &:read).lines.map { |l| l.chomp.split("\t") } }
+one, two = run.(db, 'SELECT id, name FROM studios WHERE id <> 0 ORDER BY id LIMIT 2')
+abort 'needs an event with two studios' unless two
+quote = ->(s) { "'#{s.gsub("'", "''")}'" }
+OWNER = 'Test Hosts'
+people = { 'listed' => ["Other Place,#{OWNER}", nil, nil], 'all' => ['index', nil, nil], 'studio' => ['', one[1], nil], 'sister' => ['', 'Nowhere', "Elsewhere,#{two[1]}"],
+  'host' => ['', OWNER, nil], 'stranger' => ['Other Place', 'Far Away', nil], 'nobody' => [nil, nil, nil] }
+people.each_with_index do |(user, (sites, owns, sisters)), i|
+  id = 90_000 + i
+  run.(index, "INSERT INTO users (id, userid, email, sites, created_at, updated_at) VALUES (#{id}, 'test-#{user}', 'x', #{sites ? quote.(sites) : 'NULL'}, 0, 0)")
+  # A location of that name may be there already.
+  run.(index, "DELETE FROM locations WHERE name = #{quote.(owns)}; INSERT INTO locations (id, key, name, user_id, sisters, created_at, updated_at) VALUES (#{id}, 'test-#{user}', #{quote.(owns)}, #{id}, #{sisters ? quote.(sisters) : 'NULL'}, 0, 0)") if owns
+  system('htpasswd', *(i.zero? ? ['-c'] : []), i.even? ? '-bm' : '-bs', File.join(work, 'htpasswd'), "test-#{user}", 'right', out: File::NULL, err: File::NULL, exception: true)
+end
+routes = [%w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"]]
+cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
+File.write(File.join(work, 'cases.json'), JSON.generate(cases))
+
+different = 0
+seen = Hash.new(0)
+levels = [0, 24, 25, 50, 74, 75, 100]
+levels.each { |level| FileUtils.mkdir_p(File.join(work, level.to_s)); FileUtils.cp([db, index, File.join(work, 'htpasswd')], File.join(work, level.to_s)) }
+rails = levels.map do |level|
+  dir = File.join(work, level.to_s)
+  run.(File.join(dir, 'index.sqlite3'), "UPDATE locations SET trust_level = #{level} WHERE name = '#{OWNER}'")
+  spawn({ 'RAILS_DB_VOLUME' => dir, 'RAILS_APP_DB' => name, 'RAILS_APP_OWNER' => OWNER, 'HTTP_X_REMOTE_USER' => 'someone' },
+    'ruby', File.expand_path(__FILE__), database, File.join(work, 'cases.json'), File.join(dir, 'rails.json'), chdir: showcase, out: File::NULL, err: File.join(dir, 'rails.log'))
+end
+rails.each { |pid| Process.wait(pid) }
+levels.each do |level|
+  dir = File.join(work, level.to_s)
+  theirs = JSON.parse(File.read(File.join(dir, 'rails.json'))) rescue abort("Rails didn't run: #{dir}/rails.log")
+  port = TCPServer.new('127.0.0.1', 0).then { |s| s.addr[1].tap { s.close } }
+  pid = spawn({ 'RAILS_DB_VOLUME' => dir, 'RAILS_APP_DB' => name, 'RAILS_APP_OWNER' => OWNER, 'PORT' => port.to_s },
+    File.join(here, 'bin/moon-river'), chdir: here, out: File.join(dir, 'mine.log'), err: %i[child out])
+  100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
+  Net::HTTP.start('127.0.0.1', port) do |http|
+    ask = lambda do |meth, path, user = nil, password = 'right', from = '203.0.113.9'|
+      r = Net::HTTPGenericRequest.new(meth, false, true, path, 'X-Forwarded-For' => from)
+      r.basic_auth(user, password) if user
+      http.request(r).code.to_i
+    end
+    cases.zip(theirs).each do |(meth, path, user), rails_says|
+      # Rather than remove anything, which would change what the next is asked of.
+      mine = meth == 'DELETE' ? ask.('POST', "#{path}/unpair", user) : ask.(meth, path, user)
+      allowed = ->(status) { ![401, 403].include?(status) }
+      seen[rails_says] += 1
+      same = meth == 'DELETE' ? allowed.(mine) == allowed.(rails_says) : mine == rails_says
+      next if same
+      different += 1
+      puts "trust #{level}: #{meth} #{path} as #{user}: Rails #{rails_says}, here #{mine}"
+    end
+    # What Rails in development can't be asked.
+    { 'a wrong password' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'after a right one' => [200, ask.('GET', '/studios', 'test-all')],
+      'then a wrong one again' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'no password' => [401, ask.('GET', '/studios')],
+      'someone unknown' => [401, ask.('GET', '/studios', 'nobody-here')], 'an option for a name' => [401, ask.('GET', '/studios', '-c')],
+      'the health check' => [200, ask.('GET', '/up')], 'on this machine, signed in' => [200, ask.('GET', '/studios/new', 'test-stranger', 'right', '127.0.0.1')],
+      'on this machine, not signed in' => [401, ask.('GET', '/studios/new', nil, nil, '127.0.0.1')] }.each do |what, (want, got)|
+      next if want == got
+      different += 1
+      puts "trust #{level}: #{what}: #{got}, not #{want}"
+    end
+  end
+  Process.kill('TERM', pid)
+  Process.wait(pid)
+end
+puts "access: #{levels.length * cases.length} answers compared with Rails (#{seen.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different"
+FileUtils.rm_rf(work) if different.zero?
+exit(different.zero? ? 0 : 1)

@@ -47,7 +47,7 @@ impl @db.Sql for Native with fn close(self) {
 ///|
 /// Opens a database as Rails does: foreign keys checked, and up to five seconds' wait for a
 /// writer, since Rails may be serving the same file.
-fn open(path : String) -> @db.Db raise {
+pub fn open(path : String) -> @db.Db raise {
   let sql : &@db.Sql = Native::{ conn: @sqlite3.Connection::open(path) }
   for pragma in ["busy_timeout = 5000", "foreign_keys = ON"] {
     ignore(sql.query("PRAGMA \{pragma}", []))

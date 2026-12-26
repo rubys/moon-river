@@ -46,6 +46,7 @@ fn Site::route(self : Site, request : @web.Request, access : Access) -> Answer r
   let page : Page = {
     notice: request.notice(),
     font_size: None,
+    cable: self.cable_url(request),
     body: @web.Html::empty(),
   }
   self.allow(rule(request.meth, parts), access)

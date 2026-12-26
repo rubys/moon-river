@@ -13,6 +13,8 @@ pub(all) struct Site {
   /// The page's <head>, captured from showcase's build.
   head : String
   papersize : String?
+  /// RAILS_CABLE_PATH, if live updates are somewhere other than under `root`.
+  cable : String?
   region : Region?
   read_only : Bool
   auth : Auth?

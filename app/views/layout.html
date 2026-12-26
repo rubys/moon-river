@@ -3,6 +3,11 @@
 <%= @web.tag("html", [("style", page.font_size.map(s => "font-size: \{s}"))]) %>
   <head>
     <%= @web.Html::raw(site.head) %>
+    <%# showcase's scripts read this and would stop without it; forms are checked by where they come from. %>
+    <meta name="csrf-token" content="">
+    <%# Browsers without import maps (Safari before 16.4, Chrome before 89) get a stand-in for them. %>
+    <script>HTMLScriptElement.supports?.("importmap") || document.head.append(Object.assign(document.createElement("script"), { async: true, src: "https://ga.jspm.io/npm:es-module-shims@1.8.2/dist/es-module-shims.js" }))</script>
+    <%= @web.tag("meta", [("name", Some("action-cable-url")), ("content", Some(page.cable))]) %>
   </head>
   <%= @web.tag("body", site.body_attributes()) %>
     <a rel="home" href="<%= site.home_path() %>">

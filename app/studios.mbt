@@ -253,7 +253,7 @@ fn Site::studio_update(self : Site, page : Page, id : Int64, form : @web.Fields)
 ///|
 fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise {
   ignore(find_studio(self.db, id))
-  match pairs(self.db, id).iter().find_first(p => Some(p.name) == name) {
+  match pairs(self.db, id).iter().find_first(p => name.map(@web.strip) == Some(p.name)) {
     Some(pair) => {
       self.db.exec(
         "DELETE FROM studio_pairs WHERE (studio1_id = ?1 AND studio2_id = ?2) OR (studio1_id = ?2 AND studio2_id = ?1)",

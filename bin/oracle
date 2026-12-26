@@ -1,0 +1,45 @@
+#!/usr/bin/env ruby
+# Writes, from what Ruby and Rails do: a test of how a typed price is read, and the
+# table for putting names in lower case. Run it again when either might have changed.
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+here = File.expand_path('..', __dir__)
+Dir.chdir(showcase) { require File.join(showcase, 'config/environment') }
+quote = ->(s) { '"' + s.each_char.map { |c| c.ord < 32 || c.ord == 127 ? format('\\u{%x}', c.ord) : { '\\' => '\\\\', '"' => '\\"' }[c] || c }.join + '"' }
+
+price = ActiveRecord::Type::Decimal.new(precision: 7, scale: 2)
+rng = Random.new(7)
+typed = ['', ' ', "\t", '0', '-0', '45', '45.00', '45.5', '12.345', '12.344', '-12.345', '0.005', '0.004', '-0.005', '.5', '-.5', '.', '-', '+', '5.', '5.x', '1,000', '$5', '5$',
+  ' 7 ', "7\n", '1e2', '1e-1', '1E2', '1e', '1e+2', '1e0', '12e-3', '15e-3', '1_000', '1__0', '_1', '1_', '1._5', '1.2.3', '--5', '+5', '+-5', 'abc', '0x10', '00012.50', '99999.99', '99999.994', '99999.995',
+  '1 2', '٣', '½', "\u00a05"]
+typed += Array.new(300) { Array.new(rng.rand(1..7)) { '0123456789..-+e_ x'[rng.rand(18)] }.join }
+rows = typed.uniq.filter_map do |s|
+  v = price.cast(s)
+  next if v && v.abs > 9_999_999 # more than any price
+  "  (#{quote.(s)}, #{v.nil? ? 'None' : "Some(#{(v * 100).to_i}L)"}),"
+end
+File.write(File.join(here, 'db/money_test.mbt'), <<~MBT)
+  // Written by bin/oracle, from how Rails reads what's typed for a decimal(7,2).
+
+  ///|
+  let typed : Array[(String, Int64?)] = [
+  #{rows.join("\n")}
+  ]
+
+  ///|
+  test "a typed price is read as Rails reads it" {
+    let wrong = typed.filter(t => @db.cast_money(t.0).map(m => m.cents) != t.1)
+    @debug.assert_eq(wrong.map(t => (t.0, t.1, @db.cast_money(t.0).map(m => m.cents))), [])
+  }
+MBT
+
+capitals = (0x80..0xffff).grep_v(0xd800..0xdfff).map { |n| [n].pack('U') }.select { |c| c.downcase != c && c.downcase.length == 1 }
+File.write(File.join(here, 'app/lower.mbt'), <<~MBT)
+  // Written by bin/oracle, from Ruby's String#downcase.
+
+  ///|
+  /// Letters beyond ASCII that have a lower case, and those, in the same order.
+  let capitals = #{quote.(capitals.join)}
+
+  ///|
+  let small_letters = #{quote.(capitals.map(&:downcase).join)}
+MBT

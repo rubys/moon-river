@@ -93,6 +93,7 @@ FEATURES = {
   'a locked event' => '(SELECT locked FROM events)',
   'people at tables' => '(SELECT count(*) FROM people WHERE table_id IS NOT NULL)',
   'tables for an option' => '(SELECT count(*) FROM person_options WHERE table_id IS NOT NULL)',
+  'a studio name with stray spaces' => '(SELECT count(*) FROM studios WHERE name <> trim(name))',
   'names beyond ASCII' => "(SELECT count(*) FROM people WHERE name GLOB '*[^ -~]*')",
   # What goes with a studio that's removed.
   'recordings' => '(SELECT count(*) FROM recordings)',

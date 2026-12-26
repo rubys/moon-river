@@ -1,0 +1,10 @@
+import {
+  "rubys/moon_river/db",
+  "moonbit-community/sqlite3",
+}
+
+import {
+  "rubys/moon_river/props",
+} for "wbtest"
+
+supported_targets = "native"

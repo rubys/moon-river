@@ -23,7 +23,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     None
   } else {
     match env("RAILS_APP_OWNER") {
-      Some(owner) => Some({ owner, index: open("\{volume}/index.sqlite3") })
+      Some(owner) => Some({ owner, index: @native.open("\{volume}/index.sqlite3") })
       None => fail("RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)")
     }
   }
@@ -43,7 +43,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     _ => None
   }
   let site : @app.Site = {
-    db: open(file),
+    db: @native.open(file),
     name,
     root,
     assets,
@@ -51,6 +51,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     logo: env("SHOWCASE_LOGO").unwrap_or("intertwingly.png"),
     head,
     papersize: env("PAPERSIZE"),
+    cable: env("RAILS_CABLE_PATH"),
     region,
     read_only: env("SHOWCASE_READONLY") is Some(_),
     auth,
@@ -61,7 +62,9 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
 ///|
 /// A file of the page's own, such as a stylesheet. Navigator serves these in production.
 fn static_file(site : @app.Site, path : String) -> (String, String)? {
-  guard path.strip_prefix(site.assets) is Some(rest) &&
+  // The logo and, unless it was built with a prefix, the head's assets are at the top.
+  let rest = path.strip_prefix(site.assets).map(s => s.to_owned()).unwrap_or(path)
+  guard rest.has_prefix("/") &&
     !rest.contains("..") &&
     rest.iter().all(c => c is ('a'..='z' | 'A'..='Z' | '0'..='9' | '/' | '.' | '-' | '_' | '@')) else {
     return None

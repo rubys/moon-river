@@ -132,14 +132,15 @@ fn Studio::change(self : Studio, form : @web.Fields, clears~ : Bool) -> Studio {
 }
 
 ///|
-/// Why it can't be saved, if it can't. `id` is its own, if it has one yet.
+/// Why it can't be saved, if it can't. `id` is its own, if it has one yet. Names are trimmed when
+/// they're looked up as well as when they're saved; a few old events have some that never were.
 fn Studio::errors(self : Studio, db : @db.Db, id : Int64?) -> Array[@web.FieldError] raise {
   let errors : Array[@web.FieldError] = []
   if @web.is_blank(self.name) {
     errors.push({ field: "name", message: "can't be blank" })
   }
   if db.count("SELECT count(*) FROM studios WHERE name = ? AND id IS NOT ?", [
-      Text(self.name),
+      Text(@web.strip(self.name)),
       @db.opt_int(id),
     ]) >
     0 {
@@ -173,7 +174,7 @@ fn Studio::update(self : Studio, db : @db.Db, id : Int64, was : Studio) -> Unit 
 /// Pairs a studio with the one named, unless there's none or they're paired.
 fn add_pair(db : @db.Db, id : Int64, name : String?) -> Unit raise {
   guard name is Some(name) else { return }
-  guard db.value("SELECT id FROM studios WHERE name = ? LIMIT 1", [Text(name)]) is Integer(other) else {
+  guard db.value("SELECT id FROM studios WHERE name = ? LIMIT 1", [Text(@web.strip(name))]) is Integer(other) else {
     return
   }
   if !pairs(db, id).iter().any(p => p.id == other) {
