@@ -111,12 +111,6 @@ Not changed:
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
 - A solo without dancers shows `[]` for its names. Here it's blank.
-- Clearing one part of a four-part solo score deletes the other three, unless there's a comment or judges are
-  assigned couples. The same here, for now.
-- Where judges score whole categories in rotating ballrooms, only one of two students who dance together is
-  listed, so the other can't be scored. Here both are. No event has had those settings together.
-- With students assigned to judges, a final in a category that's scored as a whole fails to open (500). Here it
-  opens, with the couples ranked. No event has had those settings together.
 - Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
 
 ## Different on purpose

@@ -207,15 +207,25 @@ fn Site::post_score(
       }
     }
     let mark = params.get("score")
-    if blank(mark) && blank(was.comments) && !judging.assigned {
+    let parts = match params.get("name") {
+      Some(name) if judging.parts && !judging.whole =>
+        Some(with_part(was.value, name, mark))
+      _ => None
+    }
+    // Clearing one part of a solo's score leaves the others.
+    let marked = match parts {
+      Some(parts) => parts.values().any(part => !blank_part(part))
+      None => !blank(mark)
+    }
+    if !marked && blank(was.comments) && !judging.assigned {
       return Clear
     }
     if judging.whole {
       return Keep({ ..was, good: mark, })
     }
-    let value = match params.get("name") {
-      Some(name) if judging.parts => Some(with_part(was.value, name, mark))
-      _ => mark
+    let value = match parts {
+      Some(parts) => Some(Json::object(parts).stringify())
+      None => mark
     }
     Keep({ ..was, value, })
   })
@@ -223,7 +233,11 @@ fn Site::post_score(
 
 ///|
 /// A solo's score with one of its parts changed. They're kept together, as JSON.
-fn with_part(score : String?, name : String, mark : String?) -> String {
+fn with_part(
+  score : String?,
+  name : String,
+  mark : String?,
+) -> Map[String, Json] {
   let parts : Map[String, Json] = match score {
     Some(['{', ..] as text) =>
       match (Some(@json.parse(text)) catch { _ => None }) {
@@ -233,7 +247,16 @@ fn with_part(score : String?, name : String, mark : String?) -> String {
     _ => Map([])
   }
   parts[name] = mark.map(m => Json::string(m)).unwrap_or(Json::null())
-  Json::object(parts).stringify()
+  parts
+}
+
+///|
+fn blank_part(part : Json) -> Bool {
+  match part {
+    Null => true
+    String(text) => blank(Some(text))
+    _ => false
+  }
 }
 
 ///|
