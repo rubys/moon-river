@@ -1,7 +1,8 @@
 # A judge's list of heats, its QR code, and the settings on it.
 judges = ids("SELECT id FROM people WHERE type = 'Judge' ORDER BY id")
 chosen = ([judges.first, judges.last] + ids("SELECT person_id FROM judges WHERE sort = 'level' OR show_assignments <> 'first' OR review_solos <> 'All'").sample(2, random: rng) +
-  ids('SELECT judge_id FROM scores GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1') + judges.sample(1, random: rng)).compact.uniq
+  ids('SELECT judge_id FROM scores GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1') +
+  ids("SELECT judge_id FROM scores JOIN heats ON heats.id = heat_id WHERE category = 'Multi' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 2") + judges.sample(1, random: rng)).compact.uniq
 other = ids("SELECT id FROM people WHERE type <> 'Judge' ORDER BY id LIMIT 1").first
 
 (chosen + [other].compact).each { |id| get "/scores/#{id}/heatlist" }

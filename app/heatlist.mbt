@@ -106,9 +106,6 @@ fn unassigned_heats(db : @db.Db, event : @rows.Event) -> Array[Double] raise {
 }
 
 ///|
-const SAYS_SOMETHING = "coalesce(s.value, s.comments, s.good, s.bad) IS NOT NULL"
-
-///|
 fn Site::heatlist(
   self : Site,
   page : Page,
@@ -121,55 +118,16 @@ fn Site::heatlist(
   let assigned = event.assign_judges != 0 &&
     style != Some("emcee") &&
     self.db.count("SELECT count(*) FROM people WHERE type = 'Judge'", []) > 1
-  // How many of each heat's couples this judge has said something about, and how many there are.
-  let scored : Map[Double, Int64] = Map([])
-  let couples : Map[Double, Int64] = Map([])
-  let tally = (into : Map[Double, Int64], sql, args) => {
-    for r in self.db.query(sql, args) {
-      into[r[0].real().unwrap_or(0)] = r[1].int().unwrap_or(0)
-    }
-  }
-  tally(
-    scored,
-    "SELECT h.number, count(*) FROM scores s JOIN heats h ON h.id = s.heat_id WHERE s.judge_id = ? AND \{SAYS_SOMETHING} GROUP BY 1",
-    [Integer(id)],
-  )
-  tally(couples, "SELECT number, count(*) FROM heats GROUP BY 1", [])
-  // Heats with something still to score.
-  let by_assignment = assigned &&
-    self.db.count("SELECT count(*) FROM scores WHERE judge_id = ?", [
-      Integer(id),
-    ]) >
-    0
-  let empty = if by_assignment {
-    [
-      ..numbers(
-        self.db,
-        "SELECT DISTINCT h.number FROM scores s JOIN heats h ON h.id = s.heat_id WHERE s.judge_id = ? AND coalesce(s.value, s.good, s.bad) IS NULL",
-        [Integer(id)],
-      ),
-      ..numbers(
-        self.db,
-        "SELECT h.number FROM solos s JOIN heats h ON h.id = s.heat_id",
-        [],
-      ).filter(n => !scored.contains(n)),
-    ]
-  } else {
-    []
-  }
   let unassigned = if assigned { unassigned_heats(self.db, event) } else { [] }
   let solos = downcase(settings.review_solos)
   let agenda = agenda(self.db)
+  let progress = progress(self.db, agenda.dances, id, assigned~)
   let lines = []
   let mut last = None
   for listed in listed_heats(self.db, event.heat_range_cat == Some(1)) {
     let n = listed.heat.number
-    let some_scored = scored.contains(n)
-    let missed = if by_assignment {
-      empty.contains(n)
-    } else {
-      !some_scored || scored.get(n) != couples.get(n)
-    }
+    let started = progress.started(n)
+    let finished = progress.finished(n)
     let color = done => {
       if unassigned.contains(n) {
         "red-500"
@@ -184,7 +142,7 @@ fn Site::heatlist(
       lines.push(
         Heading(
           place.map(p => p.name).unwrap_or("Uncategorized"),
-          color=color(some_scored),
+          color=color(started),
         ),
       )
       last = place
@@ -195,8 +153,8 @@ fn Site::heatlist(
     lines.push(
       Heat(
         listed,
-        color=color(some_scored || !missed),
-        incomplete=missed && some_scored,
+        color=color(started || finished),
+        incomplete=started && !finished,
       ),
     )
   }
@@ -206,7 +164,8 @@ fn Site::heatlist(
       settings,
       style,
       assigned,
-      help: style != Some("emcee") && scored.is_empty(),
+      help: style != Some("emcee") &&
+      !progress.given.values().any(g => g.any(s => s.said)),
       unassigned,
       lines,
       url: "\{page.origin}\{self.heatlist_path(id, style, sort?=settings.sort)}",
