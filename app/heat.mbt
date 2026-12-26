@@ -282,8 +282,7 @@ fn Site::heat(
   }
   let comments : Map[Int64, String?] = Map([])
   for s in scores {
-    if s.heat_id is Some(heat) &&
-      !(category == "Solo" && comments.contains(heat)) {
+    if s.heat_id is Some(heat) {
       comments[heat] = s.comments
     }
   }
@@ -311,11 +310,12 @@ fn Site::heat(
   } else {
     previous.map(n => to(n.number, n.dances))
   }
-  let combo = match
-    first.solo.bind(s => s.combo_dance_id).bind(id => agenda.dances.get(id)) {
-    Some(dance) => " / \{dance.name}"
-    None => ""
+  let solos = if category == "Solo" {
+    self.acts(event, agenda, all, rows)
+  } else {
+    []
   }
+  let combo = if solos.length() == 1 { first.combo(agenda) } else { "" }
   let ballrooms = self.ballrooms_in(
     event,
     agenda,
@@ -372,8 +372,7 @@ fn Site::heat(
     previous,
     next,
   }
-  let performers = if heat.is_solo() { self.performers(heat) } else { ("", "") }
-  let body = heat_page(self, page, heat, performers)
+  let body = heat_page(self, page, heat, solos)
   let answer = { ..page, body, bare: true, }.answer(self)
   if ranking is Some({ scored: true, .. }) {
     { ..answer, broadcasts: [self.score_update()], }
@@ -501,7 +500,11 @@ fn heat_title(
   let name = if shown.all(c => c.heat.dance_id == first.heat.dance_id) {
     agenda.dances.get(first.heat.dance_id).map(d => d.name)
   } else {
-    agenda.place(first.placed()).map(p => p.name)
+    // A dance may be in no category.
+    match shown.iter().find_first(c => agenda.place(c.placed()) is Some(_)) {
+      Some(c) => agenda.place(c.placed()).map(p => p.name)
+      None => agenda.dances.get(first.heat.dance_id).map(d => d.name)
+    }
   }
   let name = name.unwrap_or("")
   match first.heat.category.unwrap_or("") {
@@ -629,14 +632,13 @@ fn Site::backs(
     "NOT EXISTS (SELECT 1 FROM scores s WHERE s.heat_id = h.id)",
     [],
   )
-  // Rails makes a wrong day of other ways to write one, such as 1/11/25.
-  let early = match event.date {
-    Some(date) if is_date(date) =>
+  let early = match event.date.bind(first_day) {
+    Some(date) =>
       ids(
         "EXISTS (SELECT 1 FROM scores s WHERE s.heat_id = h.id AND s.updated_at < ?)",
         [Text(date)],
       )
-    _ => []
+    None => []
   }
   // The judge's own first where numbers are the same, as they were given to them.
   let order : Map[Int64, Unit] = Map([])
@@ -760,17 +762,69 @@ fn overall_marks(scoring : String) -> Array[String] {
 }
 
 ///|
+/// A solo in a heat. There's usually one, but several can have the same number.
+priv struct Act {
+  couple : Couple
+  /// What it's danced to: "Cha Cha / Hip Hop"
+  dance : String
+  names : String
+  studio : String
+  /// The judge's score.
+  given : String
+}
+
+///|
+fn Site::acts(
+  self : Site,
+  event : @rows.Event,
+  agenda : Agenda,
+  all : Array[Couple],
+  rows : Array[Scored],
+) -> Array[Act] raise {
+  let list = all.copy()
+  let key = (c : Couple) => (c.heat.dance_id, c.lead.back.unwrap_or(0))
+  list.stable_sort_by((a, b) => key(a).compare(key(b)))
+  list.map(c => {
+    let (names, studio) = self.performers(event, c)
+    let given = rows
+      .filter(r => r.couple.heat.id == c.heat.id && r.mark.value != "")
+      .last()
+    let dance = agenda.dances.get(c.heat.dance_id).map(d => d.name)
+    {
+      couple: c,
+      dance: "\{dance.unwrap_or("")}\{c.combo(agenda)}",
+      names,
+      studio,
+      given: given.map(r => r.mark.value).unwrap_or(""),
+    }
+  })
+}
+
+///|
+/// " / Hip Hop", for a solo to two dances.
+fn Couple::combo(self : Couple, agenda : Agenda) -> String {
+  match
+    self.solo.bind(s => s.combo_dance_id).bind(id => agenda.dances.get(id)) {
+    Some(dance) => " / \{dance.name}"
+    None => ""
+  }
+}
+
+///|
 /// Who a solo is by, and their studio.
-fn Site::performers(self : Site, heat : HeatPage) -> (String, String) raise {
-  let c = heat.rows.get(0).map(r => r.couple).unwrap_or(heat.first)
+fn Site::performers(
+  self : Site,
+  event : @rows.Event,
+  c : Couple,
+) -> (String, String) raise {
   let list = if c.lead.id == 0 {
     []
-  } else if heat.event.column_order == 1 || is_professional(c.follow) {
+  } else if event.column_order == 1 || is_professional(c.follow) {
     [c.lead, c.follow]
   } else {
     [c.follow, c.lead]
   }
-  for m in heat.first.formation {
+  for m in c.formation {
     if m.0.on_floor {
       list.push(m.1)
     }
@@ -925,14 +979,4 @@ fn Couple::music(self : Couple) -> Array[(String, String)] {
       _ => None
     }
   })
-}
-
-///|
-/// Whether it starts with a date such as 2025-03-07.
-fn is_date(text : String) -> Bool {
-  text.length() >= 10 &&
-  text[:10]
-  .iter()
-  .mapi((i, c) => if i is (4 | 7) { c == '-' } else { c is ('0'..<='9') })
-  .all(ok => ok)
 }

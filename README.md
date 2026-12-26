@@ -93,25 +93,26 @@ Not done yet:
 
 ## Problems found in showcase
 
-Fixed in showcase, and the same here: a judge's heat list didn't turn whole-numbered heats gray once they
-were scored. The rest haven't been changed.
+Fixed in showcase, and the same here:
+
+- A judge's heat list didn't turn whole-numbered heats gray once they were scored, and marked multi-dances
+  unfinished that were finished.
+- When solos had the same heat number, the heat page could name one solo's dancers and save the score to
+  the other. Each now has its own names, comments and score.
+- The heat page failed when several dances shared a heat and the first was in no category, and with student
+  judge assignments for a heat in a later part of a category.
+- With number scores, the `cards` style showed the scores already given as blank.
+- An event date such as 1/11/25 was misread, so scores given before the event weren't shown as early.
+
+Not changed:
 
 - The edit form offers a default professional and a default guest package, but `studio_params` permits neither, so choosing one does nothing.
 - For a new studio, `cost_override` runs after the studio is built, so it clears nothing. The form's script hides this by disabling the fields.
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
-- When two solos have the same heat number, the heat page can name one solo's dancers while its score and
-  comments are the other's, and the other can't be scored. Here the names go with the score.
-- The heat page fails when several dances share a heat and the first is in no category (one event has such
-  a heat). Here it opens.
-- By reading: with student judge assignments, the heat page fails for a heat in a later part of a
-  category, as `CatExtension` has no `use_category_scoring`. No event has one.
-- With number scores, the `cards` style shows the scores already given as blank. The same here, for now.
 - A solo without dancers shows `[]` for its names. Here it's blank.
 
 ## Different on purpose
 
-- An event date not written like 2025-03-07 is often misread by Rails (1/11/25 as November 25, 2001). It
-  decides which scores a judge sees as given before the event. Here such a date makes none early.
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).

@@ -89,9 +89,8 @@
       <% if heat.emcee() { %>
       <% } else if heat.scoring == "#" { %>
       <td><div class="mx-auto text-center">
-        <%# Blank in the cards style, as in showcase. %>
         <input disabled data-score-target="score" class="text-center w-20 h-10 border-2 invalid:border-red-600" pattern="^\d\d$"
-          name="<%= c.heat.id %>" value="<%= if heat.style == "radio" { row.mark.value } else { "" } %>" %>
+          name="<%= c.heat.id %>" value="<%= row.mark.value %>" %>
       </div></td>
       <% } else if heat.callbacks is Some(_) { %>
       <td class="text-center"><%= @web.tag("input", [
@@ -107,7 +106,7 @@
         ("disabled", Some("")),
         ("name", Some(c.heat.id.to_string())),
         ("value", Some(mark)),
-        ("checked", if heat.style == "radio" && row.mark.value == mark { Some("") } else { None }),
+        ("checked", if row.mark.value == mark { Some("") } else { None }),
       ]) %></td>
       <% } %>
       <% } %>

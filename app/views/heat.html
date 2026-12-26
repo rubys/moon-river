@@ -1,4 +1,4 @@
-<%! heat_page(site : Site, page : Page, heat : HeatPage, performers : (String, String)) %>
+<%! heat_page(site : Site, page : Page, heat : HeatPage, solos : Array[Act]) %>
 <div class="flex flex-col h-screen max-h-screen w-full">
   <%= notice(page) %>
 
@@ -44,7 +44,7 @@
   ]) %>
     <div class="flex-1 flex flex-row overflow-hidden">
       <% if heat.is_solo() { %>
-      <%= heat_solo(heat, performers) %>
+      <%= heat_solo(heat, solos) %>
       <% } else if heat.ranking is Some(ranking) { %>
       <%= heat_ranks(site, heat, ranking) %>
       <% } else if heat.style == "cards" && !heat.columns.is_empty() { %>
