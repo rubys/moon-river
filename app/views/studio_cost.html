@@ -1,0 +1,5 @@
+<%! studio_cost(f : StudioForm, field : String, label : String, amount : @db.Money?) %>
+<div class="my-5">
+  <%= f.form.label(field, text=label) %>
+  <%= f.form.number_field(field, cost(amount)) %>
+</div>

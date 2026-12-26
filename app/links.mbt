@@ -1,0 +1,69 @@
+///|
+/// showcase's `up_link`: a link to a page that changes something, which a read-only event shows as
+/// a disabled button.
+fn Site::up_link(self : Site, text : String, path : String, class~ : String) -> @web.Html {
+  let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
+  if self.read_only {
+    button_to(text, path, "get", class~, disabled=true, title="database is in read-only mode")
+  } else {
+    @web.element("a", [("class", Some(class)), ("href", Some(path))], @web.escaped(text))
+  }
+}
+
+///|
+/// showcase's `up_link` for a button that acts, such as Remove.
+fn Site::up_button(
+  self : Site,
+  text : String,
+  path : String,
+  meth : String,
+  class~ : String,
+  disabled~ : Bool,
+  confirm? : String,
+) -> @web.Html {
+  let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
+  if self.read_only {
+    button_to(text, path, meth, class~, disabled=true, title="database is in read-only mode", confirm?)
+  } else {
+    button_to(text, path, meth, class~, disabled~, confirm?)
+  }
+}
+
+///|
+/// Rails' `button_to`: a form that's one button.
+fn button_to(
+  text : String,
+  path : String,
+  meth : String,
+  class~ : String,
+  disabled~ : Bool,
+  title? : String,
+  confirm? : String,
+) -> @web.Html {
+  let out = @web.Out::new()
+  out.put(
+    @web.tag("form", [
+      ("data-turbo-confirm", confirm),
+      ("class", Some("button_to")),
+      ("method", Some(if meth == "get" { "get" } else { "post" })),
+      ("action", Some(path)),
+    ]),
+  )
+  if meth is ("delete" | "patch" | "put") {
+    out.put(@web.hidden("_method", meth))
+  }
+  out.put(
+    @web.element(
+      "button",
+      [
+        ("class", Some(class)),
+        ("title", title),
+        @web.flag("disabled", disabled),
+        ("type", Some("submit")),
+      ],
+      @web.escaped(text),
+    ),
+  )
+  out.raw("</form>")
+  out.html()
+}

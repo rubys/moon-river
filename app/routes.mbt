@@ -1,0 +1,85 @@
+///|
+/// Every request, on the server and in the browser. `user` is who signed in, if anyone, and
+/// `here` whether they're on this machine.
+pub fn Site::handle(self : Site, request : @web.Request, access : Access) -> Answer {
+  let plain = (status, text) => { response: @web.Response::text(text, status~), broadcasts: [] }
+  if request.is_forged() {
+    return plain(403, "This form came from another site.")
+  }
+  try self.route(request, access) catch {
+    NotFound => plain(404, "Not found")
+    Forbidden(ask=true) => { response: @web.ask_to_sign_in(), broadcasts: [] }
+    Forbidden(ask=false) =>
+      if request.params.get("login") is Some(_) {
+        { response: @web.ask_to_sign_in(), broadcasts: [] }
+      } else {
+        plain(403, "Access to this page is forbidden.")
+      }
+    @web.BadRequest(what) => plain(400, "Bad request: \{what}")
+    e => {
+      println("\{request.meth} \{request.path}: \{e}")
+      plain(500, "Something went wrong")
+    }
+  } noraise {
+    answer => answer
+  }
+}
+
+///|
+fn id_of(segment : String) -> Int64 raise {
+  guard segment != "" && segment.iter().all(c => c is ('0'..='9')) && segment.length() < 18 else {
+    raise NotFound
+  }
+  @web.cast_int(segment).unwrap_or(0)
+}
+
+///|
+/// The routes: a method and the path's parts, after the event's own prefix.
+fn Site::route(self : Site, request : @web.Request, access : Access) -> Answer raise {
+  guard request.path.strip_prefix(self.root) is Some(rest) && rest is ['/', .. path] else {
+    raise NotFound
+  }
+  let parts = path.split("/").map(p => @web.unescape(p.to_owned(), plus=false)).to_array()
+  if parts.length() > 1 && parts[parts.length() - 1] == "" {
+    ignore(parts.pop())
+  }
+  let page : Page = {
+    notice: request.notice(),
+    font_size: None,
+    body: @web.Html::empty(),
+  }
+  self.allow(rule(request.meth, parts), access)
+  let form = () => request.params.expect("studio")
+  if self.read_only && request.meth != "GET" {
+    return self.redirect(self.root_path(), notice="Database is in readonly mode")
+  }
+  match (request.meth, parts) {
+    ("GET", ["up"]) => { response: @web.Response::text("ok"), broadcasts: [] }
+    ("GET", ["studios"]) => {
+      self.studios_index(page).answer(self)
+    }
+    ("GET", ["studios", "new"]) => {
+      self.studio_new(page).answer(self)
+    }
+    ("POST", ["studios"]) => {
+      self.studio_create(page, form())
+    }
+    ("GET", ["studios", id]) => {
+      let id = id_of(id)
+      self.studio_show(page, id).answer(self)
+    }
+    ("GET", ["studios", id, "edit"]) => {
+      self.studio_edit(page, id_of(id)).answer(self)
+    }
+    ("PATCH" | "PUT", ["studios", id]) => {
+      self.studio_update(page, id_of(id), form())
+    }
+    ("POST", ["studios", id, "unpair"]) => {
+      self.studio_unpair(id_of(id), request.params.get("pair"))
+    }
+    ("DELETE", ["studios", id]) => {
+      self.studio_destroy(id_of(id))
+    }
+    _ => raise NotFound
+  }
+}

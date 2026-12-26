@@ -1,0 +1,226 @@
+#!/usr/bin/env ruby
+# Compares this app with showcase's Rails app, over copies of event databases.
+#
+#   bin/compare [--out DIR] [--workers N] AREA... -- DATABASE...
+#   bin/compare studios -- $(bin/sample)
+#
+# An area is bin/areas/AREA.rb, which says what to ask of a database: reads, each on its own, and
+# writes, which build on each other. For each answer this compares the status, where it redirects,
+# the notice, live updates, and the page as a browser reads it (its DOM, so attribute order and
+# white space between tags don't matter). After the writes it compares every table of the two
+# copies, with a time counting as kept, changed or new. Differences an area allows are named there.
+#
+# SHOWCASE names the showcase checkout (~/git/showcase). Build the server first: bin/build.
+require 'json'
+require 'net/http'
+require 'fileutils'
+require 'socket'
+require 'tmpdir'
+require 'nokogiri'
+
+here = File.expand_path('..', __dir__)
+SHOWCASE = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+server = File.join(here, 'bin/moon-river')
+out = File.join(Dir.tmpdir, 'moon-river-compare')
+workers = 6
+args = ARGV.dup
+areas = []
+while (a = args.shift) && a != '--'
+  case a
+  when '--out' then out = File.expand_path(args.shift)
+  when '--workers' then workers = Integer(args.shift)
+  else areas << a
+  end
+end
+databases = args.map { |d| File.expand_path(d) }
+abort 'usage: bin/compare [--out DIR] [--workers N] AREA... -- DATABASE...' if areas.empty? || databases.empty?
+abort 'build it first: bin/build' unless File.executable?(server)
+
+# What an area asks of one database. `rng` is the same every time for the same database.
+class Area
+  attr_reader :db, :rng, :requests
+
+  def initialize(db)
+    @db = db
+    @rng = Random.new(File.basename(db).sum)
+    @requests = []
+  end
+
+  def sql(query) = IO.popen(['sqlite3', '-readonly', '-separator', "\t", db, query], err: File::NULL, &:read).lines.map { |l| l.chomp.split("\t", -1) }
+  def ids(query) = sql(query).map { |r| r[0].to_i }
+  def get(path, **more) = requests << { meth: 'GET', path: path, **more }
+  # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
+  def post(path, differs: nil, **fields)
+    requests << { differs: differs, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
+  end
+end
+
+FileUtils.mkdir_p(out)
+work = Dir.mktmpdir('run-', out)
+%w[rails mine].each { |side| FileUtils.mkdir_p(File.join(work, side)) }
+FileUtils.cp(File.join(SHOWCASE, 'db/index.sqlite3'), File.join(work, 'rails'))
+runs = databases.reject { |d| File.basename(d) == 'index.sqlite3' }.map do |original|
+  name = File.basename(original, '.sqlite3')
+  rails, mine = %w[rails mine].map { |side| File.join(work, side, "#{name}.sqlite3") }
+  # SQLite's own copy, so one that's open in Rails is copied whole.
+  system('sqlite3', '-readonly', original, ".backup '#{rails}'", exception: true)
+  area = Area.new(rails)
+  areas.each { |a| area.instance_eval(File.read(File.join(here, "bin/areas/#{a}.rb")), "bin/areas/#{a}.rb") }
+  FileUtils.cp(rails, mine)
+  FileUtils.cp(rails, File.join(work, "#{name}.before.sqlite3"))
+  requests = File.join(work, "#{name}.requests.json")
+  File.write(requests, JSON.generate(area.requests))
+  { name: name, rails: rails, mine: mine, before: File.join(work, "#{name}.before.sqlite3"), requests: requests,
+    answers: File.join(work, "#{name}.rails.json") }
+end
+started = Time.now
+jobs = File.join(work, 'jobs.json')
+File.write(jobs, JSON.generate(runs.map { |r| r.values_at(:rails, :requests, :answers) }))
+system({ 'OBJC_DISABLE_INITIALIZE_FORK_SAFETY' => 'YES' }, File.join(__dir__, 'rails-run'), SHOWCASE, jobs, workers.to_s,
+  chdir: SHOWCASE, out: File::NULL, err: File.join(work, 'rails.log')) or abort "Rails didn't run: #{work}/rails.log"
+rails_took = Time.now - started
+
+# A page's body as a browser reads it, a line per tag or text.
+def dom(html)
+  lines = []
+  walk = lambda do |node, depth|
+    if node.text?
+      text = node.text.gsub(/[ \t\r\n\f]+/, ' ').strip
+      lines << "#{' ' * depth}#{text.inspect}" unless text.empty?
+    elsif node.element?
+      attrs = node.attribute_nodes.map { |x| %( #{x.name}="#{x.value.gsub(/\s+/, ' ').strip}") }.sort.join
+      lines << "#{' ' * depth}<#{node.name}#{attrs}>"
+      node.children.each { |c| walk.(c, depth + 1) }
+    end
+  end
+  page = Nokogiri::HTML5(html, max_errors: 0)
+  walk.(page.at('body'), 0)
+  ["html style=#{page.at('html')['style'].inspect}", *lines]
+end
+
+# Every table's rows; a row's times as what became of them.
+def tables(db, before)
+  read = lambda do |file, query|
+    IO.popen(['sqlite3', '-readonly', '-json', file, query], &:read).then { |t| t.empty? ? [] : JSON.parse(t) }
+  end
+  names = read.(db, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map { |r| r['name'] }
+  names.flat_map do |table|
+    was = read.(before, "SELECT rowid AS row_, * FROM \"#{table}\"").to_h { |r| [r['row_'], r] }
+    read.(db, "SELECT rowid AS row_, * FROM \"#{table}\" ORDER BY rowid").map do |row|
+      row = row.to_h { |k, v| [k, %w[created_at updated_at].include?(k) ? (was[row['row_']] ? (was[row['row_']][k] == v ? 'kept' : 'changed') : 'new') : v] }
+      "#{table} #{JSON.generate(row)}"
+    end
+  end
+end
+
+def free_port
+  s = TCPServer.new('127.0.0.1', 0)
+  s.addr[1].tap { s.close }
+end
+
+counts = Hash.new(0)
+lock = Mutex.new
+check = lambda do |run|
+  answers = File.exist?(run[:answers]) ? JSON.parse(File.read(run[:answers])) : nil
+  return lock.synchronize { counts[:old] += 1 } if answers == 'old schema'
+  return lock.synchronize { counts[:failed] += 1; puts "#{run[:name]}: Rails failed: #{run[:answers]}.log" } unless answers
+  requests = JSON.parse(File.read(run[:requests]))
+  locale = answers.filter_map { |a| a['body'][/data-locale="([^"]+)"/, 1] }.first.to_s.tr('-', '_')
+  port = free_port
+  sink = TCPServer.new('127.0.0.1', 0) # stands in for Navigator's /_broadcast
+  sent = Queue.new
+  listener = Thread.new do
+    while (c = sink.accept)
+      length = nil
+      while (l = c.gets) && l != "\r\n"
+        length = $1.to_i if l =~ /\Acontent-length: *(\d+)/i
+      end
+      message = length ? c.read(length) : +''
+      until length # chunked
+        size = c.gets.to_i(16)
+        message << c.read(size)
+        c.gets
+        length = true if size.zero?
+      end
+      sent << JSON.parse(message)
+      c.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+      c.close
+    end
+  rescue IOError
+    nil
+  end
+  pid = spawn({ 'RAILS_DB_VOLUME' => File.dirname(run[:mine]), 'RAILS_APP_DB' => run[:name], 'PORT' => port.to_s, 'RAILS_LOCALE' => locale,
+    'TURBO_CABLE_BROADCAST_URL' => "http://127.0.0.1:#{sink.addr[1]}/_broadcast" }, server, '--no-login',
+    chdir: work, %i[out err] => File.join(work, "#{run[:name]}.mine.log"))
+  100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
+  problems = []
+  begin
+    Net::HTTP.start('127.0.0.1', port, read_timeout: 30) do |http|
+      requests.zip(answers).each_with_index do |(q, rails), i|
+        r = Net::HTTPGenericRequest.new(q['meth'], !q['body'].nil?, true, q['path'], 'Host' => 'showcase.test')
+        r['Cookie'] = "moon_river_notice=#{URI.encode_uri_component(q['notice'])}" if q['notice']
+        r['Content-Type'] = q['type'] if q['type']
+        r.body = q['body'] if q['body']
+        res = http.request(r)
+        notice = res['set-cookie'].to_s[/moon_river_notice=([^;]+)/, 1]
+        note = ->(what, theirs, mine) { problems << [i, q, what, theirs, mine] }
+        path = ->(url) { url&.sub(%r{\Ahttps?://[^/]+}, '') }
+        if res.code.to_i != rails['status']
+          note.('status', rails['status'], res.code.to_i)
+          next
+        end
+        note.('redirect', path.(rails['location']), path.(res['location'])) if path.(rails['location']) != path.(res['location'])
+        said = notice && URI.decode_uri_component(notice)
+        note.('notice', rails['notice'], said) if rails['notice'] != said
+        # Rails sends one update a score; this app sends one for the lot, as they all replace the same thing.
+        sleep 0.05 if q['keep'] && !rails['broadcasts'].empty?
+        live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
+        note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live
+        next unless [200, 422].include?(rails['status'])
+        next lock.synchronize { counts[:meant] += 1 } if q['differs']
+        theirs, mine = dom(rails['body']), dom(res.body.force_encoding('utf-8'))
+        note.('page', theirs, mine) if theirs != mine
+      end
+    end
+  rescue StandardError => e
+    problems << [0, {}, "#{e.class}: #{e.message}", nil, nil]
+  ensure
+    Process.kill('TERM', pid) rescue nil
+    Process.wait(pid) rescue nil
+    sink.close
+    listener.join(1)
+  end
+  theirs, mine = tables(run[:rails], run[:before]), tables(run[:mine], run[:before])
+  problems << [requests.length, {}, 'tables', theirs, mine] if theirs != mine
+  lock.synchronize do
+    counts[:databases] += 1
+    counts[:answers] += answers.length
+    answers.each { |a| counts["#{a['status']}"] += 1 }
+    counts[:rows] += mine.length
+    next if problems.empty?
+    counts[:different] += 1
+    puts "#{run[:name]}: #{problems.length} difference(s)"
+    problems.first(4).each do |i, q, what, a, b|
+      stem = File.join(work, "#{run[:name]}-#{i}")
+      if a.is_a?(Array) && what != 'live updates'
+        File.write("#{stem}.rails", a.join("\n") + "\n")
+        File.write("#{stem}.mine", b.join("\n") + "\n")
+        puts "  #{q['meth']} #{q['path']} #{what}: diff #{stem}.rails #{stem}.mine"
+      else
+        puts "  #{q['meth']} #{q['path']} #{q['body']} #{what}: Rails #{a.inspect}, here #{b.inspect}"
+      end
+    end
+  end
+end
+queue = Queue.new.tap { |q| runs.each { |r| q << r }; q.close }
+Array.new(workers) { Thread.new { while (r = queue.pop) do check.(r) end } }.each(&:join)
+statuses = counts.keys.grep(String).sort.map { |s| "#{counts[s]} #{s}" }.join(', ')
+puts "#{areas.join(' ')}: #{counts[:databases] - counts[:different]} of #{counts[:databases]} databases match; #{counts[:answers]} answers (#{statuses}), " \
+  "#{counts[:rows]} rows compared; #{counts[:meant]} pages differ on purpose; #{counts[:old]} old schema; #{counts[:failed]} Rails failed; #{(Time.now - started).round}s (Rails #{rails_took.round}s)"
+# Two apps that refuse everything alike would match: an area must see its writes accepted, too.
+wrote = (counts['302'] + counts['303']).positive? || runs.none? { |r| File.read(r[:requests]).include?('"keep":true') }
+puts 'no write was accepted, so this compared nothing of them' unless wrote
+ok = wrote && counts[:different].zero? && counts[:failed].zero? && counts[:databases].positive?
+# Copies of event data don't outlive a clean run.
+Dir[File.join(work, '**/*')].each { |f| File.delete(f) if File.file?(f) } if ok
+exit(ok ? 0 : 1)

@@ -1,0 +1,16 @@
+.toolchain/
+.mooncakes/
+_build/
+node_modules/
+bin/moon-river
+# Written by bin/templates from app/views/*.html
+app/views_gen.mbt
+# From showcase or npm: see README.md, Set up
+public/
+head.html
+offline/web/offline.js
+# Event data never belongs here
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+storage/

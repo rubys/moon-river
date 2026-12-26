@@ -1,0 +1,75 @@
+<%! studio_show(site : Site, page : Page, id : Int64, name : String, people : Array[Member], seated : Bool) %>
+<div class="mx-auto md:w-2/3 w-full flex">
+  <div class="mx-auto">
+    <%= notice(page) %>
+
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box">
+        <li>Use "Add Person" to add Professionals, Guests, or Students to this studio.
+        <li>Click "Edit this studio" to change name, pair with another studio, or set pricing overrides.
+        <li>"Tables" shows seating assignments for this studio's participants (visible when tables are assigned).
+        <li>"Solos" displays all solos and formations for this studio with song management.
+        <li>"Add formation" creates a group performance with multiple dancers (3 or more people).
+        <li>"Heat sheets" generates printable list of all heats for this studio's students.
+        <li>"Studio Invoice" creates consolidated billing for the entire studio.
+        <li>"Student Invoices" generates individual invoices for each student in this studio.
+        <li>"Scores" produces score summary for all participants from this studio.
+      </ul>
+    </div>
+
+    <div id="studio_<%= id %>">
+      <div class="flex justify-between items-center">
+        <h1 class="mx-auto font-bold text-4xl pb-5"><%= name %></h1>
+      </div>
+
+      <table class="table-fixed mx-auto">
+      <thead>
+        <tr>
+          <td class="row-head">Name
+          <td class="row-head">Type
+          <% if id > 0 { %>
+          <td class="row-head">Role
+          <td class="row-head">Level
+          <% } %>
+        </tr>
+      </thead>
+      <tbody>
+      <% for person in people { %>
+        <% match person.missing { %>
+        <% Some(Entries) => %>
+        <% out.raw("<tr class=\"bg-slate-200\" title=\"no entries defined\">") %>
+        <% Some(Package) => %>
+        <% out.raw("<tr class=\"bg-yellow-100\" title=\"no package selected\">") %>
+        <% None => %>
+        <% out.raw("<tr>") %>
+        <% } %>
+          <td class="row-main"><a href="<%= site.person_path(person.id) %>"><%= person.name %></a></td>
+          <td class="row"><%= person.kind %></td>
+          <td class="row"><%= person.role %></td>
+          <td class="row"><%= person.level %></td>
+        </tr>
+      <% } %>
+      </tbody>
+      </table>
+    </div>
+
+  <div class="mt-8 grid grid-cols-3 gap-1">
+    <%= site.up_link("Add Person", site.new_person_path(studio=id), class="btn-blue") %>
+    <%= site.up_link("Edit this studio", site.edit_studio_path(id), class="btn-grey") %>
+    <a class="btn-green" href="<%= site.studios_path() %>">Back to Studios</a>
+
+    <% if seated { %>
+      <a class="btn-blue" href="<%= site.studio_tables_path(id) %>">Tables</a>
+    <% } %>
+
+    <% if id != 0 { %>
+    <a class="btn-blue" href="<%= site.solos_studio_path(id) %>">Solos</a>
+    <%= site.up_link("Add formation", site.new_formation_path(studio=id), class="btn-blue") %>
+    <a class="btn-pale-orange" href="<%= site.studio_pdf_path(id, "heats") %>">Heat sheets</a>
+    <a class="btn-pale-orange" href="<%= site.studio_pdf_path(id, "invoice") %>">Studio Invoice</a>
+    <a class="btn-pale-orange" href="<%= site.studio_pdf_path(id, "student-invoices") %>">Student Invoices</a>
+    <a class="btn-pale-orange" href="<%= site.studio_pdf_path(id, "scores") %>">Scores</a>
+    <% } %>
+  </div>
+</div>

@@ -1,0 +1,7 @@
+<%! studio_package(f : StudioForm, kind : String, packages : Array[(String, String)], chosen : Int64?) %>
+<% if packages.length() > 1 { %>
+<div class="my-5">
+  <label for="studio_Default <%= kind %> Package">Default <%= kind.to_lower() %> package</label>
+  <%= f.form.select("default_\{kind.to_lower()}_package_id", packages, chosen.map(n => n.to_string())) %>
+</div>
+<% } %>

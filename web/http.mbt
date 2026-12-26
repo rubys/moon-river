@@ -1,0 +1,150 @@
+///|
+/// A request, however it came: over HTTP on the server, or from a page in the browser.
+pub struct Request {
+  meth : String
+  /// Without the query, still encoded.
+  path : String
+  params : Params
+  /// Names in lower case.
+  headers : Map[String, String]
+}
+
+///|
+/// Reads the query and any form in `body`. A form's `_method` replaces POST, as in Rails.
+pub fn Request::new(
+  meth : String,
+  target : String,
+  headers : Map[String, String],
+  body : Bytes,
+) -> Request raise BadRequest {
+  let (path, query) = cut(target, "?")
+  let params = Params::empty()
+  params.fields.append(parse_query(query.unwrap_or("")))
+  let kind = headers.get("content-type").unwrap_or("")
+  if kind.has_prefix("application/x-www-form-urlencoded") {
+    params.fields.append(parse_query(@utf8.decode_lossy(body)))
+  } else if kind.has_prefix("multipart/form-data") {
+    let form = parse_multipart(kind, body)
+    params.fields.append(form.fields)
+    params.files.append(form.files)
+  }
+  let meth = match (meth, params.get("_method")) {
+    ("POST", Some(m)) if m.to_upper() is ("PATCH" | "PUT" | "DELETE") => m.to_upper()
+    // Answered as GET is; the server leaves the body out.
+    ("HEAD", _) => "GET"
+    _ => meth
+  }
+  { meth, path, params, headers }
+}
+
+///|
+pub fn Request::header(self : Request, name : String) -> String? {
+  self.headers.get(name)
+}
+
+///|
+pub fn Request::cookie(self : Request, name : String) -> String? {
+  for pair in self.header("cookie").unwrap_or("").split(";") {
+    let (key, value) = cut(strip(pair.to_owned()), "=")
+    if key == name {
+      return Some(unescape(value.unwrap_or(""), plus=false))
+    }
+  }
+  None
+}
+
+///|
+/// Whether another site's page may have sent this. Browsers say so in Sec-Fetch-Site; ones too old
+/// to (Safari before 16.4) still send Origin with a form.
+pub fn Request::is_forged(self : Request) -> Bool {
+  if self.meth == "GET" {
+    return false
+  }
+  match self.header("sec-fetch-site") {
+    Some(site) => !(site is ("same-origin" | "none"))
+    None =>
+      match self.header("origin") {
+        None => false
+        Some(origin) => {
+          let host = cut(origin, "://").1.unwrap_or(origin)
+          self.header("host") != Some(host) && self.header("x-forwarded-host") != Some(host)
+        }
+      }
+  }
+}
+
+///|
+pub(all) struct Response {
+  status : Int
+  headers : Array[(String, String)]
+  body : String
+}
+
+///|
+pub fn Response::html(body : Html, status? : Int = 200) -> Response {
+  { status, headers: [("Content-Type", "text/html; charset=utf-8")], body: body.text() }
+}
+
+///|
+pub fn Response::text(body : String, status? : Int = 200) -> Response {
+  { status, headers: [("Content-Type", "text/plain; charset=utf-8")], body }
+}
+
+///|
+pub fn Response::json(body : String, status? : Int = 200) -> Response {
+  { status, headers: [("Content-Type", "application/json; charset=utf-8")], body }
+}
+
+///|
+pub fn Response::redirect(to : String, status? : Int = 302) -> Response {
+  { status, headers: [("Location", to), ("Content-Type", "text/html; charset=utf-8")], body: "" }
+}
+
+///|
+pub fn Response::with_header(self : Response, name : String, value : String) -> Response {
+  { ..self, headers: [..self.headers, (name, value)] }
+}
+
+///|
+pub fn Response::header(self : Response, name : String) -> String? {
+  for h in self.headers {
+    if h.0.to_lower() == name.to_lower() {
+      return Some(h.1)
+    }
+  }
+  None
+}
+
+///|
+/// The cookie that carries a notice to the next page. It's readable and could be edited by the
+/// person it belongs to, who would only be writing to themselves; pages escape it.
+const NOTICE = "moon_river_notice"
+
+///|
+pub fn Response::with_notice(self : Response, text : String, root~ : String) -> Response {
+  self.with_header(
+    "Set-Cookie",
+    "\{NOTICE}=\{percent(text)}; Path=\{root}/; Max-Age=60; HttpOnly; SameSite=Lax",
+  )
+}
+
+///|
+pub fn Request::notice(self : Request) -> String? {
+  match self.cookie(NOTICE) {
+    Some("") => None
+    notice => notice
+  }
+}
+
+///|
+pub fn Response::without_notice(self : Response, root~ : String) -> Response {
+  self.with_header("Set-Cookie", "\{NOTICE}=; Path=\{root}/; Max-Age=0; HttpOnly; SameSite=Lax")
+}
+
+///|
+/// Asks the browser for a name and password.
+pub fn ask_to_sign_in() -> Response {
+  Response::text("Please sign in.\n", status=401).with_header(
+    "WWW-Authenticate", "Basic realm=\"Application\"",
+  )
+}

@@ -1,0 +1,215 @@
+///|
+fn env(name : String) -> String? {
+  match @env.get_env_var(name) {
+    Some("") => None
+    v => v
+  }
+}
+
+///|
+/// The event to serve, from the environment Navigator gives Rails.
+async fn site(login~ : Bool) -> (@app.Site, String) {
+  let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
+  let name = match env("RAILS_APP_DB") {
+    Some(name) => name
+    None => fail("RAILS_APP_DB isn't set: the event to serve, such as 2025-boston")
+  }
+  let file = "\{volume}/\{name}.sqlite3"
+  // SQLite would make an empty one.
+  if !@fs.exists(file) {
+    fail("no database \{file}")
+  }
+  let auth : @app.Auth? = if !login {
+    None
+  } else {
+    match env("RAILS_APP_OWNER") {
+      Some(owner) => Some({ owner, index: open("\{volume}/index.sqlite3") })
+      None => fail("RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)")
+    }
+  }
+  let assets = env("RAILS_RELATIVE_URL_ROOT").unwrap_or("")
+  let root = match env("RAILS_APP_SCOPE") {
+    Some(scope) => "\{assets}/\{scope}"
+    None => assets
+  }
+  let head = if env("SHOWCASE_HEAD").unwrap_or("head.html") is file && @fs.exists(file) {
+    @fs.read_file(file).text()
+  } else {
+    "<title>Showcase</title>"
+  }
+  let region : @app.Region? = match (env("FLY_REGION"), env("FLY_APP_NAME"), env("FLY_MACHINE_ID")) {
+    (Some(r), Some("smooth"), _) => Some(Region(r))
+    (Some(_), _, Some(m)) => Some(Machine(m))
+    _ => None
+  }
+  let site : @app.Site = {
+    db: open(file),
+    name,
+    root,
+    assets,
+    locale: env("RAILS_LOCALE").unwrap_or("en_US"),
+    logo: env("SHOWCASE_LOGO").unwrap_or("intertwingly.png"),
+    head,
+    papersize: env("PAPERSIZE"),
+    region,
+    read_only: env("SHOWCASE_READONLY") is Some(_),
+    auth,
+  }
+  (site, volume)
+}
+
+///|
+/// A file of the page's own, such as a stylesheet. Navigator serves these in production.
+fn static_file(site : @app.Site, path : String) -> (String, String)? {
+  guard path.strip_prefix(site.assets) is Some(rest) &&
+    !rest.contains("..") &&
+    rest.iter().all(c => c is ('a'..='z' | 'A'..='Z' | '0'..='9' | '/' | '.' | '-' | '_' | '@')) else {
+    return None
+  }
+  let kind = if rest.has_suffix(".js") || rest.has_suffix(".mjs") {
+    "text/javascript"
+  } else if rest.has_suffix(".css") {
+    "text/css"
+  } else if rest.has_suffix(".png") {
+    "image/png"
+  } else if rest.has_suffix(".svg") {
+    "image/svg+xml"
+  } else if rest.has_suffix(".wasm") {
+    "application/wasm"
+  } else {
+    return None
+  }
+  Some(("public\{rest}", kind))
+}
+
+///|
+/// The most a request may send: a song or a recording, with room to spare.
+const MOST = 100_000_000
+
+///|
+/// The request's body, or None if it's more than that.
+async fn read_body(body : &@io.Reader) -> Bytes? {
+  let parts = Buffer()
+  while body.read_some() is Some(part) {
+    if parts.length() + part.length() > MOST {
+      return None
+    }
+    parts.write_bytesview(part)
+  }
+  Some(parts.to_bytes())
+}
+
+///|
+/// Whether the request came from this machine, and not through a proxy on it.
+fn from_here(headers : Map[String, String]) -> Bool {
+  match headers.get("x-forwarded-for") {
+    None => true
+    Some(chain) => chain.split(",").all(a => @web.strip(a.to_owned()) is ("127.0.0.1" | "::1"))
+  }
+}
+
+///|
+/// Hands a live update to Navigator, which holds the pages' WebSockets. A page that misses one is
+/// only out of date until it's next loaded, so a failure is noted and that's all.
+async fn send(url : String, b : @app.Broadcast) -> Unit {
+  let message : Json = { "stream": b.stream, "data": b.markup() }
+  @async.with_timeout(1000, () => {
+    ignore(@http.post(url, message.stringify(), headers={ "Content-Type": "application/json" }))
+  }) catch {
+    e if @async.is_being_cancelled() => raise e
+    e => println("live update not sent: \{e}")
+  }
+}
+
+///|
+fn method_name(m : @http.RequestMethod) -> String {
+  match m {
+    Get => "GET"
+    Head => "HEAD"
+    Post => "POST"
+    Put => "PUT"
+    Delete => "DELETE"
+    Patch => "PATCH"
+    _ => "OTHER"
+  }
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  if args.contains("--help") {
+    println("moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See README.md.")
+    return
+  }
+  let (site, volume) = site(login=!args.contains("--no-login"))
+  let logins = Logins::new("\{volume}/htpasswd")
+  let port = env("PORT").unwrap_or("3000")
+  let broadcast_url = env("TURBO_CABLE_BROADCAST_URL")
+  let server = @http.Server(@socket.Addr::parse("127.0.0.1:\{port}"), reuse_addr=true)
+  println("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
+  server.run_forever(allow_failure=true) <| ((request, body, conn) => {
+    let path = @web.cut(request.path, "?").0
+    if request.meth is Get &&
+      static_file(site, path) is Some((file, kind)) &&
+      @fs.exists(file) {
+      let f = @fs.open(file, mode=ReadOnly)
+      defer f.close()
+      conn
+      ..send_response(200, "OK", extra_headers={ "Content-Type": kind })
+      ..write_reader(f)
+      .end_response()
+      return
+    }
+    let headers : Map[String, String] = Map([])
+    for name, value in request.headers {
+      headers[name.to_string().to_lower()] = value
+    }
+    let answer = answer(site, logins, request, path, headers, body)
+    let out : Map[@http.CaseInsensitiveString, String] = Map([])
+    for h in answer.response.headers {
+      out[h.0] = h.1
+    }
+    conn.send_response(answer.response.status, "", extra_headers=out)
+    if !(request.meth is Head) {
+      conn.write_string(answer.response.body)
+    }
+    conn.end_response()
+    if broadcast_url is Some(url) {
+      for b in answer.broadcasts {
+        send(url, b)
+      }
+    }
+  })
+}
+
+///|
+async fn answer(
+  site : @app.Site,
+  logins : Logins,
+  request : @http.Request,
+  path : String,
+  headers : Map[String, String],
+  body : &@io.Reader,
+) -> @app.Answer {
+  let plain = (response : @web.Response) => ({ response, broadcasts: [] } : @app.Answer)
+  // Before reading what might be a large body from someone who isn't signed in.
+  let user = if site.auth is Some(auth) && auth.owner != "Demo" && !site.is_public(path) {
+    match headers.get("authorization") {
+      Some(h) =>
+        match logins.check(h) {
+          Some(user) => Some(user)
+          None => return plain(@web.ask_to_sign_in())
+        }
+      None => return plain(@web.ask_to_sign_in())
+    }
+  } else {
+    None
+  }
+  guard read_body(body) is Some(bytes) else {
+    return plain(@web.Response::text("That's too large to send.", status=413))
+  }
+  let request = @web.Request::new(method_name(request.meth), request.path, headers, bytes) catch {
+    @web.BadRequest(what) => return plain(@web.Response::text("Bad request: \{what}", status=400))
+  }
+  site.handle(request, { user, here: from_here(headers) })
+}

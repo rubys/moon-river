@@ -1,0 +1,11 @@
+<%! studio_new(site : Site, f : StudioForm) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl">New studio</h1>
+
+  <%= studio_form(site, f) %>
+
+  <div class="mx-auto flex">
+    <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="studio-form" value="Create Studio">
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.studios_path() %>">Back to Studios</a>
+  </div>
+</div>

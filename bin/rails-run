@@ -1,0 +1,97 @@
+#!/usr/bin/env ruby
+# Asks showcase's Rails app for pages, in-process, for bin/compare.
+#
+#   rails-run SHOWCASE_DIR JOBS.json [WORKERS]
+#
+# JOBS.json lists [database, requests file, answers file]. Requests are {"meth", "path", "body",
+# "type", "notice", "keep"}: without "keep", a request's changes are rolled back. Rails boots once,
+# then each database gets a process of its own. An old schema is reported in place of answers.
+# (No `require` before Rails boots: it would load gems ahead of showcase's Gemfile.)
+
+showcase, jobs_file, workers = ARGV
+bin = __dir__
+jobs_text = File.read(jobs_file)
+first = jobs_text[/"([^"]+\.sqlite3)"/, 1]
+ENV['RAILS_DB_VOLUME'] = File.dirname(first)
+ENV['RAILS_APP_DB'] = File.basename(first, '.sqlite3')
+ENV['RAILS_STORAGE'] ||= File.join(showcase, 'storage')
+Dir.chdir(showcase)
+require File.expand_path('config/environment', showcase)
+jobs = JSON.parse(jobs_text)
+ActiveRecord::Base.logger = nil
+Rails.logger.level = :fatal
+# This app refuses forms from other sites by where they came from, and has no token in its pages.
+ActionController::Base.allow_forgery_protection = false
+require File.join(bin, 'stable-sort')
+Array.prepend(Module.new { def shuffle(*) = dup })
+require File.join(bin, 'schema-check')
+require File.join(bin, 'broadcasts')
+Rails.application.eager_load!
+Rails.application.reload_routes_unless_loaded
+ActiveRecord::Base.connection_handler.clear_all_connections!
+
+def answer(request)
+  path, query = request['path'].split('?', 2)
+  body = request['body'].to_s
+  env = { 'PATH_INFO' => path, 'QUERY_STRING' => query.to_s, 'REQUEST_METHOD' => request['meth'], 'HTTP_HOST' => 'showcase.test',
+    'HTTP_ACCEPT' => 'text/html', 'rack.url_scheme' => 'http', 'SERVER_NAME' => 'showcase.test', 'SERVER_PORT' => '80' }
+  env.update('CONTENT_TYPE' => request['type'], 'CONTENT_LENGTH' => body.bytesize.to_s, 'rack.input' => StringIO.new(body)) if request['type']
+  env['action_dispatch.request.flash_hash'] = ActionDispatch::Flash::FlashHash.new('notice' => request['notice']) if request['notice']
+  Broadcasts.take
+  # The middleware that isn't here: a form's _method, and what errors are answered with.
+  code, headers, parts = begin
+    Rack::MethodOverride.new(Rails.application.routes).call(env)
+  rescue StandardError => e
+    warn "#{request['meth']} #{request['path']}: #{e.class}: #{e.message.lines.first}"
+    [ActionDispatch::ExceptionWrapper.status_code_for_exception(e.class.name), {}, []]
+  end
+  text = +''
+  parts.each { |part| text << part }
+  parts.close if parts.respond_to?(:close)
+  flash = env['action_dispatch.request.flash_hash']
+  { 'status' => code, 'location' => headers['location'], 'body' => text.force_encoding('utf-8'),
+    'notice' => (flash && !request['notice'] ? flash['notice'] : nil), 'broadcasts' => Broadcasts.take }
+end
+
+def run(showcase, database, requests, out)
+  ENV['RAILS_DB_VOLUME'] = File.dirname(database)
+  ENV['RAILS_APP_DB'] = File.basename(database, '.sqlite3')
+  ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: database, timeout: 5000)
+  SchemaCheck.run(showcase)
+  Broadcasts.record!
+  answers = JSON.parse(File.read(requests)).map do |request|
+    next answer(request) if request['keep']
+    result = nil
+    ActiveRecord::Base.transaction do
+      result = answer(request)
+      raise ActiveRecord::Rollback
+    end
+    result
+  end
+  File.write(out, JSON.generate(answers))
+rescue SystemExit => e
+  File.write(out, JSON.generate('old schema'))
+  raise e
+end
+
+running = 0
+jobs.each do |database, requests, out|
+  if running >= Integer(workers || 6)
+    Process.wait
+    running -= 1
+  end
+  fork do
+    $stderr.reopen("#{out}.log", 'w')
+    run(showcase, database, requests, out)
+    $stderr.flush
+    exit!(0)
+  rescue SystemExit
+    exit!(0)
+  rescue Exception => e
+    warn "#{e.class}: #{e.message}", e.backtrace.first(8)
+    $stderr.flush
+    exit!(1)
+  end
+  running += 1
+end
+Process.waitall

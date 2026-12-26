@@ -1,0 +1,129 @@
+#!/usr/bin/env ruby
+# Picks a small set of live databases that between them exercise what the comparisons cover, for
+# routine runs; a full run over every live database is for now and then.
+#
+#   bin/sample [--extra N] [--seed S] [--why] [--all]
+#   bin/compare studios $(bin/sample)
+#
+# Each feature below (finals, four-part solos, rotating ballrooms, ...) is covered by the smallest
+# live database that has it, so the run stays quick. N more databases (default 2) are drawn at
+# random from the rest: the seed is the date unless given, so day by day other databases take a
+# turn. One database whose schema predates showcase's is included, which Rails refuses.
+# `--why` prints what each database was chosen for, on stderr. `--all` prints every live database.
+#
+# SHOWCASE names the showcase checkout (default ~/git/showcase). Live databases are the events
+# named in its db/index.sqlite3.
+
+require 'date'
+
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+extra = 2
+seed = Date.today.jd
+why = false
+all = false
+args = ARGV.dup
+until args.empty?
+  case (a = args.shift)
+  when '--extra' then extra = Integer(args.shift)
+  when '--seed' then seed = Integer(args.shift)
+  when '--why' then why = true
+  when '--all' then all = true
+  else abort "usage: bin/sample [--extra N] [--seed S] [--why] [--all] (not #{a})"
+  end
+end
+
+def sql(db, query)
+  out = IO.popen(['sqlite3', '-separator', "\t", db, query], err: File::NULL, &:read)
+  $?.success? ? out.lines.map { |l| l.chomp.split("\t", -1) } : nil
+end
+
+db_dir = File.join(showcase, 'db')
+live = sql(File.join(db_dir, 'index.sqlite3'), <<~SQL).map do |year, location, key|
+  SELECT showcases.year, locations.key, showcases.key FROM showcases
+  JOIN locations ON locations.id = showcases.location_id
+SQL
+  name = key.nil? || key.empty? || key == 'showcase' ? "#{year}-#{location}" : "#{year}-#{location}-#{key}"
+  File.join(db_dir, "#{name}.sqlite3")
+end.uniq.select { |f| File.exist?(f) }.sort
+
+if all
+  puts live
+  exit
+end
+
+# Each feature as a column of one query; a database that can't answer it has an old schema.
+FEATURES = {
+  'judges' => "(SELECT count(*) FROM people WHERE type = 'Judge')",
+  'several judges' => "(SELECT count(*) > 1 FROM people WHERE type = 'Judge')",
+  'scores' => '(SELECT count(*) FROM scores)',
+  'finals' => <<~SQL,
+    (SELECT count(*) FROM heats JOIN dances ON dances.id = heats.dance_id
+     LEFT JOIN multis ON multis.dance_id = dances.id LEFT JOIN dances parents ON parents.id = multis.parent_id
+     WHERE heats.number >= 1 AND heats.category = 'Multi' AND (dances.semi_finals OR parents.semi_finals))
+  SQL
+  'four-part solos' => "(SELECT solo_scoring = '4' FROM events)",
+  'assigned judges' => '(SELECT assign_judges > 0 FROM events)',
+  'student judge assignments' => '(SELECT student_judge_assignments FROM events)',
+  'category scoring' => '(SELECT count(*) FROM categories WHERE use_category_scoring)',
+  'category scores' => '(SELECT count(*) FROM scores WHERE heat_id < 0)',
+  'two ballrooms' => '(SELECT ballrooms = 2 FROM events)',
+  'rotating ballrooms' => '(SELECT ballrooms >= 3 FROM events)',
+  'a category with its own ballrooms' => '(SELECT count(*) FROM categories WHERE ballrooms IS NOT NULL)',
+  'open and closed combined' => '(SELECT heat_range_cat = 1 FROM events)',
+  'pro-am by gentleman' => "(SELECT pro_am = 'G' FROM events)",
+  'tracked ages' => '(SELECT track_ages FROM events)',
+  'formations' => '(SELECT count(*) FROM formations)',
+  'fractional heat numbers' => '(SELECT count(*) FROM heats WHERE number >= 1 AND number <> cast(number AS integer))',
+  'unscheduled heats' => '(SELECT count(*) FROM heats WHERE number < 1)',
+  'a free-text date' => "(SELECT date IS NOT NULL AND date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' FROM events)",
+  'start times' => '(SELECT heat_length > 0 FROM events)',
+  'feedback' => '(SELECT count(*) FROM feedbacks)',
+  'a current heat' => '(SELECT current_heat IS NOT NULL FROM events)',
+  # Studios.
+  'paired studios' => '(SELECT count(*) FROM studio_pairs)',
+  'a studio with its own prices' => '(SELECT count(*) FROM studios WHERE heat_cost IS NOT NULL)',
+  'a studio with student prices' => '(SELECT count(*) FROM studios WHERE student_heat_cost IS NOT NULL)',
+  'a price with cents' => '(SELECT count(*) FROM studios WHERE heat_cost <> cast(heat_cost AS integer))',
+  'a default student package' => '(SELECT count(*) FROM studios WHERE default_student_package_id IS NOT NULL)',
+  'several student packages' => "(SELECT count(*) > 1 FROM billables WHERE type = 'Student')",
+  'several professional packages' => "(SELECT count(*) > 1 FROM billables WHERE type = 'Professional')",
+  'several guest packages' => "(SELECT count(*) > 1 FROM billables WHERE type = 'Guest')",
+  'a studio that prefers a ballroom' => "(SELECT count(*) FROM studios WHERE ballroom <> '')",
+  'studios by ballroom' => '(SELECT ballrooms = 4 FROM events)',
+  'a locked event' => '(SELECT locked FROM events)',
+  'people at tables' => '(SELECT count(*) FROM people WHERE table_id IS NOT NULL)',
+  'tables for an option' => '(SELECT count(*) FROM person_options WHERE table_id IS NOT NULL)',
+  'names beyond ASCII' => "(SELECT count(*) FROM people WHERE name GLOB '*[^ -~]*')",
+  # What goes with a studio that's removed.
+  'recordings' => '(SELECT count(*) FROM recordings)',
+  'payments' => '(SELECT count(*) FROM payments)',
+  'answers' => '(SELECT count(*) FROM answers)',
+  'people excluded from others' => '(SELECT count(*) FROM people WHERE exclude_id IS NOT NULL)',
+  'invoices sent to someone else' => '(SELECT count(*) FROM people WHERE invoice_to_id IS NOT NULL)',
+}.freeze
+query = "SELECT #{FEATURES.values.join(', ')}"
+
+found = live.to_h do |db|
+  row = sql(db, query)&.first
+  [db, row && FEATURES.keys.zip(row).select { |_, v| v && v != '' && v != '0' }.map(&:first)]
+end
+
+chosen = {}
+by_size = live.sort_by { |db| [File.size(db), db] }
+FEATURES.each_key do |feature|
+  next if chosen.values.flatten.include?(feature)
+  db = by_size.find { |d| found[d]&.include?(feature) } or next
+  chosen[db] = found[db]
+end
+uncovered = FEATURES.keys - chosen.values.flatten
+if (old = by_size.find { |d| found[d].nil? })
+  chosen[old] = ['an old schema (Rails refuses it)']
+end
+rest = live - chosen.keys
+rest.sample(extra, random: Random.new(seed)).each { |db| chosen[db] = ["drawn at random (seed #{seed})"] }
+
+chosen.each do |db, reasons|
+  warn "#{File.basename(db)}: #{reasons.join(', ')}" if why
+  puts db
+end
+warn "no live database has: #{uncovered.join(', ')}" if why && !uncovered.empty?

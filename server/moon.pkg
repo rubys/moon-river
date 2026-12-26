@@ -1,0 +1,19 @@
+import {
+  "rubys/moon_river/app",
+  "rubys/moon_river/db",
+  "rubys/moon_river/web",
+  "moonbit-community/sqlite3",
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/http",
+  "moonbitlang/async/io",
+  "moonbitlang/async/process",
+  "moonbitlang/async/socket",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

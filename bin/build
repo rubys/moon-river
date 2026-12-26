@@ -1,0 +1,9 @@
+#!/bin/sh
+# Builds the server, as bin/moon-river.
+set -e
+cd "$(dirname "$0")/.."
+bin/templates
+bin/moon build --target native --release server
+# Not copied over the old one: macOS stops a program whose file changed under it.
+rm -f bin/moon-river
+cp _build/native/release/build/server/server.exe bin/moon-river

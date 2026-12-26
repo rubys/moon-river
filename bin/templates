@@ -1,0 +1,45 @@
+#!/usr/bin/env ruby
+# Compiles app/views/*.html to app/views_gen.mbt.
+#
+# A template is ERB with MoonBit inside. Its first line is the function it becomes:
+#   <%! studio_row(site : Site, row : Row) %>
+# then
+#   <%= x %>   writes x: text is escaped, Html is written as it is. The compiler checks which.
+#   <% code %> is MoonBit: `<% for x in xs { %> ... <% } %>`, `<% if a { %> ... <% } else { %>`
+#   <%# ... %> is a comment.
+# Templates only show what they're given: one that ran a query wouldn't compile, since it can't fail.
+# A line that holds only code leaves nothing in the page. Mistakes are reported by `moon check` at
+# a `// app/views/name.html:12` comment.
+root = File.expand_path('..', __dir__)
+out = +"// Written by bin/templates. Change app/views/ instead.\n"
+Dir[File.join(root, 'app/views/*.html')].sort.each do |file|
+  name = "app/views/#{File.basename(file)}"
+  source = File.read(file)
+  source.sub!(/\A<%! (\w+)\((.*?)\) %>\n/m, '') or abort "#{name}: the first line must be <%! name(arguments) %>"
+  line = 1 + $&.count("\n")
+  out << "\n///|\nfn #{$1}(#{$2}) -> @web.Html {\n  let out = @web.Out::new()\n"
+  # Lines of nothing but code go without their line break.
+  source = source.gsub(/^[ \t]*(<%(?!=)(?:(?!%>).)*%>)[ \t]*\n/m) { "#{$1}\u0000" }
+  source.split(/(<%.*?%>)/m).each do |part|
+    if part.start_with?('<%')
+      code = part[2..-3]
+      case code[0]
+      when '#' then nil
+      when '=' then out << "  out.put(#{code[1..].strip}) // #{name}:#{line}\n"
+      else out << "  #{code.strip} // #{name}:#{line}\n"
+      end
+      line += part.count("\n")
+    else
+      line += 1 if part.start_with?("\u0000")
+      text = part.delete_prefix("\u0000")
+      abort "#{name}:#{line}: code tag not closed" if text.include?('<%')
+      line += text.count("\n")
+      next if text.empty?
+      quoted = text.gsub(/[\\"\n\t]/) { |c| { '\\' => '\\\\', '"' => '\\"', "\n" => '\\n', "\t" => '\\t' }[c] }
+      out << "  out.raw(\"#{quoted}\")\n"
+    end
+  end
+  out << "  out.html()\n}\n"
+end
+target = File.join(root, 'app/views_gen.mbt')
+File.write(target, out) unless File.exist?(target) && File.read(target) == out
