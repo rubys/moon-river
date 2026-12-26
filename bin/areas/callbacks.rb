@@ -2,25 +2,18 @@
 # Rails won't save an event whose picture it no longer accepts, so its counter never moves.
 prepare "UPDATE active_storage_blobs SET content_type = 'image/png' WHERE content_type = 'image/vnd.adobe.photoshop'"
 mask = [
-  # Rails starts a formation whose solo has no lead or follow with an &.
-  ['(<span class="counter-couple">\s*)& ', '\1'],
-  # Rails writes heat 12 as 12.0 here.
-  [' - Heat (\d+)\.0(?=\s)', ' - Heat \1'],
   # When the last score was saved, once this has saved some.
   ['(id="last-score-update">)[^<]+', '\1'],
   # This app has its own address for the picture behind the counter.
   ['url\(.*?\); background-size', 'url(); background-size'], ['<source src="[^"]*"', '<source src=""']
 ]
-# Rails lists dances by name, so of those with the same one, as a split makes, it has only the last.
-same = sql("SELECT 1 FROM dances d WHERE semi_finals AND EXISTS (SELECT 1 FROM heats WHERE dance_id = d.id AND number >= 1) GROUP BY name HAVING count(*) > 1").any?
 judged = '(<td class="row-main text-sm">)([^<]*)'
 page = lambda do |**more|
-  why = 'dances with the same name' if same
-  get '/scores/callbacks', mask: mask, unordered: judged, differs: why, **more
-  get '/scores/details/callbacks', mask: mask, unordered: judged, differs: why
-  ask meth: 'POST', path: '/scores/callbacks', body: '', type: 'application/json', mask: mask, unordered: judged, differs: why
+  get '/scores/callbacks', mask: mask, unordered: judged, **more
+  get '/scores/details/callbacks', mask: mask, unordered: judged
+  ask meth: 'POST', path: '/scores/callbacks', body: '', type: 'application/json', mask: mask, unordered: judged
 end
-get '/scores/callbacks', unordered: judged, mask: mask.reject { |from, _| from.include?('last-score') }, differs: ('dances with the same name' if same)
+get '/scores/callbacks', unordered: judged, mask: mask.reject { |from, _| from.include?('last-score') }
 page.(notice: 'Saved.')
 
 finals = sql(<<~SQL).map { |number, length| [number.to_f, length.to_i] }.sample(3, random: rng)

@@ -107,6 +107,11 @@ Fixed in showcase, and the same here:
   judge assignments for a heat in a later part of a category.
 - With number scores, the `cards` style showed the scores already given as blank.
 - An event date such as 1/11/25 was misread, so scores given before the event weren't shown as early.
+- Clearing one part of a four-part solo score deleted the rest. Judges scoring whole categories couldn't open
+  a final, or score one of two students dancing together in rotating ballrooms.
+- The callbacks page listed only the last part of a split competition, and wrote heat 12 as 12.0.
+- A picture behind the counter didn't show if its file name had a `)`, and a formation whose solo has no lead
+  or follow started with "&".
 
 Not changed:
 
@@ -115,13 +120,7 @@ Not changed:
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
 - A solo without dancers shows `[]` for its names. Here it's blank.
-- The callbacks page goes by a dance's name, so when a competition is split, which gives the parts the same
-  name, only the last is listed. Here all are, with the heat and, if they share it, the part's name. Three live
-  events have such dances.
-- It also writes heat 12 as 12.0, and lists the judges in no set order.
-- A picture behind the counter doesn't show if its file name has a `)`. Seven live events have one. Here the
-  address doesn't have the name in it.
-- On the counter, a formation whose solo has no lead or follow starts with "&".
+- The callbacks page lists each couple's judges in no set order. Here it's the same for every couple.
 - An event can't be saved while its counter picture is of a kind no longer accepted. Sydney's in 2023 is a
   Photoshop file, so starting a heat does nothing there. Here it works.
 - Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
