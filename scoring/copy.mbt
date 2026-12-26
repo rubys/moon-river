@@ -87,6 +87,10 @@ pub fn Store::load(self : Store, text : String, judge : Int64) -> Unit raise {
     "CREATE TABLE offline_base_judge AS SELECT id, sort, show_assignments FROM judges WHERE person_id = \{judge}",
     [],
   )
+  self.exec(
+    "CREATE TABLE offline_again (id integer PRIMARY KEY, sent integer NOT NULL)",
+    [],
+  )
   self.exec("CREATE TABLE offline_judge AS SELECT \{judge} AS person_id", [])
   self.exec(
     "CREATE TABLE offline_sent_scores AS SELECT \{KEPT} FROM offline_base_scores",
@@ -126,6 +130,7 @@ const KEPT = "id, heat_id, slot, person_id, value, good, bad, comments"
 /// comes back.
 pub fn Store::mark_sent(self : Store) -> Unit raise @db.SqlError {
   self.set_sent(self)
+  self.exec("UPDATE offline_again SET sent = 1", [])
 }
 
 ///|
@@ -205,6 +210,12 @@ pub fn Store::take_over(
       self.held_by_key(judge, key(r))
     }
   }
+  let again : Map[Int64, Unit] = Map([])
+  for r in old.query("SELECT id FROM offline_again WHERE sent = 0", []) {
+    if r is [Integer(id)] {
+      again[id] = ()
+    }
+  }
   let now = old.kept("scores")
   let still : Map[Int64, Unit] = Map([])
   for r in now {
@@ -220,7 +231,7 @@ pub fn Store::take_over(
   for r in now {
     guard r is [Integer(id), ..] else { continue }
     let was = sent.get(id)
-    if was == Some(r) {
+    if was == Some(r) && !again.contains(id) {
       continue
     }
     let values : ScoreValues = {
@@ -230,7 +241,12 @@ pub fn Store::take_over(
       comments: r[7].text(),
     }
     match here(id, was.unwrap_or(r)) {
-      Some(h) => self.save_score(h.id, key(r), values)
+      Some(h) =>
+        if h.key == key(r) {
+          self.give(h, values)
+        } else {
+          self.save_score(h.id, key(r), values)
+        }
       None => self.create_score(None, judge, key(r), values)
     }
   }

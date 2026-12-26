@@ -100,6 +100,45 @@ pub fn opt_text(s : String?) -> Value {
 }
 
 ///|
+pub fn opt_real(x : Double?) -> Value {
+  match x {
+    Some(x) => Real(x)
+    None => Null
+  }
+}
+
+///|
+pub fn bool(b : Bool) -> Value {
+  Integer(if b { 1 } else { 0 })
+}
+
+///|
+pub fn opt_bool(b : Bool?) -> Value {
+  match b {
+    Some(b) => bool(b)
+    None => Null
+  }
+}
+
+///|
+pub fn Value::opt_bool(self : Value) -> Bool? {
+  if self is Null {
+    None
+  } else {
+    Some(self.bool())
+  }
+}
+
+///|
+pub fn Value::real(self : Value) -> Double? {
+  match self {
+    Integer(n) => Some(n.to_double())
+    Real(x) => Some(x)
+    _ => None
+  }
+}
+
+///|
 pub fn Value::int(self : Value) -> Int64? {
   match self {
     Integer(n) => Some(n)

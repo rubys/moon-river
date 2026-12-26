@@ -46,10 +46,7 @@ fn Pages::score(
   let there = self.store.held_by_key(judge, key)
   match there {
     Some(h) if value == "" => self.store.destroy_score(h.id)
-    Some(h) =>
-      if h.values.value != Some(value) {
-        self.store.save_score(h.id, key, { ..h.values, value: Some(value), })
-      }
+    Some(h) => self.store.give(h, { ..h.values, value: Some(value), })
     None =>
       if value != "" {
         self.store.create_score(None, judge, key, {

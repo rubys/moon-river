@@ -63,33 +63,11 @@ pub(all) suberror NotFound {
 }
 
 ///|
-/// The event's settings that pages use.
-pub(all) struct Event {
-  ballrooms : Int64
-  locked : Bool
-  font_size : String?
-  heat_cost : @db.Money?
-  solo_cost : @db.Money?
-  multi_cost : @db.Money?
-}
-
-///|
-pub fn Site::event(self : Site) -> Event raise {
-  match
-    self.db.query(
-      "SELECT ballrooms, locked, font_size, heat_cost, solo_cost, multi_cost FROM events LIMIT 1",
-      [],
-    ) {
-    [[ballrooms, locked, font_size, heat, solo, multi], ..] =>
-      {
-        ballrooms: ballrooms.int().unwrap_or(1),
-        locked: locked.bool(),
-        font_size: font_size.text(),
-        heat_cost: heat.money(),
-        solo_cost: solo.money(),
-        multi_cost: multi.money(),
-      }
-    _ => raise NotFound
+/// The event itself: `events` has one row.
+fn Site::event(self : Site) -> @rows.Event raise {
+  match @rows.first(self.db, "", []) {
+    Some(event) => event
+    None => raise NotFound
   }
 }
 
@@ -109,7 +87,7 @@ fn rooms(setting : Int64) -> Int64 {
 /// The ballrooms a studio can prefer.
 fn Site::ballroom_options(
   self : Site,
-  event : Event,
+  event : @rows.Event,
 ) -> Array[(String, String)] raise {
   let most = self.db.count("SELECT max(ballrooms) FROM categories", [])
   let mut count = if rooms(event.ballrooms) > most {

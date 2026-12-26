@@ -52,7 +52,11 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 - Nothing in MoonBit's libraries failed, but this used one connection and few requests at a time.
   Behaviour under load hasn't been tested.
 
-### Undecided
+## Phase 2: judging (in progress)
 
-- If a judge enters a score again unchanged while someone else deletes it, is that a change? Today it
-  isn't, so the score is lost with no conflict shown. Red Ballroom does the same.
+- **Decided:** a judge who enters the same score again means it. The copy in their browser remembers,
+  and sends it, so it survives someone else changing or deleting it. A property covers it, with the
+  second entry before an upload, during one, and before a restart.
+- `bin/rows` writes a type for each table from `db/schema.rb`, and finding, inserting and updating are
+  written once. Studios' model and actions went from 502 lines to 407. What's left is mostly the form
+  and queries, so Rails is still much shorter there.

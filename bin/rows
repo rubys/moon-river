@@ -1,0 +1,100 @@
+#!/usr/bin/env ruby
+# Writes rows/tables.mbt, a type for each of showcase's tables, from its db/schema.rb. Run it again
+# when showcase's schema changes, and commit what it writes: what no longer fits won't compile.
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+SINGULAR = { 'people' => 'person', 'studios' => 'studio', 'categories' => 'category', 'entries' => 'entry' }
+WORDS = %w[type] # columns that MoonBit won't have as field names
+
+# Enough of Rails' schema language to read it.
+class Table
+  attr_reader :columns
+  def initialize = @columns = []
+  def index(*, **) = nil
+  def method_missing(type, name, **options) = @columns << [type, name, options]
+  def respond_to_missing?(*) = true
+end
+module ActiveRecord
+  class Schema
+    TABLES = {}
+    def self.[](_) = self
+    def self.define(**, &block) = new.instance_eval(&block)
+    def create_table(name, **options, &block)
+      raise "#{name}: a primary key other than id" if options.key?(:id) || options.key?(:primary_key)
+      block.call(TABLES[name] = Table.new)
+    end
+    def add_foreign_key(*, **) = nil
+  end
+end
+load File.join(showcase, 'db/schema.rb')
+
+# type, from a Value, when it's null, to a Value
+KINDS = {
+  string: ['String', 'text', '""', 'Text'], text: ['String', 'text', '""', 'Text'],
+  datetime: ['String', 'text', '""', 'Text'], date: ['String', 'text', '""', 'Text'],
+  integer: ['Int64', 'int', '0', 'Integer'], bigint: ['Int64', 'int', '0', 'Integer'],
+  float: ['Double', 'real', '0', 'Real'], decimal: ['@db.Money', 'money', nil, 'money'],
+  boolean: ['Bool', 'bool', 'false', 'bool']
+}
+OPT = { 'Text' => 'opt_text', 'Integer' => 'opt_int', 'Real' => 'opt_real', 'money' => 'opt_money', 'bool' => 'opt_bool' }
+
+out = +"// Written by bin/rows from showcase's db/schema.rb.\n"
+ActiveRecord::Schema::TABLES.sort.each do |table, t|
+  name = (SINGULAR[table] || table.sub(/(ch|s)es\z/, '\1').sub(/ies\z/, 'y').sub(/s\z/, '')).split('_').map(&:capitalize).join
+  fields = t.columns.map do |type, column, options|
+    mbt, read, zero, write = KINDS.fetch(type)
+    # The models insist on a name, though the schema doesn't. One that's missing reads as blank, and
+    # a missing value with a default reads as that, or for a boolean as false, as in Ruby.
+    required = options[:null] == false || column == 'name' || !options[:default].nil?
+    raise "#{table}.#{column}: a required #{type}" if required && !zero
+    default = options[:default]
+    literal = case default
+              when nil then nil
+              when String then default.inspect
+              else default.to_s
+              end
+    absent = literal && type != :boolean ? literal : zero
+    field = WORDS.include?(column) ? "#{column}_" : column
+    { column:, field:, type: required ? mbt : "#{mbt}?",
+      blank: required ? literal || zero : (literal ? "Some(#{literal})" : 'None'),
+      read: ->(i) { type == :boolean && !required ? "r[#{i}].opt_bool()" : type == :boolean ? "r[#{i}].bool()" : "r[#{i}].#{read}()#{".unwrap_or(#{absent})" if required}" },
+      write: required ? (write == 'bool' ? "@db.bool(self.#{field})" : "@db.#{write}(self.#{field})") : "@db.#{OPT.fetch(write)}(self.#{field})" }
+  end
+  out << <<~MBT
+
+    ///|
+    /// A row of `#{table}`.
+    #derive(Eq, Debug)
+    pub(all) struct #{name} {
+      id : Int64
+    #{fields.map { |f| "  #{f[:field]} : #{f[:type]}" }.join("\n")}
+    }
+
+    ///|
+    pub impl Row for #{name} with fn table() {
+      "#{table}"
+    }
+
+    ///|
+    pub impl Row for #{name} with fn columns() {
+      ["id", #{fields.map { |f| f[:column].inspect }.join(', ')}]
+    }
+
+    ///|
+    /// A new one, not saved: the defaults, and no id.
+    pub impl Row for #{name} with fn blank() {
+      { id: 0, #{fields.map { |f| "#{f[:field]}: #{f[:blank]}" }.join(', ')} }
+    }
+
+    ///|
+    pub impl Row for #{name} with fn read(r) {
+      { id: r[0].int().unwrap_or(0), #{fields.each_with_index.map { |f, i| "#{f[:field]}: #{f[:read].(i + 1)}" }.join(', ')} }
+    }
+
+    ///|
+    pub impl Row for #{name} with fn values(self) {
+      [Integer(self.id), #{fields.map { |f| f[:write] }.join(', ')}]
+    }
+  MBT
+end
+File.write(File.expand_path('../rows/tables.mbt', __dir__), out)
+puts "#{ActiveRecord::Schema::TABLES.length} tables"

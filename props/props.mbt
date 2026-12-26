@@ -146,7 +146,7 @@ fn edit(self : @scoring.Store, edits : Array[Edit]) -> Unit raise {
       Give(k, g) => {
         let v = g.to_values()
         match self.held_by_key(JUDGE, k.to_key()) {
-          Some(h) => if h.values != v { self.save_score(h.id, h.key, v) }
+          Some(h) => self.give(h, v)
           None => self.create_score(None, JUDGE, k.to_key(), v)
         }
       }
@@ -293,6 +293,7 @@ pub fn check_all(open : () -> &@db.Sql raise, count~ : UInt32) -> Unit raise {
   @quickcheck.check(quiet(open, true), count~)
   @quickcheck.check(during_upload(open, lost=false), count~)
   @quickcheck.check(during_upload(open, lost=true), count~)
+  @quickcheck.check(given_lands(open), count~)
   @quickcheck.check(
     (s : Scenario) => {
       with_upload(open, s, meanwhile=true, (server, _, c) => {
@@ -404,4 +405,78 @@ pub fn finds_old_bug(open : () -> &@db.Sql raise, count~ : UInt32) -> Bool {
   } catch {
     _ => true
   }
+}
+
+///|
+/// Every score the judge gives is there after the upload, whatever others did to it, even if it was
+/// what the judge had said before. Half are given before an upload and half while it's on its way,
+/// with others changing and deleting before the first arrives and again before the second.
+fn given_lands(open : () -> &@db.Sql raise) -> (Scenario) -> Bool raise {
+  s => {
+    let half = s.offline.length() / 2
+    let (first, second) = (
+      s.offline[:half].to_owned(),
+      s.offline[half:].to_owned(),
+    )
+    with_upload(open, { ..s, offline: first, }, meanwhile=true, (
+      server,
+      browser,
+      c,
+    ) => {
+      browser.mark_sent()
+      ignore(server.apply_offline_changes(JUDGE, c))
+      let landed = has_given(server, first)
+      edit(browser, second)
+      others(server, s.meanwhile)
+      let fresh : @scoring.Store = {
+        db: { sql: open(), now: browser.db.now, },
+      }
+      defer fresh.db.sql.close()
+      fresh.load(server.snapshot(), JUDGE)
+      fresh.take_over(browser, JUDGE)
+      // As after a restart, which must not forget them.
+      let again : @scoring.Store = {
+        db: { sql: open(), now: browser.db.now, },
+      }
+      defer again.db.sql.close()
+      let kept = Json(fresh.offline_changes(JUDGE)).stringify()
+      again.pick_up(again, JUDGE, server.snapshot(), kept, "")
+      others(server, s.meanwhile)
+      ignore(server.apply_offline_changes(JUDGE, again.offline_changes(JUDGE)))
+      landed && has_given(server, second)
+    })
+  }
+}
+
+///|
+/// Whether the server has the last thing given for each score, unless it was cleared after.
+fn has_given(server : @scoring.Store, edits : Array[Edit]) -> Bool raise {
+  for i, e in edits {
+    guard e is Give(k, g) else { continue }
+    let later = edits[i + 1:]
+      .iter()
+      .any(x => {
+        match x {
+          Give(other, _) | Clear(other) => other.to_key() == k.to_key()
+          Sort(_) => false
+        }
+      })
+    let (key, v) = (k.to_key(), g.to_values())
+    if !later &&
+      server
+      .query(
+        "SELECT 1 FROM scores WHERE judge_id = 1 AND heat_id IS ? AND slot IS ? AND person_id IS ? AND value IS ? AND comments IS ?",
+        [
+          @db.opt_int(key.heat_id),
+          @db.opt_int(key.slot),
+          @db.opt_int(key.person_id),
+          @db.opt_text(v.value),
+          @db.opt_text(v.comments),
+        ],
+      )
+      .is_empty() {
+      return false
+    }
+  }
+  true
 }

@@ -59,6 +59,8 @@ Everything works on copies. No event data is committed.
 
 - `web/`: the framework. Requests, forms, uploads, escaped HTML, cookies. Knows nothing of showcase.
 - `db/`: SQLite as a trait, transactions, prices in cents.
+- `rows/`: a type for each table, written by `bin/rows` from showcase's `db/schema.rb`, and how to find,
+  insert and update them.
 - `app/`: showcase itself. `routes.mbt` is every route, `access.mbt` who may use them, `views/` the
   templates (`bin/templates` compiles them), `lower.mbt` a table made by `bin/oracle`.
 - `scoring/`: a judge's scores, and the sync between their browser and the server.

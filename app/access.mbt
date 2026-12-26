@@ -97,7 +97,10 @@ fn Site::allow(self : Site, rule : Rule, access : Access) -> Unit raise {
     let owned = auth.owned(user)
     owned.contains("index") ||
     (match studio {
-      Some(id) => owned.contains(find_studio(self.db, id).name)
+      Some(id) => {
+        let studio : @rows.Studio = find(self.db, id)
+        owned.contains(studio.name)
+      }
       None =>
         self.db
         .query("SELECT name FROM studios", [])

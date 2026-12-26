@@ -1,90 +1,8 @@
 ///|
-/// A studio: a row of `studios`, without its id and times.
-#derive(Eq)
-priv struct Studio {
-  name : String
-  ballroom : String?
-  heat_cost : @db.Money?
-  solo_cost : @db.Money?
-  multi_cost : @db.Money?
-  student_registration_cost : @db.Money?
-  student_heat_cost : @db.Money?
-  student_solo_cost : @db.Money?
-  student_multi_cost : @db.Money?
-  default_student_package_id : Int64?
-}
-
-///|
-let new_studio : Studio = {
-  name: "",
-  ballroom: None,
-  heat_cost: None,
-  solo_cost: None,
-  multi_cost: None,
-  student_registration_cost: None,
-  student_heat_cost: None,
-  student_solo_cost: None,
-  student_multi_cost: None,
-  default_student_package_id: None,
-}
-
-///|
-/// Its columns, in the order both functions below use.
-let studio_columns : Array[String] = [
-  "name", "ballroom", "heat_cost", "solo_cost", "multi_cost", "student_registration_cost",
-  "student_heat_cost", "student_solo_cost", "student_multi_cost", "default_student_package_id",
-]
-
-///|
-fn Studio::values(self : Studio) -> Array[@db.Value] {
-  [
-    Text(self.name),
-    @db.opt_text(self.ballroom),
-    @db.opt_money(self.heat_cost),
-    @db.opt_money(self.solo_cost),
-    @db.opt_money(self.multi_cost),
-    @db.opt_money(self.student_registration_cost),
-    @db.opt_money(self.student_heat_cost),
-    @db.opt_money(self.student_solo_cost),
-    @db.opt_money(self.student_multi_cost),
-    @db.opt_int(self.default_student_package_id),
-  ]
-}
-
-///|
-fn find_studio(db : @db.Db, id : Int64) -> Studio raise {
-  match
-    db.query("SELECT \{studio_columns.join(", ")} FROM studios WHERE id = ?", [
-      Integer(id),
-    ]) {
-    [
-      [
-        name,
-        room,
-        heat,
-        solo,
-        multi,
-        registration,
-        s_heat,
-        s_solo,
-        s_multi,
-        pack,
-      ],
-      ..,
-    ] =>
-      {
-        name: name.text().unwrap_or(""),
-        ballroom: room.text(),
-        heat_cost: heat.money(),
-        solo_cost: solo.money(),
-        multi_cost: multi.money(),
-        student_registration_cost: registration.money(),
-        student_heat_cost: s_heat.money(),
-        student_solo_cost: s_solo.money(),
-        student_multi_cost: s_multi.money(),
-        default_student_package_id: pack.int(),
-      }
-    _ => raise NotFound
+fn[T : @rows.Row] find(db : @db.Db, id : Int64) -> T raise {
+  match @rows.by_id(db, id) {
+    Some(row) => row
+    None => raise NotFound
   }
 }
 
@@ -118,7 +36,11 @@ fn pairs(db : @db.Db, id : Int64) -> Array[Named] raise {
 /// What a form changes, over what's there: a field it didn't have stays as it was. `clears`: its
 /// unchecked "override" boxes clear the prices under them. (showcase doesn't do that for a new
 /// studio.)
-fn Studio::change(self : Studio, form : @web.Fields, clears~ : Bool) -> Studio {
+fn change_studio(
+  studio : @rows.Studio,
+  form : @web.Fields,
+  clears~ : Bool,
+) -> @rows.Studio {
   let own = !(clears && form.text("cost_override") == Some("0"))
   let student = !(clears && form.text("student_cost_override") == Some("0"))
   let cost = (name, was : @db.Money?, kept) => {
@@ -132,86 +54,60 @@ fn Studio::change(self : Studio, form : @web.Fields, clears~ : Bool) -> Studio {
     }
   }
   {
-    name: form.text("name").map(@web.strip).unwrap_or(self.name),
+    ..studio,
+    name: form.text("name").map(@web.strip).unwrap_or(studio.name),
     ballroom: match form.text("ballroom") {
-      None => self.ballroom
+      None => studio.ballroom
       room => room
     },
-    heat_cost: cost("heat_cost", self.heat_cost, own),
-    solo_cost: cost("solo_cost", self.solo_cost, own),
-    multi_cost: cost("multi_cost", self.multi_cost, own),
+    heat_cost: cost("heat_cost", studio.heat_cost, own),
+    solo_cost: cost("solo_cost", studio.solo_cost, own),
+    multi_cost: cost("multi_cost", studio.multi_cost, own),
     student_registration_cost: cost(
       "student_registration_cost",
-      self.student_registration_cost,
+      studio.student_registration_cost,
       true,
     ),
     student_heat_cost: cost(
       "student_heat_cost",
-      self.student_heat_cost,
+      studio.student_heat_cost,
       student,
     ),
     student_solo_cost: cost(
       "student_solo_cost",
-      self.student_solo_cost,
+      studio.student_solo_cost,
       student,
     ),
     student_multi_cost: cost(
       "student_multi_cost",
-      self.student_multi_cost,
+      studio.student_multi_cost,
       student,
     ),
     default_student_package_id: form
     .int("default_student_package_id")
-    .unwrap_or(self.default_student_package_id),
+    .unwrap_or(studio.default_student_package_id),
   }
 }
 
 ///|
-/// Why it can't be saved, if it can't. `id` is its own, if it has one yet. Names are trimmed when
+/// Why it can't be saved, if it can't. Names are trimmed when
 /// they're looked up as well as when they're saved; a few old events have some that never were.
-fn Studio::errors(
-  self : Studio,
+fn studio_errors(
+  studio : @rows.Studio,
   db : @db.Db,
-  id : Int64?,
 ) -> Array[@web.FieldError] raise {
   let errors : Array[@web.FieldError] = []
-  if @web.is_blank(self.name) {
+  if @web.is_blank(studio.name) {
     errors.push({ field: "name", message: "can't be blank", })
   }
   if db.count("SELECT count(*) FROM studios WHERE name = ? AND id IS NOT ?", [
-      Text(@web.strip(self.name)),
-      @db.opt_int(id),
+      Text(@web.strip(studio.name)),
+      Integer(studio.id),
     ]) >
     0 {
     errors.push({ field: "name", message: "has already been taken", })
   }
   errors
-}
-
-///|
-fn Studio::insert(self : Studio, db : @db.Db) -> Int64 raise {
-  let now = @db.Text((db.now)())
-  db.exec(
-    "INSERT INTO studios (\{studio_columns.join(", ")}, created_at, updated_at) VALUES (\{Array::make(studio_columns.length() + 2, "?").join(", ")})",
-    [..self.values(), now, now],
-  )
-  db.count("SELECT last_insert_rowid()", [])
-}
-
-///|
-/// Saves what changed; if nothing did, the row's time stays too.
-fn Studio::update(
-  self : Studio,
-  db : @db.Db,
-  id : Int64,
-  was : Studio,
-) -> Unit raise {
-  if self != was {
-    db.exec(
-      "UPDATE studios SET \{studio_columns.map(c => "\{c} = ?").join(", ")}, updated_at = ? WHERE id = ?",
-      [..self.values(), Text((db.now)()), Integer(id)],
-    )
-  }
 }
 
 ///|
@@ -225,10 +121,7 @@ fn add_pair(db : @db.Db, id : Int64, name : String?) -> Unit raise {
     return
   }
   if !pairs(db, id).iter().any(p => p.id == other) {
-    let now = @db.Text((db.now)())
-    db.exec(
-      "INSERT INTO studio_pairs (studio1_id, studio2_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
-      [Integer(id), Integer(other), now, now],
-    )
+    let new : @rows.StudioPair = @rows.Row::blank()
+    ignore(@rows.insert(db, { ..new, studio1_id: id, studio2_id: other, }))
   }
 }

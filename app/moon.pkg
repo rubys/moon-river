@@ -1,4 +1,5 @@
 import {
   "rubys/moon_river/db",
+  "rubys/moon_river/rows",
   "rubys/moon_river/web",
 }

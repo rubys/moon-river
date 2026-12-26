@@ -202,6 +202,34 @@ pub fn Store::save_score(
 }
 
 ///|
+/// Gives a score the judge's values. If it had them already nothing changes here, but a judge's copy
+/// remembers that they were given again, and sends them: somebody may have changed or deleted the
+/// score on the server.
+pub fn Store::give(
+  self : Store,
+  h : Held,
+  v : ScoreValues,
+) -> Unit raise @db.SqlError {
+  if h.values != v {
+    self.save_score(h.id, h.key, v)
+  } else if self.is_copy() {
+    self.exec("INSERT OR REPLACE INTO offline_again (id, sent) VALUES (?, 0)", [
+      @db.int(h.id),
+    ])
+  }
+}
+
+///|
+/// Whether this is a judge's copy, and not the server's database.
+fn Store::is_copy(self : Store) -> Bool raise @db.SqlError {
+  self.db.count(
+    "SELECT count(*) FROM sqlite_master WHERE name = 'offline_again'",
+    [],
+  ) >
+  0
+}
+
+///|
 pub fn Store::destroy_score(
   self : Store,
   id : Int64,
@@ -223,14 +251,14 @@ pub fn Store::judge_settings(
 }
 
 ///|
-/// What the judge has changed since the copy was loaded.
+/// What the judge has changed, or given again, since the copy was loaded.
 pub fn Store::offline_changes(
   self : Store,
   judge : Int64,
 ) -> OfflineChanges raise @db.SqlError {
   let scores = self
     .query(
-      "SELECT b.id AS id, s.id AS local_id, b.updated_at AS base_updated_at, s.heat_id, s.slot, s.person_id, s.value, s.good, s.bad, s.comments FROM scores s LEFT JOIN offline_base_scores b ON b.id = s.id WHERE s.judge_id = ? AND (b.id IS NULL OR s.heat_id IS NOT b.heat_id OR s.slot IS NOT b.slot OR s.person_id IS NOT b.person_id OR s.value IS NOT b.value OR s.good IS NOT b.good OR s.bad IS NOT b.bad OR s.comments IS NOT b.comments) ORDER BY s.id",
+      "SELECT b.id AS id, s.id AS local_id, b.updated_at AS base_updated_at, s.heat_id, s.slot, s.person_id, s.value, s.good, s.bad, s.comments FROM scores s LEFT JOIN offline_base_scores b ON b.id = s.id WHERE s.judge_id = ? AND (b.id IS NULL OR s.heat_id IS NOT b.heat_id OR s.slot IS NOT b.slot OR s.person_id IS NOT b.person_id OR s.value IS NOT b.value OR s.good IS NOT b.good OR s.bad IS NOT b.bad OR s.comments IS NOT b.comments OR s.id IN (SELECT id FROM offline_again)) ORDER BY s.id",
       [@db.int(judge)],
     )
     .map(r => {
@@ -332,6 +360,8 @@ pub fn Store::apply_scores(
           }
           self.save_score(h.id, key, values)
           count += 1
+        } else {
+          self.give(h, values)
         }
       None => {
         // Keep the id the score has in the judge's copy if nothing here has had it yet.

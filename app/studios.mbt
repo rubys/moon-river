@@ -111,7 +111,7 @@ fn Site::studio_members(self : Site, id : Int64) -> Array[Member] raise {
 
 ///|
 fn Site::studio_show(self : Site, page : Page, id : Int64) -> Page raise {
-  let studio = find_studio(self.db, id)
+  let studio : @rows.Studio = find(self.db, id)
   let seated = self.db.count(
     (
       #|SELECT
@@ -138,9 +138,9 @@ fn Site::studio_show(self : Site, page : Page, id : Int64) -> Page raise {
 /// What the form for a studio shows.
 priv struct StudioForm {
   id : Int64?
-  studio : Studio
+  studio : @rows.Studio
   form : @web.Form
-  event : Event
+  event : @rows.Event
   pairs : Array[Named]
   /// Studios it could be paired with.
   available : Array[(String, String)]
@@ -157,7 +157,7 @@ priv struct StudioForm {
 fn Site::studio_form(
   self : Site,
   id : Int64?,
-  studio : Studio,
+  studio : @rows.Studio,
   errors : Array[@web.FieldError],
 ) -> StudioForm raise {
   let event = self.event()
@@ -240,17 +240,13 @@ fn cost(m : @db.Money?) -> String? {
 
 ///|
 fn Site::studio_new(self : Site, page : Page) -> Page raise {
-  page.showing(studio_new(self, self.studio_form(None, new_studio, [])))
+  page.showing(studio_new(self, self.studio_form(None, @rows.Row::blank(), [])))
 }
 
 ///|
 fn Site::studio_edit(self : Site, page : Page, id : Int64) -> Page raise {
   page.showing(
-    studio_edit(
-      self,
-      id,
-      self.studio_form(Some(id), find_studio(self.db, id), []),
-    ),
+    studio_edit(self, id, self.studio_form(Some(id), find(self.db, id), [])),
   )
 }
 
@@ -260,15 +256,15 @@ fn Site::studio_create(
   page : Page,
   form : @web.Fields,
 ) -> Answer raise {
-  let studio = new_studio.change(form, clears=false)
-  let errors = studio.errors(self.db, None)
+  let studio = change_studio(@rows.Row::blank(), form, clears=false)
+  let errors = studio_errors(studio, self.db)
   if !errors.is_empty() {
     return page
       .showing(studio_new(self, self.studio_form(None, studio, errors)))
       .answer(self, status=422)
   }
   let id = self.db.transaction(() => {
-    let id = studio.insert(self.db)
+    let id = @rows.insert(self.db, studio)
     add_pair(self.db, id, form.text("pair"))
     id
   })
@@ -285,14 +281,14 @@ fn Site::studio_update(
   id : Int64,
   form : @web.Fields,
 ) -> Answer raise {
-  let was = find_studio(self.db, id)
-  let studio = was.change(form, clears=true)
-  let errors = studio.errors(self.db, Some(id))
+  let was : @rows.Studio = find(self.db, id)
+  let studio = change_studio(was, form, clears=true)
+  let errors = studio_errors(studio, self.db)
   // As in showcase, the pair is added even if the rest can't be saved.
   self.db.transaction(() => {
     add_pair(self.db, id, form.text("pair"))
     if errors.is_empty() {
-      studio.update(self.db, id, was)
+      ignore(@rows.update(self.db, was, studio))
     }
   })
   if errors.is_empty() {
@@ -309,7 +305,7 @@ fn Site::studio_update(
 
 ///|
 fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise {
-  ignore(find_studio(self.db, id))
+  let _ : @rows.Studio = find(self.db, id)
   match
     pairs(self.db, id)
     .iter()
@@ -332,7 +328,7 @@ fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise 
 
 ///|
 fn Site::studio_destroy(self : Site, id : Int64) -> Answer raise {
-  let studio = find_studio(self.db, id)
+  let studio : @rows.Studio = find(self.db, id)
   let scored = self.db.transaction(() => destroy(self.db, "studios", [id]))
   let done = self.redirect(
     self.studios_path(),
