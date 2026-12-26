@@ -14,6 +14,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
+| Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails; saving scores is next |
 | Offline scoring | the sync, on a stand-in page; the judging pages are next |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
@@ -99,3 +100,18 @@ were scored. The rest haven't been changed.
 - For a new studio, `cost_override` runs after the studio is built, so it clears nothing. The form's script hides this by disabling the fields.
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
+- When two solos have the same heat number, the heat page can name one solo's dancers while its score and
+  comments are the other's, and the other can't be scored. Here the names go with the score.
+- The heat page fails when several dances share a heat and the first is in no category (one event has such
+  a heat). Here it opens.
+- By reading: with student judge assignments, the heat page fails for a heat in a later part of a
+  category, as `CatExtension` has no `use_category_scoring`. No event has one.
+- With number scores, the `cards` style shows the scores already given as blank. The same here, for now.
+- A solo without dancers shows `[]` for its names. Here it's blank.
+
+## Different on purpose
+
+- An event date not written like 2025-03-07 is often misread by Rails (1/11/25 as November 25, 2001). It
+  decides which scores a judge sees as given before the event. Here such a date makes none early.
+- The emcee's page names the song but has no player: this app doesn't serve the files yet.
+- The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).

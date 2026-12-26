@@ -62,7 +62,10 @@ people.each_with_index do |(user, (sites, owns, sisters)), i|
   run.(index, "DELETE FROM locations WHERE name = #{quote.(owns)}; INSERT INTO locations (id, key, name, user_id, sisters, created_at, updated_at) VALUES (#{id}, 'test-#{user}', #{quote.(owns)}, #{id}, #{sisters ? quote.(sisters) : 'NULL'}, 0, 0)") if owns
   system('htpasswd', *(i.zero? ? ['-c'] : []), i.even? ? '-bm' : '-bs', File.join(work, 'htpasswd'), "test-#{user}", 'right', out: File::NULL, err: File::NULL, exception: true)
 end
-routes = [%w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"]]
+judge = run.(db, "SELECT id FROM people WHERE type = 'Judge' ORDER BY id LIMIT 1").dig(0, 0)
+heat = run.(db, 'SELECT min(cast(number AS integer)) FROM heats WHERE number > 0 AND number = cast(number AS integer)').dig(0, 0)
+judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/scores/#{judge}/heat/#{heat}"]] : []
+routes = [%w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

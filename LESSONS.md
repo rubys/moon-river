@@ -60,3 +60,14 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 - `bin/rows` writes a type for each table from `db/schema.rb`, and finding, inserting and updating are
   written once. Studios' model and actions went from 502 lines to 407. What's left is mostly the form
   and queries, so Rails is still much shorter there.
+- **The heat page** matched Rails on 18 of the 26 sample databases the first time it ran. The sample then
+  got 16 features for the hard cases (rotating ballrooms, semi-finals, several competitions at once, each
+  way of scoring). It matched, and all live events still found 34 that didn't: mostly ties, repeated
+  scores and two solos under one number. The sample is for moving on; only all of them is an answer.
+- Ballrooms are 563 lines, checked only by comparing with Rails. Nothing but an oracle would
+  have shown that couples were in the wrong room.
+- `bin/test` compared three areas on the same copies, and the first one removes studios, with their judges.
+  Most of the judging pages were then 404 in both apps, which matched. Each area now has its own copies.
+  Look at the counts, not only at "match".
+- The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
+  readings of what Rails does.

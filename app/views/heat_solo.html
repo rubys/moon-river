@@ -1,0 +1,49 @@
+<%! heat_solo(heat : HeatPage, performers : (String, String)) %>
+<div class="grow mx-auto md:w-2/3 w-full flex flex-col text-xl">
+  <div class="hidden text-red-600 text-4xl" data-score-target="error"></div>
+
+  <div class="mb-4">
+    <div class="float-right"><b>Studio</b>: <%= performers.1 %></div>
+    <div><b>Level</b>: <%= heat.first.level_name() %></div>
+    <div class="clear-both"></div>
+  </div>
+
+  <div class="mb-4"><span><b>Names</b>:&nbsp;</span><span><%= performers.0 %></span></div>
+
+  <% if heat.emcee() { %>
+  <% for line in heat.first.music() { %>
+  <div class="mb-4">
+    <div><b><%= line.0 %></b>: <%= line.1 %></div>
+  </div>
+  <% } %>
+  <% } else { %>
+  <% let given = heat.rows.get(0).map(r => r.mark.value).unwrap_or("") %>
+  <label><b>Comments:</b></label>
+  <textarea disabled data-score-target="comments" data-heat="<%= heat.first.heat.id %>"
+    class="grow block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full"
+  ><%= heat.comment(heat.first) %></textarea>
+
+  <div>
+    <div class="float-right mt-4">
+    <% if heat.event.solo_scoring == "1" { %>
+      <b>Score:</b>
+      <input disabled data-score-target="score" value="<%= given %>" type="number" min="0" max="100"
+        class="border-2 border-black invalid:border-red-600 w-40 h-24 text-6xl text-center">
+    <% } else { %>
+      <div class="grid grid-cols-4 gap-2">
+        <% for part in solo_parts(given) { %>
+        <div>
+          <div class="text-center"><%= part.0 %></div>
+          <input disabled data-score-target="score" name="<%= part.1 %>" value="<%= part.2 %>" type="number" min="0" max="25"
+            class="border-2 border-black invalid:border-red-600 w-32 h-24 text-6xl text-center">
+        </div>
+        <% } %>
+      </div>
+    <% } %>
+    </div>
+    <div class="clear-both"></div>
+  </div>
+  <% } %>
+
+  <%= heat_start(heat) %>
+</div>

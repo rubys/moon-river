@@ -10,10 +10,12 @@
     <%= @web.tag("meta", [("name", Some("action-cable-url")), ("content", Some(page.cable))]) %>
   </head>
   <%= @web.tag("body", site.body_attributes()) %>
+    <% if !page.bare { %>
     <a rel="home" href="<%= site.home_path() %>">
       <img class="absolute right-4 top-4 w-28 -z-20" src="<%= "/\{site.logo}" %>">
     </a>
-    <main class="container mx-auto mt-28 px-5 flex print:mx-0">
+    <% } %>
+    <main class="<%= if page.bare { "mx-0 px-5" } else { "container mx-auto mt-28 px-5 flex" } %> print:mx-0">
       <%= page.body %>
     </main>
   </body>

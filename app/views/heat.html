@@ -1,0 +1,64 @@
+<%! heat_page(site : Site, page : Page, heat : HeatPage, performers : (String, String)) %>
+<div class="flex flex-col h-screen max-h-screen w-full">
+  <%= notice(page) %>
+
+  <div class="flex-shrink-0">
+  <h1 class="grow font-bold text-4xl pt-1 pb-3 text-center mx-8">
+    <a rel="up" href="<%= site.heatlist_path(heat.judge.id, Some(heat.style)) %>#heat_<%= heat.first.heat.id %>">
+      <span>Heat <%= number_text(heat.number) %>:<br class="block sm:hidden"> <%= heat.title %>
+      </span>
+    </a>
+    <% if heat.backs is Some(backs) { %>
+    <div class="text-2xl"><% for b in backs { %><a href="#heat_<%= b.0 %>" class="<%= b.2 %>"><%= b.1 %></a> <% } %></div>
+    <% } %>
+    <% if heat.emcee() && !heat.is_solo() { %>
+    <% let n = if heat.ranking is Some(f) { f.couples.length() } else { heat.rows.length() } %>
+    <div class="font-normal"><%= n %> <%= if n == 1 { "couple" } else { "couples" } %> on the floor</div>
+    <% if heat.song is Some(song) { %>
+    <div class="font-normal text-sm"><%= song.title %><% if !@web.is_blank(song.artist.unwrap_or("")) { %>- <%= song.artist %><% } %></div>
+    <% } %>
+    <% } %>
+    <% if heat.dance is Some(dance) { %>
+    <div class="text-2xl font-normal">
+      <%= dance %>
+      <% if heat.callbacks is Some(n) { %>
+      <span>(Callback <%= n %>)</span>
+      <% } %>
+    </div>
+    <% } %>
+  </h1>
+  </div>
+
+  <div class="flex-shrink-0">
+    <%= heat_help(site, heat) %>
+  </div>
+
+  <%= @web.tag("div", [
+    ("class", Some("flex-1 flex flex-col overflow-hidden")),
+    ("data-controller", Some("score")),
+    ("data-drop-action", Some(site.post_score_path(heat.judge.id))),
+    ("data-start-action", Some(site.start_heat_path())),
+    ("data-heat", Some(number_text(heat.number))),
+    ("data-callbacks", heat.callbacks.map(n => n.to_string())),
+    ("data-slot", heat.slot.map(n => n.to_string())),
+  ]) %>
+    <div class="flex-1 flex flex-row overflow-hidden">
+      <% if heat.is_solo() { %>
+      <%= heat_solo(heat, performers) %>
+      <% } else if heat.ranking is Some(ranking) { %>
+      <%= heat_ranks(site, heat, ranking) %>
+      <% } else if heat.style == "cards" && !heat.columns.is_empty() { %>
+      <%= heat_cards(heat) %>
+      <% } else { %>
+      <%= heat_table(site, heat) %>
+      <% } %>
+    </div>
+  <%# showcase's page puts this beside the scores, except with a solo. %>
+  <% if heat.is_solo() { %>
+    <%= heat_footer(site, heat) %>
+  </div>
+  <% } else { %>
+  </div>
+  <%= heat_footer(site, heat) %>
+  <% } %>
+</div>

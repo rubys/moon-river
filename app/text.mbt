@@ -28,6 +28,17 @@ fn downcase(s : String) -> String {
 ///|
 /// `Person#display_name`: names are kept as "Last, First" and shown as First Last.
 fn display_name(name : String) -> String {
+  let parts = names_of(name)
+  if parts is [first, .. rest] {
+    [..rest.to_owned(), first].join(" ")
+  } else {
+    ""
+  }
+}
+
+///|
+/// "Last, First" as its parts.
+fn names_of(name : String) -> Array[String] {
   let parts = name
     .split(",")
     .to_array()
@@ -41,9 +52,17 @@ fn display_name(name : String) -> String {
   while parts is [.., ""] {
     ignore(parts.pop())
   }
-  if parts is [first, .. rest] {
-    [..rest.to_owned(), first].join(" ")
-  } else {
-    ""
+  parts
+}
+
+///|
+/// `Person#back_name`: short enough for a card, such as MariaS.
+fn back_name(name : String) -> String {
+  match names_of(name) {
+    [last, .. rest] => {
+      let first = rest.last().unwrap_or(last).replace_all(old=" ", new="")
+      "\{String::from_iter(first.iter().take(6))}\{String::from_iter(last.iter().take(1))}"
+    }
+    [] => ""
   }
 }

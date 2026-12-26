@@ -1,0 +1,37 @@
+<%! heat_card_column(heat : HeatPage, mark : String) %>
+<span class="order-2 ml-auto p-2"><%= mark %></span>
+<% for row in heat.rows { %>
+<% if row.mark.value != mark { continue } %>
+<% let c = row.couple %>
+<% let level = c.initials() %>
+<% let back = if heat.event.backnums { c.lead.back } else { None } %>
+<%= @web.tag("div", [
+  ("class", Some("grid align-middle w-20 my-[1%] min-h-[12%] sm:min-h-[24%] mx-1 border-2 rounded-lg text-center head-\{level}")),
+  ("draggable", Some("true")),
+  ("data-heat", Some(c.heat.id.to_string())),
+  ("data-student-id", row.student.map(s => s.id.to_string())),
+  ("id", Some(row.id())),
+]) %>
+  <% if back is Some(back) { %>
+  <span class="my-auto">
+    <span class="font-bold text-xl"><%= back %></span>
+    <div class="hidden text-xs sm:block"><%= c.category(heat.event).replace_all(old=" ", new="") %>-<%= level %></div>
+  </span>
+  <% } %>
+  <div class="<%= if back is Some(_) { "hidden text-sm sm:block base-\{level}" } else { "my-auto" } %>">
+    <% if back is Some(_) { %>
+    <br>
+    <% } %>
+    <% let (first, second) = if is_professional(c.follow) { (c.lead, c.follow) } else { (c.follow, c.lead) } %>
+    <span class="text-l my-auto"><%= back_name(first.name) %> <%= back_name(second.name) %></span>
+  </div>
+  <% if back is None { %>
+  <div class="hidden text-sm sm:block base-<%= level %>"><br>
+    <% if heat.combined() && c.heat.category is Some("Open" | "Closed") { %>
+    <%= c.heat.category %><br>
+    <% } %>
+    <%= c.category(heat.event) %><br>
+    <%= level %></div>
+  <% } %>
+</div>
+<% } %>

@@ -123,6 +123,48 @@ fn Site::show_assignments_path(self : Site, judge : Int64) -> String {
 }
 
 ///|
+fn Site::heat_path(
+  self : Site,
+  judge : Int64,
+  number : Double,
+  slot : Int64?,
+  style : String?,
+) -> String {
+  let slot = slot.map(n => "/\{n}").unwrap_or("")
+  "\{self.root}/scores/\{judge}/heat/\{number_text(number)}\{slot}\{query_text([("style", style)])}"
+}
+
+///|
+fn Site::post_score_path(self : Site, judge : Int64) -> String {
+  "\{self.root}/scores/\{judge}/post"
+}
+
+///|
+fn Site::post_feedback_path(self : Site, judge : Int64) -> String {
+  "\{self.root}/scores/\{judge}/post-feedback"
+}
+
+///|
+fn Site::update_rank_path(self : Site, judge : Int64) -> String {
+  "\{self.root}/scores/\{judge}/update-rank"
+}
+
+///|
+fn Site::start_heat_path(self : Site) -> String {
+  "\{self.root}/event/start_heat"
+}
+
+///|
+fn Site::feedbacks_path(self : Site) -> String {
+  "\{self.root}/feedbacks"
+}
+
+///|
+fn Site::toggle_present_path(self : Site, id : Int64) -> String {
+  "\{self.root}/people/\{id}/toggle_present"
+}
+
+///|
 /// Where a judge scores a heat, or its first dance if it has several. In the `recordings` style,
 /// where they record what they have to say.
 fn Site::listed_heat_path(

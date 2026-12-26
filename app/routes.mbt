@@ -44,6 +44,22 @@ fn id_of(segment : String) -> Int64 raise {
 }
 
 ///|
+/// A heat's number in a path: 12 or 12.5.
+fn number_of(segment : String) -> Double raise {
+  guard segment.split(".").to_array() is ([_] | [_, _]) &&
+    segment is ['0'..<='9', ..] &&
+    segment.iter().all(c => c is ('0'..<='9' | '.')) else {
+    raise NotFound
+  }
+  let n = @string.parse_double(segment) catch { _ => raise NotFound }
+  // Heats that aren't scheduled yet are number 0: there's nothing to judge.
+  if n <= 0 {
+    raise NotFound
+  }
+  n
+}
+
+///|
 /// The routes: a method and the path's parts, after the event's own prefix.
 fn Site::route(
   self : Site,
@@ -66,6 +82,7 @@ fn Site::route(
     font_size: None,
     cable: self.cable_url(request),
     origin: origin(request),
+    bare: false,
     body: @web.Html::empty(),
   }
   self.allow(rule(request.meth, parts), access)
@@ -83,6 +100,17 @@ fn Site::route(
       self.heatlist(page, id_of(judge), get("style")).answer(self)
     ("GET", ["scores", judge, "heatlist", "qrcode"]) =>
       self.heatlist_qrcode(page, id_of(judge), get("style"))
+    ("GET", ["scores", judge, "heat", heat, .. slot]) if slot.length() < 2 => {
+      let slot = slot.get(0).map(s => @web.cast_int(s).unwrap_or(0))
+      self.heat(
+        page,
+        id_of(judge),
+        number_of(heat),
+        slot,
+        get("style"),
+        get("solos"),
+      )
+    }
     ("POST", ["scores", judge, "sort"]) =>
       self.judge_setting(id_of(judge), get("style"), judge => {
         ..judge,

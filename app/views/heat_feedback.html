@@ -1,0 +1,35 @@
+<%! heat_feedback(heat : HeatPage, mark : Mark) %>
+<% let overall = overall_marks(heat.scoring) %>
+<% if !overall.is_empty() { %>
+<div class="grid value w-full" data-value="<%= mark.overall %>" style="grid-template-columns: 100px repeat(<%= overall.length() %>, 1fr)">
+  <div class="bg-gray-200 inline-flex justify-center items-center">Overall</div>
+  <% for m in overall { %>
+  <%= skill_button((m, m)) %>
+  <% } %>
+</div>
+<% } %>
+<% if heat.feedbacks.is_empty() && heat.scoring is ("&" | "@") { %>
+<% for kind in [("good", "Good", mark.good), ("bad", "Needs Work", mark.bad)] { %>
+<div class="grid <%= kind.0 %>" data-value="<%= kind.2 %>" style="grid-template-columns: 100px repeat(6, 1fr)">
+  <div class="bg-gray-200 inline-flex justify-center items-center"><%= kind.1 %></div>
+  <% for skill in usual_skills(heat.scoring) { %>
+  <%= skill_button(skill) %>
+  <% } %>
+</div>
+<% } %>
+<% } else if !heat.feedbacks.is_empty() || heat.scoring == "+" { %>
+<% let skills = if heat.feedbacks.is_empty() { usual_skills(heat.scoring).map(s => Some(s)) } else { own_skills(heat.feedbacks) } %>
+<div class="grid grid-cols-2 w-full divide-x-2 divide-black">
+  <% for kind in [("good", "Good Job With", mark.good), ("bad", "Needs Work On", mark.bad)] { %>
+  <div class="grid grid-cols-5 <%= kind.0 %>" data-value="<%= kind.2 %>" title="<%= kind.1 %>">
+    <% for skill in skills { %>
+    <% if skill is Some(skill) { %>
+    <%= skill_button(skill) %>
+    <% } else { %>
+    <span></span>
+    <% } %>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+<% } %>

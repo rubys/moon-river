@@ -7,6 +7,8 @@ priv struct Page {
   cable : String
   /// The scheme and host the browser asked: https://smooth.fly.dev
   origin : String
+  /// Without the logo or a margin above, to leave more room.
+  bare : Bool
   body : @web.Html
 }
 

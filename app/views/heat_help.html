@@ -1,0 +1,45 @@
+<%! heat_help(site : Site, heat : HeatPage) %>
+<% let errors = feedback_errors(heat.feedbacks) %>
+<% if !errors.is_empty() { %>
+<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+  <strong class="font-bold">Feedback Configuration Error</strong>
+  <p class="mb-2">Please fix these issues in <a href="<%= site.feedbacks_path() %>" class="underline">Feedback Settings</a> before scoring:</p>
+  <ul class="list-disc list-inside">
+    <% for e in errors { %>
+    <li><%= e %></li>
+    <% } %>
+  </ul>
+</div>
+<% } %>
+<% let by_number = scoring_for(heat.event, heat.first.heat.category.unwrap_or("")) == "#" %>
+<div data-controller="info-box">
+  <div class="info-button top-2">&#x24D8;</div>
+  <ul class="info-box">
+    <% if heat.is_solo() { %>
+    <li>Tab to or click on comments or score to edit.  Press escape or click elsewhere to save.</li>
+    <% } else if heat.ranking is Some(_) { %>
+    <li>Drag and drop entries to rank them from first to last place. The order shown is the current ranking.</li>
+    <% } else if heat.style != "radio" { %>
+    <li>Scoring can be done multiple ways:
+      <ul class="list-disc ml-4">
+        <li>Drag and drop: Drag an entry box to the desired score.</li>
+        <li>Point and click: Clicking on a entry back and then clicking on score.  Clicking on the back number again unselects it.</li>
+        <li>Keyboard: tab to the desired entry back, then move it up and down using the keyboard.  Clicking on escape unselects the back.</li>
+      </ul>
+    </li>
+    <% } else if by_number { %>
+    <li>Enter scores in the right most column.  Tab to move to the next entry.</li>
+    <% } else if heat.scoring == "+" { %>
+    <li>Buttons on the left are used to indicated areas where the couple did well and will show up as <span class="good mx-0"><span class="open-fb selected px-2 mx-0">green</span></span> when selected.</li>
+    <li>Buttons on the right are used to indicate areas where the couple need improvement and will show up as <span class="bad mx-0"><span class="open-fb selected px-2 mx-0">red</span></span> when selected.</li>
+    <% } else { %>
+    <li>Click on the <em>radio</em> buttons on the right to score a couple.  The last column, with a dash (<code>-</code>), means the couple hasn't been scored / didn't participate.</li>
+    <% } %>
+    <% if !heat.is_solo() && heat.style != "emcee" && heat.style != "radio" { %>
+    <li>Dragging an entry back to the unlabelled box at the right returns the participant to the unscored state.</li>
+    <% } %>
+    <% let editing = if heat.is_solo() { " when not editing comments or score" } else if by_number { " when not entering scores" } else { "" } %>
+    <li>Clicking on the arrows at the bottom corners will advance you to the next or previous heats. Left and right arrows on the keyboard may also be used<%= editing %>. Swiping left and right on mobile devices and tablets also work.</li>
+    <li>Clicking on the heat information at the top center of the page will return you to the heat list where you can quickly scroll and select a different heat.</li>
+  </ul>
+</div>

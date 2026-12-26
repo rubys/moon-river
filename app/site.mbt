@@ -17,6 +17,8 @@ pub(all) struct Site {
   cable : String?
   region : Region?
   read_only : Bool
+  /// A random order for so many couples: each one's place, once.
+  deal : (Int32) -> Array[Int32]
   auth : Auth?
 }
 

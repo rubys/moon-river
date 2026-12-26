@@ -1,0 +1,22 @@
+<%! rank_row(heat : HeatPage, c : Couple, rank : Int32, split : Int64?) %>
+<%= @web.tag("tr", [
+  ("class", Some("hover:bg-yellow-200 cursor-move transition-colors duration-200")),
+  ("id", Some("heat_\{c.heat.id}")),
+  ("draggable", Some("true")),
+  ("data-drag-id", Some(c.heat.id.to_string())),
+  ("data-split-id", split.map(id => id.to_string())),
+  ("data-rank", Some(rank.to_string())),
+  ("ondragenter", Some("this.classList.add('bg-blue-100')")),
+  ("ondragleave", Some("this.classList.remove('bg-blue-100')")),
+  ("ondrop", Some("this.classList.remove('bg-blue-100')")),
+]) %>
+  <td class="text-2xl font-bold px-2"><%= rank %></td>
+  <td class="py-2 text-xl"><span><%= c.lead.back %></span></td>
+  <% for person in c.names(heat.event) { %>
+  <td><%= display_name(person.name) %></td>
+  <% } %>
+  <% if split is None { %>
+  <td><%= heat.told_apart(c) %><%= c.judged_as(heat.event) %></td>
+  <% } %>
+  <td><%= c.studio.map(s => s.name) %></td>
+</tr>

@@ -414,3 +414,9 @@ pub fn Store::apply_offline_changes(
   self.exec("COMMIT", [])
   { count, conflicts, }
 }
+
+///|
+/// Whether there's anything in a score, or it only says whose the couple is.
+pub fn ScoreValues::said(self : ScoreValues) -> Bool {
+  [self.value, self.good, self.bad, self.comments].any(v => v is Some(_))
+}

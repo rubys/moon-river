@@ -48,6 +48,7 @@ class Area
 
   def sql(query) = IO.popen(['sqlite3', '-readonly', '-separator', "\t", db, query], err: File::NULL, &:read).lines.map { |l| l.chomp.split("\t", -1) }
   def ids(query) = sql(query).map { |r| r[0].to_i }
+  # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
   def post(path, differs: nil, **fields)
@@ -150,7 +151,7 @@ check = lambda do |run|
     nil
   end
   pid = spawn({ 'RAILS_DB_VOLUME' => File.dirname(run[:mine]), 'RAILS_APP_DB' => run[:name], 'PORT' => port.to_s, 'RAILS_LOCALE' => locale,
-    'TURBO_CABLE_BROADCAST_URL' => "http://127.0.0.1:#{sink.addr[1]}/_broadcast" }, server, '--no-login',
+    'TURBO_CABLE_BROADCAST_URL' => "http://127.0.0.1:#{sink.addr[1]}/_broadcast" }, server, '--no-login', '--deal-in-order',
     chdir: work, %i[out err] => File.join(work, "#{run[:name]}.mine.log"))
   100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
   problems = []
@@ -219,7 +220,7 @@ statuses = counts.keys.grep(String).sort.map { |s| "#{counts[s]} #{s}" }.join(',
 puts "#{areas.join(' ')}: #{counts[:databases] - counts[:different]} of #{counts[:databases]} databases match; #{counts[:answers]} answers (#{statuses}), " \
   "#{counts[:rows]} rows compared; #{counts[:meant]} pages differ on purpose; #{counts[:old]} old schema; #{counts[:failed]} Rails failed; #{(Time.now - started).round}s (Rails #{rails_took.round}s)"
 # Two apps that refuse everything alike would match: an area must see its writes accepted, too.
-wrote = (counts['302'] + counts['303']).positive? || runs.none? { |r| File.read(r[:requests]).include?('"keep":true') }
+wrote = (counts['302'] + counts['303']).positive? || runs.none? { |r| File.read(r[:requests]).include?('"meth":"POST"') }
 puts 'no write was accepted, so this compared nothing of them' unless wrote
 ok = wrote && counts[:different].zero? && counts[:failed].zero? && counts[:databases].positive?
 # Copies of event data don't outlive a clean run.

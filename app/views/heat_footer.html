@@ -1,0 +1,31 @@
+<%! heat_footer(site : Site, heat : HeatPage) %>
+<div class="flex-shrink-0">
+  <div class="flex flex-row w-full flex-shrink-0">
+    <div class="align-middle">
+      <% if heat.previous is Some(path) { %>
+      <a class="text-2xl lg:text-4xl" rel="prev" data-action="click->heat-app#navigatePrev" href="<%= path %>">&lt;&lt;</a>
+      <% } %>
+    </div>
+
+    <%= @web.tag("h1", [
+      ("class", Some("font-bold text-2xl pt-1 pb-3 flex-1 text-center")),
+      ("data-controller", if heat.assigned { Some("assign-judges") } else { None }),
+      (",", if heat.assigned { Some("") } else { None }),
+      ("data-present-url", if heat.assigned { Some(site.toggle_present_path(heat.judge.id)) } else { None }),
+    ]) %>
+      <% if heat.assigned { %>
+      <input type="checkbox" name="active"<%= if heat.present { @web.Html::raw(" checked") } else { @web.Html::empty() } %> class="w-6 h-6 mr-3">
+      <% } %>
+      <a href="<%= site.person_path(heat.judge.id) %>"><%= display_name(heat.judge.name) %></a>
+      <a href="<%= site.home_path() %>">
+        <img class="absolute right-4 top-4 h-8" src="<%= "/\{site.logo}" %>">
+      </a>
+    </h1>
+
+    <div class="align-middle">
+      <% if heat.next is Some(path) { %>
+      <a class="text-2xl lg:text-4xl" rel="next" data-action="click->heat-app#navigateNext" href="<%= path %>">&gt;&gt;</a>
+      <% } %>
+    </div>
+  </div>
+</div>

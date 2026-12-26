@@ -7,6 +7,18 @@ fn env(name : String) -> String? {
 }
 
 ///|
+/// Which place each of so many gets, at random.
+fn shuffled(n : Int32) -> Array[Int32] {
+  let order = Array::makei(n, i => i)
+  order.shuffle(rand=limit => random.int(limit~))
+}
+
+///|
+let random : @random.Rand = @random.Rand::chacha8(
+  seed=@utf8.encode("\{@env.now()}moon-river-ranks-0123456789abcdef"[:32]),
+)
+
+///|
 /// The event to serve, from the environment Navigator gives Rails.
 async fn site(login~ : Bool) -> (@app.Site, String) {
   let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
@@ -60,6 +72,11 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     papersize: env("PAPERSIZE"),
     cable: env("RAILS_CABLE_PATH"),
     region,
+    deal: if @env.args().contains("--deal-in-order") {
+      n => Array::makei(n, i => i)
+    } else {
+      shuffled
+    },
     read_only: env("SHOWCASE_READONLY") is Some(_),
     auth,
   }

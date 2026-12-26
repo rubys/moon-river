@@ -1,0 +1,151 @@
+<%! heat_table(site : Site, heat : HeatPage) %>
+<% let rooms = heat.rooms_shown() %>
+<% let across = 5 + (if rooms { 1 } else { 0 }) %>
+<% let all = across + heat.columns.length() %>
+<% let marked = !(heat.scoring is ("#" | "&" | "+" | "@")) %>
+<% let broken = !feedback_errors(heat.feedbacks).is_empty() %>
+<div class="grow flex flex-col border-2 border-slate-400 overflow-y-auto">
+  <div class="hidden text-red-600 text-4xl" data-score-target="error"></div>
+  <table class="table-auto border-separate border-spacing-y-1 mx-4">
+  <thead>
+    <tr>
+      <%= heading("Back") %>
+      <% if rooms { %>
+      <%= heading("Ballroom") %>
+      <% } %>
+      <% if heat.event.column_order == 1 { %>
+      <%= heading("Lead") %>
+      <%= heading("Follow") %>
+      <% } else { %>
+      <%= heading("Student") %>
+      <%= heading("Partner") %>
+      <% } %>
+      <%= heading("Category") %>
+      <%= heading("Studio") %>
+    <%# The stray % is showcase's: browsers read past it. %>
+    <% if heat.emcee() { %>
+    <% } else if heat.scoring == "#" { %>
+      <th class="text-center border-b-2 border-black">Score</th>
+    <% } else if heat.callbacks is Some(_) && !heat.columns.is_empty() { %>
+      <th class="text-center" colspan="<%= heat.columns.length() %>%>">Callback?</th>
+    </tr>
+    <tr>
+      <% for _ in heat.columns { %>
+      <th class="border-b-2 border-black"></th>
+      <% } %>
+    <% } else if marked { %>
+      <th class="text-center" colspan="<%= heat.columns.length() %>%>">Score</th>
+    </tr>
+    <tr>
+      <% for mark in heat.columns { %>
+      <th class="border-b-2 border-black"><%= if mark == "" { "-" } else { mark } %></th>
+      <% } %>
+    <% } %>
+    </tr>
+  </thead>
+  <% let mut last = None %>
+  <% let mut room_before = None %>
+  <% for floor in heat.floors { %>
+    <% guard floor.1 is [first, ..] else { continue } %>
+    <% let room = floor.0 %>
+    <% if room_before is Some(_) && room != room_before { %>
+    <tr><td colspan="<%= all %>" class="bg-black h-0.5"></td></tr>
+    <% } %>
+    <% room_before = room %>
+    <% let mut dance = first.couple.heat.dance_id %>
+    <% for row in floor.1 { %>
+    <% if heat.show == "only" && !row.mine { continue } %>
+    <% let c = row.couple %>
+    <% if c.heat.dance_id != dance { %>
+    <tr><td colspan="<%= all %>" class="bg-gray-400 h-0.5"></td></tr>
+    <% dance = c.heat.dance_id %>
+    <% } %>
+    <% let judged_as = c.judged_as(heat.event) %>
+    <% if last is Some((category, mine)) && ((heat.by_level && category != judged_as) || (heat.assigned && mine != row.mine)) { %>
+    <tr>
+      <td class="<%= if heat.event.judge_comments { "h-12" } else if heat.by_level { "h-6" } else { "h-4" } %>"></td>
+    </tr>
+    <% } %>
+    <% last = Some((judged_as, row.mine)) %>
+    <% let tall = if heat.by_level { "" } else { "py-2 " } %>
+    <%= @web.tag("tr", [
+      ("class", Some("hover:bg-yellow-200")),
+      ("id", Some(row.id())),
+      ("data-student-id", row.student.map(s => s.id.to_string())),
+    ]) %>
+      <% if heat.assigned && row.mine && heat.show != "only" { %>
+      <td class="<%= tall %>font-bold text-xl"><span class="border-2 border-red-600 px-2 rounded-full"><%= c.lead.back.map(n => n.to_string()).unwrap_or("★") %></span></td>
+      <% } else { %>
+      <td class="<%= tall %>text-xl"><%= c.lead.back %></td>
+      <% } %>
+      <% if rooms { %>
+      <td class="<%= tall %>text-center font-medium"><%= room.unwrap_or("-") %></td>
+      <% } %>
+      <% for person in row.names(heat.event) { %>
+      <td><%= display_name(person.name) %></td>
+      <% } %>
+      <td><%= heat.told_apart(c) %><%= judged_as %></td>
+      <td><%= row.studio_name() %></td>
+      <% if heat.emcee() { %>
+      <% } else if heat.scoring == "#" { %>
+      <td><div class="mx-auto text-center">
+        <%# Blank in the cards style, as in showcase. %>
+        <input disabled data-score-target="score" class="text-center w-20 h-10 border-2 invalid:border-red-600" pattern="^\d\d$"
+          name="<%= c.heat.id %>" value="<%= if heat.style == "radio" { row.mark.value } else { "" } %>" %>
+      </div></td>
+      <% } else if heat.callbacks is Some(_) { %>
+      <td class="text-center"><%= @web.tag("input", [
+        ("type", Some("checkbox")),
+        ("name", Some(c.heat.id.to_string())),
+        ("value", Some(row.mark.value)),
+        ("checked", if row.mark.value == "" { None } else { Some("") }),
+      ]) %></td>
+      <% } else if marked { %>
+      <% for mark in heat.columns { %>
+      <td class="text-center"><%= @web.tag("input", [
+        ("type", Some("radio")),
+        ("disabled", Some("")),
+        ("name", Some(c.heat.id.to_string())),
+        ("value", Some(mark)),
+        ("checked", if heat.style == "radio" && row.mark.value == mark { Some("") } else { None }),
+      ]) %></td>
+      <% } %>
+      <% } %>
+    </tr>
+    <% if !heat.emcee() && !(heat.scoring is ("1" | "G" | "#")) { %>
+    <%= @web.tag("tr", [
+      ("data-controller", Some("open-feedback")),
+      ("class", Some("open-fb-row")),
+      ("data-heat", Some(c.heat.id.to_string())),
+      ("data-feedback-action", Some(site.post_feedback_path(heat.judge.id))),
+      ("data-feedback-disabled", if broken { Some("true") } else { None }),
+    ]) %>
+    <td colspan="<%= across %>">
+      <%= heat_feedback(heat, row.mark) %>
+    </td>
+    </tr>
+    <% } %>
+    <% if heat.event.judge_comments && !heat.emcee() { %>
+    <tr>
+      <td></td>
+      <td colspan="<%= across - 1 %>">
+      <textarea disabled data-score-target="comments" data-heat="<%= c.heat.id %>"
+        class="resize-none block p-2.5 w-full text-sm text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-blue-500 focus:border-blue-500"
+        ><%= heat.comment(c) %></textarea>
+      </td>
+    </tr>
+    <% } %>
+    <% } %>
+  <% } %>
+  <% if !heat.floors.any(floor => floor.1.any(row => row.mine)) { %>
+    <tr>
+      <% if heat.assigned { %>
+      <td colspan="<%= all %>"><p class="m-5">No couples assigned to this judge for this heat.</p></td>
+      <% } else { %>
+      <td colspan="<%= across %>"><p class="m-5">No couples on the floor for this heat.</p></td>
+      <% } %>
+    </tr>
+  <% } %>
+  </table>
+  <%= heat_start(heat) %>
+</div>

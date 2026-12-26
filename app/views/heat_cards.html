@@ -1,0 +1,14 @@
+<%! heat_cards(heat : HeatPage) %>
+<div class="grow flex flex-col border-2 border-slate-400">
+  <div class="hidden text-red-600 text-4xl" data-score-target="error"></div>
+  <% for mark in heat.columns { %>
+  <% if mark != "" { %>
+  <div class="flex flex-wrap border-2 h-full pl-4" data-score="<%= mark %>">
+    <%= heat_card_column(heat, mark) %>
+  </div>
+  <% } %>
+  <% } %>
+</div>
+<div class="my-auto h-full max-w-[30%] min-w-[30%] border-2 border-slate-400 flex flex-col flex-wrap pl-4" data-score="">
+  <%= heat_card_column(heat, "") %>
+</div>
