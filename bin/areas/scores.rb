@@ -22,6 +22,20 @@ finals.map! { |number, length, couples| [number.to_f.to_i, length.to_i, couples.
 finals = (finals.select { |f| f[2] > 8 }.sample(2, random: rng) + finals.sample(3, random: rng)).uniq
 couples = ->(number) { sql("SELECT h.id, dance_id FROM heats h WHERE number = #{number} ORDER BY id").map { |r| r.map(&:to_i) } }
 
+# Where judges score whole categories in rotating ballrooms, Rails leaves out one of two students who dance together.
+dropped = sql(<<~SQL).map { |r| r[0].to_f.then { |n| n == n.to_i ? n.to_i : n } }
+  SELECT DISTINCT number FROM heats h JOIN entries e ON e.id = entry_id JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id, events
+  WHERE student_judge_assignments AND events.ballrooms >= 3 AND l.type = 'Student' AND f.type = 'Student'
+SQL
+
+# A formation without dancers: Rails shows [] for their names.
+nobody = sql(<<~SQL).map { |r| r[0].to_f.then { |n| n == n.to_i ? n.to_i : n } }
+  SELECT number FROM heats JOIN entries e ON e.id = entry_id JOIN solos s ON s.heat_id = heats.id
+  WHERE number > 0 AND category = 'Solo' AND lead_id = 0 AND NOT EXISTS (SELECT 1 FROM formations WHERE solo_id = s.id AND on_floor)
+SQL
+# Rails can't draw a final in a category that's scored as a whole.
+undrawn = 'a final where judges score whole categories'
+
 judges.each do |judge|
   mark = ->(heat, **more) { json "/scores/#{judge}/post", heat: heat, **more }
   feedback = ->(heat, **more) { json "/scores/#{judge}/post-feedback", heat: heat, **more }
@@ -57,16 +71,16 @@ judges.each do |judge|
     # A semi-final's callbacks, then the ranks in a final
     couples.(number).first(7).each { |heat, _| mark.(heat, slot: 1, score: 1) }
     couples.(number).first(1).each { |heat, _| mark.(heat, slot: 1, score: '') }
-    get "/scores/#{judge}/heat/#{number}/1", keep: true
+    get "/scores/#{judge}/heat/#{number}/1", keep: true, crashes: undrawn
     slot = length + 1
-    get "/scores/#{judge}/heat/#{number}/#{slot}", keep: true
+    get "/scores/#{judge}/heat/#{number}/#{slot}", keep: true, crashes: undrawn
     there = couples.(number)
     # When either isn't in the final, Rails draws the couples as they were entered, not as they're ranked.
     # With nobody left out that can't be; otherwise the page is asked for again.
     unranked = 'a couple who isn\'t in the final'
     drop = lambda do |from, to, id = "slot-#{slot}", differs: (unranked if there.length > 8)|
       json "/scores/#{judge}/update-rank", source: from.to_s, target: to.to_s, id: id, shift: false, differs: differs
-      get "/scores/#{judge}/heat/#{number}/#{id[/\d+/]}", keep: true if differs
+      get "/scores/#{judge}/heat/#{number}/#{id[/\d+/]}", keep: true, crashes: undrawn if differs
     end
     8.times { a, b = there.sample(2, random: rng); drop.(a[0], (b || a)[0]) }
     drop.(there.first[0], there.last[0])
@@ -74,7 +88,7 @@ judges.each do |judge|
     drop.(there[0][0], there[0][0])
     drop.(there[0][0], 99_999_999, differs: unranked)
     drop.(there[0][0], there[-1][0], "slot-#{slot + 1}") # one that hasn't been opened
-    get "/scores/#{judge}/heat/#{number}/#{slot}", keep: true
+    get "/scores/#{judge}/heat/#{number}/#{slot}", keep: true, crashes: undrawn
   end
   any = ids('SELECT max(id) FROM heats WHERE number > 0').first
   if any&.positive?
@@ -87,6 +101,10 @@ judges.each do |judge|
   end
   # What the pages make of it all
   numbers = sql('SELECT DISTINCT number FROM heats WHERE number > 0').map { |r| r[0].to_f.then { |n| n == n.to_i ? n.to_i : n } } - finals.map(&:first)
-  numbers.sample(8, random: rng).each { |n| get "/scores/#{judge}/heat/#{n}", keep: true }
+  numbers.sample(8, random: rng).each do |n|
+    why = 'both students of a couple, in rotating ballrooms' if dropped.include?(n)
+    why ||= 'a solo with nobody in it' if nobody.include?(n)
+    get "/scores/#{judge}/heat/#{n}", keep: true, differs: why
+  end
   get "/scores/#{judge}/heatlist"
 end

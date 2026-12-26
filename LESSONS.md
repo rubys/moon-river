@@ -69,5 +69,11 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 - `bin/test` compared three areas on the same copies, and the first one removes studios, with their judges.
   Most of the judging pages were then 404 in both apps, which matched. Each area now has its own copies.
   Look at the counts, not only at "match".
+- **Saving scores** matched on 26 of 30 sample events the first time, and all of them after two fixes. The
+  events differ too little in their settings to meet every way of scoring, so that comparison changes the
+  settings in its copies. That's how it found that showcase leaves out a student.
+- Two areas on the same copies went wrong again, now because one changes settings. One area at a time.
+- Comparing answers doesn't show that the page works: the scripts copied here were from an older build than
+  the pages. A browser test drags, types and clicks, then looks in the database. `bin/assets` builds them.
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
   readings of what Rails does.

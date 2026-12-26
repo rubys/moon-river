@@ -354,6 +354,7 @@ fn Site::update_rank(
         ranked.push(held)
       }
     }
+    ranked.sort_by((a, b) => (rank_of(a), a.id).compare((rank_of(b), b.id)))
     let rank = (heat : Int64) => {
       ranked
       .iter()

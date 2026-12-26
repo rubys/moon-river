@@ -51,10 +51,15 @@ class Area
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
   # Changes the copies of the event before anything is asked, for what no event has yet.
-  def prepare(query) = system('sqlite3', db, "PRAGMA foreign_keys = OFF; #{query}", exception: true)
+  # (An old schema may not have the column. Those aren't compared.)
+  def prepare(query)
+    said = IO.popen(['sqlite3', db, "PRAGMA foreign_keys = OFF; #{query}"], err: %i[child out], &:read)
+    abort "#{db}: #{said}" unless $?.success? || said.include?('no such column')
+  end
   # As a page's script sends it.
   def json(path, differs: nil, **fields) = requests << { differs: differs, meth: 'POST', path: path, body: JSON.generate(fields), type: 'application/json', keep: true }
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
+  # `crashes`: what Rails can't draw. If it answers 500, this app has to answer 200.
   def post(path, differs: nil, **fields)
     requests << { differs: differs, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
   end
@@ -173,6 +178,12 @@ check = lambda do |run|
         notice = res['set-cookie'].to_s[/moon_river_notice=([^;]+)/, 1]
         note = ->(what, theirs, mine) { problems << [i, q, what, theirs, mine] }
         path = ->(url) { url&.sub(%r{\Ahttps?://[^/]+}, '') }
+        if q['crashes'] && rails['status'] == 500 && res.code.to_i == 200
+          # Its live update, if any, mustn't be taken for the next one's.
+          5.times { sleep 0.01 if sent.size < rails['broadcasts'].uniq.length }
+          sent.clear
+          next lock.synchronize { counts[:meant] += 1 }
+        end
         if res.code.to_i != rails['status']
           note.('status', rails['status'], res.code.to_i)
           next

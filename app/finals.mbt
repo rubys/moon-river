@@ -83,7 +83,7 @@ fn Site::final_of(
     if on.is_empty() {
       continue
     }
-    let (ranked, scored) = self.rank(judge, on, on, slot)
+    let (ranked, scored) = self.rank(judge, on, on, slot, as_entered=true)
     any = any || scored
     let level : @rows.MultiLevel? = @rows.first(
       self.db,
@@ -105,13 +105,15 @@ fn Site::final_of(
 
 ///|
 /// The finalists in the order the judge ranks them, and whether any scores changed for it. Scores of
-/// those in the heat who aren't in the final go.
+/// those in the heat who aren't in the final go. Couples ranked the same are in the order they were
+/// scored, or with `as_entered`, entered.
 fn Site::rank(
   self : Site,
   judge : Int64,
   heat : Array[Couple],
   finalists : Array[Couple],
   slot : Int64?,
+  as_entered~ : Bool = false,
 ) -> (Array[Couple], Bool) raise {
   let store : @scoring.Store = { db: self.db, }
   let last = finalists.length().to_int64()
@@ -128,7 +130,6 @@ fn Site::rank(
       there.push((h, c))
     }
   }
-  // Those ranked the same are in the order they were scored.
   there.sort_by((a, b) => a.0.id.compare(b.0.id))
   for x in there {
     let (h, c) = x
@@ -170,6 +171,12 @@ fn Site::rank(
         })
     }
     scored = true
+  }
+  if as_entered {
+    let place = (c : Couple) => {
+      heat.search_by(o => o.heat.id == c.heat.id).unwrap_or(0)
+    }
+    kept.stable_sort_by((a, b) => place(a.1).compare(place(b.1)))
   }
   kept.stable_sort_by((a, b) => a.0.compare(b.0))
   (kept.map(k => k.1), scored)

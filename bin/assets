@@ -1,0 +1,41 @@
+#!/bin/sh
+# Builds showcase's stylesheets and scripts and the <head> that names them, for this app to serve:
+# public/ and head.html. Works on an export of showcase's last commit, so its checkout is left alone.
+#
+#   bin/assets DATABASE     (any event database that's up to date; nothing in it changes)
+#
+# SHOWCASE names the showcase checkout (~/git/showcase).
+set -e
+[ -f "$1" ] || { echo "usage: bin/assets DATABASE"; exit 2; }
+here=$(cd "$(dirname "$0")/.." && pwd)
+showcase=${SHOWCASE:-$HOME/git/showcase}
+database=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+work=$(mktemp -d)
+mkdir "$work/showcase" "$work/db" "$work/storage"
+git -C "$showcase" archive HEAD | tar -x -C "$work/showcase"
+# The gems that are installed are the ones its checkout asks for.
+cp "$showcase/Gemfile" "$showcase/Gemfile.lock" "$work/showcase/"
+sqlite3 -readonly "$database" ".backup '$work/db/event.sqlite3'"
+cp "$showcase/db/index.sqlite3" "$work/db/"
+export RAILS_DB_VOLUME="$work/db" RAILS_APP_DB=event RAILS_STORAGE="$work/storage" SECRET_KEY_BASE_DUMMY=1
+cd "$work/showcase"
+mkdir -p tmp
+RAILS_ENV=production bin/rails assets:precompile > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
+cat > "$work/head.rb" <<'RUBY'
+_, _, body = Rails.application.routes.call('PATH_INFO' => '/public/counter', 'REQUEST_METHOD' => 'GET', 'QUERY_STRING' => '')
+page = +''
+body.each { |part| page << part }
+head = page[%r{<head>(.*)</head>}m, 1] or abort 'no <head> in the page'
+# The form token belongs to a Rails session. This app goes by where a form came from.
+File.write(ARGV[0], head.gsub(/^\s*<meta name="csrf-(param|token)"[^>]*>\n/, '').strip + "\n")
+RUBY
+RAILS_ENV=development bin/rails runner "$work/head.rb" "$work/head.html" >> "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
+for f in $(grep -o '/assets/[A-Za-z0-9@/._-]*' "$work/head.html" | sort -u); do
+  [ -f "public$f" ] || { echo "head.html names public$f, which wasn't built"; exit 1; }
+done
+mkdir -p "$here/public"
+if [ -d "$here/public/assets" ]; then mv "$here/public/assets" "$work/old-assets"; fi
+mv public/assets "$here/public/assets"
+cp public/intertwingly.png "$here/public/"
+mv "$work/head.html" "$here/head.html"
+echo "built from showcase $(git -C "$showcase" log -1 --format='%h %s')"

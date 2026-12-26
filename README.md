@@ -14,8 +14,9 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
-| Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails; saving scores is next |
-| Offline scoring | the sync, on a stand-in page; the judging pages are next |
+| Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
+| Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
+| Offline scoring | the sync, on a stand-in page; joining it to the judging pages comes after callbacks and the counter |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -25,8 +26,7 @@ Needs Ruby with showcase's gems, Node, Apache's `htpasswd` (macOS has it) and th
 1. MoonBit, in this folder and not your home directory: install the version in `.moon-version` with
    `HOME="$PWD/.toolchain/home"` set, so that `.toolchain/home/.moon/bin/moon` exists. `bin/moon` runs it.
 2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
-3. showcase's stylesheets and scripts: copy `public/assets`, `public/intertwingly.png` and `head.html`
-   from Red Ballroom, whose README says how they're made.
+3. showcase's stylesheets and scripts: `bin/assets DATABASE`, and again when they change there.
 
 ```sh
 bin/build
@@ -111,8 +111,17 @@ Not changed:
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.
 - `User.studios_owned` puts the signed-in name into its SQL as text.
 - A solo without dancers shows `[]` for its names. Here it's blank.
+- Clearing one part of a four-part solo score deletes the other three, unless there's a comment or judges are
+  assigned couples. The same here, for now.
+- Where judges score whole categories in rotating ballrooms, only one of two students who dance together is
+  listed, so the other can't be scored. Here both are. No event has had those settings together.
+- With students assigned to judges, a final in a category that's scored as a whole fails to open (500). Here it
+  opens, with the couples ranked. No event has had those settings together.
+- Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
 
 ## Different on purpose
 
+- If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here
+  it stays as they're ranked. No page asks for that.
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).
