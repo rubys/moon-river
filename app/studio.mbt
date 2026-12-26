@@ -54,8 +54,24 @@ fn Studio::values(self : Studio) -> Array[@db.Value] {
 ///|
 fn find_studio(db : @db.Db, id : Int64) -> Studio raise {
   match
-    db.query("SELECT \{studio_columns.join(", ")} FROM studios WHERE id = ?", [Integer(id)]) {
-    [[name, room, heat, solo, multi, registration, s_heat, s_solo, s_multi, pack], ..] =>
+    db.query("SELECT \{studio_columns.join(", ")} FROM studios WHERE id = ?", [
+      Integer(id),
+    ]) {
+    [
+      [
+        name,
+        room,
+        heat,
+        solo,
+        multi,
+        registration,
+        s_heat,
+        s_solo,
+        s_multi,
+        pack,
+      ],
+      ..,
+    ] =>
       {
         name: name.text().unwrap_or(""),
         ballroom: room.text(),
@@ -81,7 +97,10 @@ priv struct Named {
 
 ///|
 fn named(rows : Array[Array[@db.Value]]) -> Array[Named] {
-  rows.map(r => { id: r[0].int().unwrap_or(0), name: r[1].text().unwrap_or("") })
+  rows.map(r => {
+    id: r[0].int().unwrap_or(0),
+    name: r[1].text().unwrap_or(""),
+  })
 }
 
 ///|
@@ -121,10 +140,26 @@ fn Studio::change(self : Studio, form : @web.Fields, clears~ : Bool) -> Studio {
     heat_cost: cost("heat_cost", self.heat_cost, own),
     solo_cost: cost("solo_cost", self.solo_cost, own),
     multi_cost: cost("multi_cost", self.multi_cost, own),
-    student_registration_cost: cost("student_registration_cost", self.student_registration_cost, true),
-    student_heat_cost: cost("student_heat_cost", self.student_heat_cost, student),
-    student_solo_cost: cost("student_solo_cost", self.student_solo_cost, student),
-    student_multi_cost: cost("student_multi_cost", self.student_multi_cost, student),
+    student_registration_cost: cost(
+      "student_registration_cost",
+      self.student_registration_cost,
+      true,
+    ),
+    student_heat_cost: cost(
+      "student_heat_cost",
+      self.student_heat_cost,
+      student,
+    ),
+    student_solo_cost: cost(
+      "student_solo_cost",
+      self.student_solo_cost,
+      student,
+    ),
+    student_multi_cost: cost(
+      "student_multi_cost",
+      self.student_multi_cost,
+      student,
+    ),
     default_student_package_id: form
     .int("default_student_package_id")
     .unwrap_or(self.default_student_package_id),
@@ -134,17 +169,21 @@ fn Studio::change(self : Studio, form : @web.Fields, clears~ : Bool) -> Studio {
 ///|
 /// Why it can't be saved, if it can't. `id` is its own, if it has one yet. Names are trimmed when
 /// they're looked up as well as when they're saved; a few old events have some that never were.
-fn Studio::errors(self : Studio, db : @db.Db, id : Int64?) -> Array[@web.FieldError] raise {
+fn Studio::errors(
+  self : Studio,
+  db : @db.Db,
+  id : Int64?,
+) -> Array[@web.FieldError] raise {
   let errors : Array[@web.FieldError] = []
   if @web.is_blank(self.name) {
-    errors.push({ field: "name", message: "can't be blank" })
+    errors.push({ field: "name", message: "can't be blank", })
   }
   if db.count("SELECT count(*) FROM studios WHERE name = ? AND id IS NOT ?", [
       Text(@web.strip(self.name)),
       @db.opt_int(id),
     ]) >
     0 {
-    errors.push({ field: "name", message: "has already been taken" })
+    errors.push({ field: "name", message: "has already been taken", })
   }
   errors
 }
@@ -161,7 +200,12 @@ fn Studio::insert(self : Studio, db : @db.Db) -> Int64 raise {
 
 ///|
 /// Saves what changed; if nothing did, the row's time stays too.
-fn Studio::update(self : Studio, db : @db.Db, id : Int64, was : Studio) -> Unit raise {
+fn Studio::update(
+  self : Studio,
+  db : @db.Db,
+  id : Int64,
+  was : Studio,
+) -> Unit raise {
   if self != was {
     db.exec(
       "UPDATE studios SET \{studio_columns.map(c => "\{c} = ?").join(", ")}, updated_at = ? WHERE id = ?",
@@ -174,7 +218,10 @@ fn Studio::update(self : Studio, db : @db.Db, id : Int64, was : Studio) -> Unit 
 /// Pairs a studio with the one named, unless there's none or they're paired.
 fn add_pair(db : @db.Db, id : Int64, name : String?) -> Unit raise {
   guard name is Some(name) else { return }
-  guard db.value("SELECT id FROM studios WHERE name = ? LIMIT 1", [Text(@web.strip(name))]) is Integer(other) else {
+  guard db.value("SELECT id FROM studios WHERE name = ? LIMIT 1", [
+      Text(@web.strip(name)),
+    ])
+    is Integer(other) else {
     return
   }
   if !pairs(db, id).iter().any(p => p.id == other) {

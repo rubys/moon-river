@@ -12,7 +12,8 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
   let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
   let name = match env("RAILS_APP_DB") {
     Some(name) => name
-    None => fail("RAILS_APP_DB isn't set: the event to serve, such as 2025-boston")
+    None =>
+      fail("RAILS_APP_DB isn't set: the event to serve, such as 2025-boston")
   }
   let file = "\{volume}/\{name}.sqlite3"
   // SQLite would make an empty one.
@@ -23,8 +24,12 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     None
   } else {
     match env("RAILS_APP_OWNER") {
-      Some(owner) => Some({ owner, index: @native.open("\{volume}/index.sqlite3") })
-      None => fail("RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)")
+      Some(owner) =>
+        Some({ owner, index: @native.open("\{volume}/index.sqlite3"), })
+      None =>
+        fail(
+          "RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)",
+        )
     }
   }
   let assets = env("RAILS_RELATIVE_URL_ROOT").unwrap_or("")
@@ -32,12 +37,14 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     Some(scope) => "\{assets}/\{scope}"
     None => assets
   }
-  let head = if env("SHOWCASE_HEAD").unwrap_or("head.html") is file && @fs.exists(file) {
+  let head = if env("SHOWCASE_HEAD").unwrap_or("head.html") is file &&
+    @fs.exists(file) {
     @fs.read_file(file).text()
   } else {
     "<title>Showcase</title>"
   }
-  let region : @app.Region? = match (env("FLY_REGION"), env("FLY_APP_NAME"), env("FLY_MACHINE_ID")) {
+  let region : @app.Region? = match
+    (env("FLY_REGION"), env("FLY_APP_NAME"), env("FLY_MACHINE_ID")) {
     (Some(r), Some("smooth"), _) => Some(Region(r))
     (Some(_), _, Some(m)) => Some(Machine(m))
     _ => None
@@ -63,10 +70,17 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
 /// A file of the page's own, such as a stylesheet. Navigator serves these in production.
 fn static_file(site : @app.Site, path : String) -> (String, String)? {
   // The logo and, unless it was built with a prefix, the head's assets are at the top.
-  let rest = path.strip_prefix(site.assets).map(s => s.to_owned()).unwrap_or(path)
+  let rest = path
+    .strip_prefix(site.assets)
+    .map(s => s.to_owned())
+    .unwrap_or(path)
   guard rest.has_prefix("/") &&
     !rest.contains("..") &&
-    rest.iter().all(c => c is ('a'..='z' | 'A'..='Z' | '0'..='9' | '/' | '.' | '-' | '_' | '@')) else {
+    rest
+    .iter()
+    .all(c => {
+      c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '/' | '.' | '-' | '_' | '@')
+    }) else {
     return None
   }
   let kind = if rest.has_suffix(".js") || rest.has_suffix(".mjs") {
@@ -107,7 +121,10 @@ async fn read_body(body : &@io.Reader) -> Bytes? {
 fn from_here(headers : Map[String, String]) -> Bool {
   match headers.get("x-forwarded-for") {
     None => true
-    Some(chain) => chain.split(",").all(a => @web.strip(a.to_owned()) is ("127.0.0.1" | "::1"))
+    Some(chain) =>
+      chain
+      .split(",")
+      .all(a => @web.strip(a.to_owned()) is ("127.0.0.1" | "::1"))
   }
 }
 
@@ -117,7 +134,11 @@ fn from_here(headers : Map[String, String]) -> Bool {
 async fn send(url : String, b : @app.Broadcast) -> Unit {
   let message : Json = { "stream": b.stream, "data": b.markup() }
   @async.with_timeout(1000, () => {
-    ignore(@http.post(url, message.stringify(), headers={ "Content-Type": "application/json" }))
+    ignore(
+      @http.post(url, message.stringify(), headers={
+        "Content-Type": "application/json",
+      }),
+    )
   }) catch {
     e if @async.is_being_cancelled() => raise e
     e => println("live update not sent: \{e}")
@@ -141,14 +162,19 @@ fn method_name(m : @http.RequestMethod) -> String {
 async fn main {
   let args = @env.args()
   if args.contains("--help") {
-    println("moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See README.md.")
+    println(
+      "moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See README.md.",
+    )
     return
   }
   let (site, volume) = site(login=!args.contains("--no-login"))
   let logins = Logins::new("\{volume}/htpasswd")
   let port = env("PORT").unwrap_or("3000")
   let broadcast_url = env("TURBO_CABLE_BROADCAST_URL")
-  let server = @http.Server(@socket.Addr::parse("127.0.0.1:\{port}"), reuse_addr=true)
+  let server = @http.Server(
+    @socket.Addr::parse("127.0.0.1:\{port}"),
+    reuse_addr=true,
+  )
   println("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
   server.run_forever(allow_failure=true) <| ((request, body, conn) => {
     let path = @web.cut(request.path, "?").0
@@ -194,9 +220,13 @@ async fn answer(
   headers : Map[String, String],
   body : &@io.Reader,
 ) -> @app.Answer {
-  let plain = (response : @web.Response) => ({ response, broadcasts: [] } : @app.Answer)
+  let plain = (response : @web.Response) => {
+    ({ response, broadcasts: [], } : @app.Answer)
+  }
   // Before reading what might be a large body from someone who isn't signed in.
-  let user = if site.auth is Some(auth) && auth.owner != "Demo" && !site.is_public(path) {
+  let user = if site.auth is Some(auth) &&
+    auth.owner != "Demo" &&
+    !site.is_public(path) {
     match headers.get("authorization") {
       Some(h) =>
         match logins.check(h) {
@@ -211,8 +241,14 @@ async fn answer(
   guard read_body(body) is Some(bytes) else {
     return plain(@web.Response::text("That's too large to send.", status=413))
   }
-  let request = @web.Request::new(method_name(request.meth), request.path, headers, bytes) catch {
-    @web.BadRequest(what) => return plain(@web.Response::text("Bad request: \{what}", status=400))
+  let request = @web.Request::new(
+    method_name(request.meth),
+    request.path,
+    headers,
+    bytes,
+  ) catch {
+    @web.BadRequest(what) =>
+      return plain(@web.Response::text("Bad request: \{what}", status=400))
   }
-  site.handle(request, { user, here: from_here(headers) })
+  site.handle(request, { user, here: from_here(headers), })
 }

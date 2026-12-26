@@ -13,7 +13,7 @@ pub fn Html::raw(markup : String) -> Html {
 
 ///|
 pub fn Html::empty() -> Html {
-  { markup: "" }
+  { markup: "", }
 }
 
 ///|
@@ -45,7 +45,7 @@ pub fn escape(s : String) -> String {
 
 ///|
 pub fn escaped(s : String) -> Html {
-  { markup: escape(s) }
+  { markup: escape(s), }
 }
 
 ///|
@@ -55,17 +55,17 @@ pub impl Render for Html with fn render(self) {
 
 ///|
 pub impl Render for String with fn render(self) {
-  { markup: escape(self) }
+  { markup: escape(self), }
 }
 
 ///|
-pub impl Render for Int with fn render(self) {
-  { markup: self.to_string() }
+pub impl Render for Int32 with fn render(self) {
+  { markup: self.to_string(), }
 }
 
 ///|
 pub impl Render for Int64 with fn render(self) {
-  { markup: self.to_string() }
+  { markup: self.to_string(), }
 }
 
 ///|
@@ -84,7 +84,7 @@ struct Out {
 
 ///|
 pub fn Out::new() -> Out {
-  { buf: StringBuilder() }
+  { buf: StringBuilder(), }
 }
 
 ///|
@@ -99,7 +99,7 @@ pub fn[T : Render] Out::put(self : Out, x : T) -> Unit {
 
 ///|
 pub fn Out::html(self : Out) -> Html {
-  { markup: self.buf.to_string() }
+  { markup: self.buf.to_string(), }
 }
 
 ///|
@@ -113,7 +113,7 @@ pub fn tag(name : String, attrs : Array[(String, String?)]) -> Html {
     }
   }
   out.write_string(">")
-  { markup: out.to_string() }
+  { markup: out.to_string(), }
 }
 
 ///|
@@ -122,7 +122,7 @@ pub fn element(
   attrs : Array[(String, String?)],
   content : Html,
 ) -> Html {
-  { markup: "\{tag(name, attrs).markup}\{content.markup}</\{name}>" }
+  { markup: "\{tag(name, attrs).markup}\{content.markup}</\{name}>", }
 }
 
 ///|

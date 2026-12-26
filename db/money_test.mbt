@@ -310,5 +310,8 @@ let typed : Array[(String, Int64?)] = [
 ///|
 test "a typed price is read as Rails reads it" {
   let wrong = typed.filter(t => @db.cast_money(t.0).map(m => m.cents) != t.1)
-  @debug.assert_eq(wrong.map(t => (t.0, t.1, @db.cast_money(t.0).map(m => m.cents))), [])
+  @debug.assert_eq(
+    wrong.map(t => (t.0, t.1, @db.cast_money(t.0).map(m => m.cents))),
+    [],
+  )
 }

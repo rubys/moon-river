@@ -12,10 +12,11 @@ fn Site::studios_index(self : Site, page : Page) -> Page raise {
   let event = self.event()
   let tables : Map[Int64, Array[Int64]] = Map([])
   let used : Map[Int64, Unit] = Map([])
-  for r in self.db.query(
-    "SELECT DISTINCT p.studio_id, t.number FROM people p JOIN tables t ON t.id = p.table_id WHERE p.studio_id IS NOT NULL ORDER BY t.number",
-    [],
-  ) {
+  for
+    r in self.db.query(
+      "SELECT DISTINCT p.studio_id, t.number FROM people p JOIN tables t ON t.id = p.table_id WHERE p.studio_id IS NOT NULL ORDER BY t.number",
+      [],
+    ) {
     if r is [Integer(studio), Integer(number)] {
       tables.get_or_init(studio, () => []).push(number)
       used[number] = ()
@@ -37,7 +38,10 @@ fn Site::studios_index(self : Site, page : Page) -> Page raise {
         tables: tables.get(id).unwrap_or([]),
       }
     })
-  let total = self.db.count("SELECT count(*) FROM people WHERE studio_id IS NOT NULL", [])
+  let total = self.db.count(
+    "SELECT count(*) FROM people WHERE studio_id IS NOT NULL",
+    [],
+  )
   page.showing(studios_index(self, page, event, rows, total, used.length()))
 }
 
@@ -96,7 +100,11 @@ fn Site::studio_members(self : Site, id : Int64) -> Array[Member] raise {
     })
   members.sort_by((a, b) => {
     let by_name = a.0.lexical_compare(b.0)
-    if by_name != 0 { by_name } else { a.1.id.compare(b.1.id) }
+    if by_name != 0 {
+      by_name
+    } else {
+      a.1.id.compare(b.1.id)
+    }
   })
   members.map(m => m.1)
 }
@@ -114,7 +122,16 @@ fn Site::studio_show(self : Site, page : Page, id : Int64) -> Page raise {
     ),
     [Integer(id)],
   )
-  page.showing(studio_show(self, page, id, studio.name, self.studio_members(id), seated > 0))
+  page.showing(
+    studio_show(
+      self,
+      page,
+      id,
+      studio.name,
+      self.studio_members(id),
+      seated > 0,
+    ),
+  )
 }
 
 ///|
@@ -146,10 +163,13 @@ fn Site::studio_form(
   let event = self.event()
   let packages = kind => {
     self.db
-    .query("SELECT id, name, price FROM billables WHERE type = ? ORDER BY \"order\", id", [
-      @db.Text(kind),
-    ])
-    .map(r => (r[0].text().unwrap_or(""), r[1].text().unwrap_or(""), r[2].money()))
+    .query(
+      "SELECT id, name, price FROM billables WHERE type = ? ORDER BY \"order\", id",
+      [@db.Text(kind)],
+    )
+    .map(r => {
+      (r[0].text().unwrap_or(""), r[1].text().unwrap_or(""), r[2].money())
+    })
   }
   let options = kind => packages(kind).map(p => (p.0, p.1))
   let or_else = (a : @db.Money?, b) => if a is None { b } else { a }
@@ -158,7 +178,10 @@ fn Site::studio_form(
   let multi = or_else(studio.multi_cost, event.multi_cost)
   let student = packages("Student")
   let registration = match studio.default_student_package_id {
-    Some(p) => self.db.value("SELECT price FROM billables WHERE id = ?", [Integer(p)]).money()
+    Some(p) =>
+      self.db
+      .value("SELECT price FROM billables WHERE id = ?", [Integer(p)])
+      .money()
     None => if student is [first, ..] { first.2 } else { None }
   }
   let pairs = match id {
@@ -166,16 +189,26 @@ fn Site::studio_form(
     None => []
   }
   // An edited studio isn't offered itself or its pairs.
-  let available = named(self.db.query("SELECT id, name FROM studios WHERE name != 'Event Staff' ORDER BY id", []))
-    .filter(s => id is None || (s.name != studio.name && !pairs.iter().any(p => p.name == s.name)))
+  let available = named(
+      self.db.query(
+        "SELECT id, name FROM studios WHERE name != 'Event Staff' ORDER BY id",
+        [],
+      ),
+    )
+    .filter(s => {
+      id is None ||
+      (s.name != studio.name && !pairs.iter().any(p => p.name == s.name))
+    })
     .map(s => (s.name, s.name))
   {
     id,
-    form: { model: "studio", errors },
+    form: { model: "studio", errors, },
     event,
     pairs,
     available,
-    own_costs: !(studio.heat_cost is None && studio.solo_cost is None && studio.multi_cost is None),
+    own_costs: !(studio.heat_cost is None &&
+    studio.solo_cost is None &&
+    studio.multi_cost is None),
     student_costs: !(studio.student_heat_cost is None &&
     studio.student_solo_cost is None &&
     studio.student_multi_cost is None),
@@ -187,7 +220,10 @@ fn Site::studio_form(
       student_heat_cost: or_else(studio.student_heat_cost, heat),
       student_solo_cost: or_else(studio.student_solo_cost, solo),
       student_multi_cost: or_else(studio.student_multi_cost, multi),
-      student_registration_cost: or_else(studio.student_registration_cost, registration),
+      student_registration_cost: or_else(
+        studio.student_registration_cost,
+        registration,
+      ),
     },
     student_packages: student.map(p => (p.0, p.1)),
     professional_packages: options("Professional"),
@@ -199,7 +235,7 @@ fn Site::studio_form(
 ///|
 /// A cost as its number field shows it. One that isn't set is 0.00, as in Rails.
 fn cost(m : @db.Money?) -> String? {
-  Some(m.unwrap_or({ cents: 0 }).plain())
+  Some(m.unwrap_or({ cents: 0, }).plain())
 }
 
 ///|
@@ -209,11 +245,21 @@ fn Site::studio_new(self : Site, page : Page) -> Page raise {
 
 ///|
 fn Site::studio_edit(self : Site, page : Page, id : Int64) -> Page raise {
-  page.showing(studio_edit(self, id, self.studio_form(Some(id), find_studio(self.db, id), [])))
+  page.showing(
+    studio_edit(
+      self,
+      id,
+      self.studio_form(Some(id), find_studio(self.db, id), []),
+    ),
+  )
 }
 
 ///|
-fn Site::studio_create(self : Site, page : Page, form : @web.Fields) -> Answer raise {
+fn Site::studio_create(
+  self : Site,
+  page : Page,
+  form : @web.Fields,
+) -> Answer raise {
   let studio = new_studio.change(form, clears=false)
   let errors = studio.errors(self.db, None)
   if !errors.is_empty() {
@@ -226,11 +272,19 @@ fn Site::studio_create(self : Site, page : Page, form : @web.Fields) -> Answer r
     add_pair(self.db, id, form.text("pair"))
     id
   })
-  self.redirect(self.studio_path(id), notice="\{studio.name} was successfully created.")
+  self.redirect(
+    self.studio_path(id),
+    notice="\{studio.name} was successfully created.",
+  )
 }
 
 ///|
-fn Site::studio_update(self : Site, page : Page, id : Int64, form : @web.Fields) -> Answer raise {
+fn Site::studio_update(
+  self : Site,
+  page : Page,
+  id : Int64,
+  form : @web.Fields,
+) -> Answer raise {
   let was = find_studio(self.db, id)
   let studio = was.change(form, clears=true)
   let errors = studio.errors(self.db, Some(id))
@@ -242,7 +296,10 @@ fn Site::studio_update(self : Site, page : Page, id : Int64, form : @web.Fields)
     }
   })
   if errors.is_empty() {
-    self.redirect(self.studio_path(id), notice="\{studio.name} was successfully updated.")
+    self.redirect(
+      self.studio_path(id),
+      notice="\{studio.name} was successfully updated.",
+    )
   } else {
     page
     .showing(studio_edit(self, id, self.studio_form(Some(id), studio, errors)))
@@ -253,16 +310,23 @@ fn Site::studio_update(self : Site, page : Page, id : Int64, form : @web.Fields)
 ///|
 fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise {
   ignore(find_studio(self.db, id))
-  match pairs(self.db, id).iter().find_first(p => name.map(@web.strip) == Some(p.name)) {
+  match
+    pairs(self.db, id)
+    .iter()
+    .find_first(p => name.map(@web.strip) == Some(p.name)) {
     Some(pair) => {
       self.db.exec(
         "DELETE FROM studio_pairs WHERE (studio1_id = ?1 AND studio2_id = ?2) OR (studio1_id = ?2 AND studio2_id = ?1)",
         [Integer(id), Integer(pair.id)],
       )
-      self.redirect(self.edit_studio_path(id), notice="\{pair.name} was successfully unpaired.")
+      self.redirect(
+        self.edit_studio_path(id),
+        notice="\{pair.name} was successfully unpaired.",
+      )
     }
     // Rails answers 204 when an action says nothing.
-    None => { response: { status: 204, headers: [], body: "" }, broadcasts: [] }
+    None =>
+      { response: { status: 204, headers: [], body: "", }, broadcasts: [], }
   }
 }
 
@@ -275,5 +339,5 @@ fn Site::studio_destroy(self : Site, id : Int64) -> Answer raise {
     status=303,
     notice="\{studio.name} was successfully removed.",
   )
-  { ..done, broadcasts: if scored { [self.score_update()] } else { [] } }
+  { ..done, broadcasts: if scored { [self.score_update()] } else { [] }, }
 }

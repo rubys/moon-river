@@ -64,7 +64,10 @@ pub fn Store::load(self : Store, text : String, judge : Int64) -> Unit raise {
   let insert = (table, cols, rows : Array[Array[String?]]) => {
     for r in rows {
       let holes = Array::make(r.length(), "?").join(", ")
-      self.exec("INSERT INTO \{table} (\{cols}) VALUES (\{holes})", r.map(@db.opt_text))
+      self.exec(
+        "INSERT INTO \{table} (\{cols}) VALUES (\{holes})",
+        r.map(@db.opt_text),
+      )
     }
   }
   insert("judges", JUDGE_COLS, s.judges)
@@ -85,8 +88,14 @@ pub fn Store::load(self : Store, text : String, judge : Int64) -> Unit raise {
     [],
   )
   self.exec("CREATE TABLE offline_judge AS SELECT \{judge} AS person_id", [])
-  self.exec("CREATE TABLE offline_sent_scores AS SELECT \{KEPT} FROM offline_base_scores", [])
-  self.exec("CREATE TABLE offline_sent_judge AS SELECT sort, show_assignments FROM offline_base_judge", [])
+  self.exec(
+    "CREATE TABLE offline_sent_scores AS SELECT \{KEPT} FROM offline_base_scores",
+    [],
+  )
+  self.exec(
+    "CREATE TABLE offline_sent_judge AS SELECT sort, show_assignments FROM offline_base_judge",
+    [],
+  )
 }
 
 ///|
@@ -94,11 +103,17 @@ pub fn read_changes(text : String) -> OfflineChanges raise {
   @json.from_json(@json.parse(text))
 }
 
-
 ///|
 /// The judge's scores as they stand, to compare with later.
-fn Store::kept(self : Store, table : String) -> Array[Array[@db.Value]] raise @db.SqlError {
-  let of = if table == "scores" { "scores WHERE judge_id = (SELECT person_id FROM offline_judge)" } else { table }
+fn Store::kept(
+  self : Store,
+  table : String,
+) -> Array[Array[@db.Value]] raise @db.SqlError {
+  let of = if table == "scores" {
+    "scores WHERE judge_id = (SELECT person_id FROM offline_judge)"
+  } else {
+    table
+  }
   self.query("SELECT \{KEPT} FROM \{of} ORDER BY id", [])
 }
 
@@ -123,10 +138,15 @@ fn Store::set_sent(self : Store, from : Store) -> Unit raise @db.SqlError {
   self.exec("DELETE FROM offline_sent_scores", [])
   self.exec("DELETE FROM offline_sent_judge", [])
   for r in rows {
-    self.exec("INSERT INTO offline_sent_scores (\{KEPT}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r)
+    self.exec(
+      "INSERT INTO offline_sent_scores (\{KEPT}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      r,
+    )
   }
   for r in settings {
-    self.exec("INSERT INTO offline_sent_judge (sort, show_assignments) VALUES (?, ?)", r)
+    self.exec(
+      "INSERT INTO offline_sent_judge (sort, show_assignments) VALUES (?, ?)", r,
+    )
   }
 }
 
@@ -155,7 +175,11 @@ pub fn Store::pick_up(
 ///|
 /// Brings what the judge did since `mark_sent` from `old`, their copy until now, to this one, which
 /// is fresh from the server and has what was sent.
-pub fn Store::take_over(self : Store, old : Store, judge : Int64) -> Unit raise @db.SqlError {
+pub fn Store::take_over(
+  self : Store,
+  old : Store,
+  judge : Int64,
+) -> Unit raise @db.SqlError {
   let known : Map[Int64, Unit] = Map([])
   for r in old.query("SELECT id FROM offline_base_scores", []) {
     if r is [Integer(id)] {
@@ -168,7 +192,11 @@ pub fn Store::take_over(self : Store, old : Store, judge : Int64) -> Unit raise 
       sent[id] = r
     }
   }
-  let key = (r : Array[@db.Value]) => ({ heat_id: r[1].int(), slot: r[2].int(), person_id: r[3].int() } : ScoreKey)
+  let key = (r : Array[@db.Value]) => {
+    (
+      { heat_id: r[1].int(), slot: r[2].int(), person_id: r[3].int(), } :
+      ScoreKey)
+  }
   // A score the server had keeps its id there. One made here may have been given another.
   let here = (id, r) => {
     if known.contains(id) {
@@ -206,13 +234,20 @@ pub fn Store::take_over(self : Store, old : Store, judge : Int64) -> Unit raise 
       None => self.create_score(None, judge, key(r), values)
     }
   }
-  let settings = old.judge_settings("judges", "WHERE person_id = \{judge} ORDER BY id LIMIT 1")
-  if settings is Some(s) && settings != old.judge_settings("offline_sent_judge", "") {
-    self.exec("UPDATE judges SET sort = ?, show_assignments = ?, updated_at = ? WHERE person_id = ?", [
-      @db.opt_text(s.sort),
-      @db.opt_text(s.show_assignments),
-      Text((self.db.now)()),
-      @db.int(judge),
-    ])
+  let settings = old.judge_settings(
+    "judges",
+    "WHERE person_id = \{judge} ORDER BY id LIMIT 1",
+  )
+  if settings is Some(s) &&
+    settings != old.judge_settings("offline_sent_judge", "") {
+    self.exec(
+      "UPDATE judges SET sort = ?, show_assignments = ?, updated_at = ? WHERE person_id = ?",
+      [
+        @db.opt_text(s.sort),
+        @db.opt_text(s.show_assignments),
+        Text((self.db.now)()),
+        @db.int(judge),
+      ],
+    )
   }
 }

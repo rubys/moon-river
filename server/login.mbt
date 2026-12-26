@@ -6,12 +6,12 @@ priv struct Logins {
   /// Sign-ins that were right, so the program runs once for each and not for every request.
   /// Forgotten when the file changes.
   mut known : Map[String, String]
-  mut read_at : (Int64, Int)
+  mut read_at : (Int64, Int32)
 }
 
 ///|
 fn Logins::new(file : String) -> Logins {
-  { file, known: Map([]), read_at: (0, 0) }
+  { file, known: Map([]), read_at: (0, 0), }
 }
 
 ///|
@@ -48,9 +48,15 @@ async fn Logins::check(self : Logins, header : String) -> String? {
     @async.with_task_group(group => {
       group.spawn_bg(() => {
         defer writer.close()
-        writer.write("\{password}\n") catch { _ => () }
+        writer.write("\{password}\n") catch {
+          _ => ()
+        }
       })
-      @process.collect_output_merged("htpasswd", ["-v", "-i", self.file, name], stdin=input).0
+      @process.collect_output_merged(
+        "htpasswd",
+        ["-v", "-i", self.file, name],
+        stdin=input,
+      ).0
     })
   })
   if code != 0 {

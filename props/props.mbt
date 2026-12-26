@@ -9,15 +9,15 @@ const OTHER = 2L
 ///|
 #derive(Eq, Debug, Shrink)
 struct Key {
-  heat : Int
+  heat : Int32
   slot : Bool
-  person : Int
+  person : Int32
 }
 
 ///|
 #derive(Eq, Debug, Shrink)
 struct Given {
-  value : Int
+  value : Int32
   comment : Bool
 }
 
@@ -40,8 +40,8 @@ enum Edit {
 ///|
 #derive(Eq, Debug, Shrink)
 enum Other {
-  Change(Int, Given)
-  Delete(Int)
+  Change(Int32, Given)
+  Delete(Int32)
   Add(Key, Given)
 }
 
@@ -54,18 +54,18 @@ struct Scenario {
 }
 
 ///|
-fn pick(rs : @quickcheck.RandomState, n : Int) -> Int {
+fn pick(rs : @quickcheck.RandomState, n : Int32) -> Int32 {
   (rs.next_positive_int() % n).abs()
 }
 
 ///|
 fn draw_key(rs : @quickcheck.RandomState) -> Key {
-  { heat: 1 + pick(rs, 3), slot: pick(rs, 2) == 1, person: pick(rs, 3) }
+  { heat: 1 + pick(rs, 3), slot: pick(rs, 2) == 1, person: pick(rs, 3), }
 }
 
 ///|
 fn draw_given(rs : @quickcheck.RandomState) -> Given {
-  { value: pick(rs, 4), comment: pick(rs, 4) == 0 }
+  { value: pick(rs, 4), comment: pick(rs, 4) == 0, }
 }
 
 ///|
@@ -98,7 +98,11 @@ impl @quickcheck.Arbitrary for Scenario with fn arbitrary(_, rs) {
 fn Key::to_key(self : Key) -> @scoring.ScoreKey {
   {
     heat_id: Some(self.heat.to_int64()),
-    slot: if self.slot { Some(1) } else { None },
+    slot: if self.slot {
+      Some(1)
+    } else {
+      None
+    },
     person_id: match self.person {
       0 => None
       1 => Some(3)
@@ -118,7 +122,11 @@ fn Given::to_values(self : Given) -> @scoring.ScoreValues {
     },
     good: None,
     bad: None,
-    comments: if self.comment { Some("nice frame") } else { None },
+    comments: if self.comment {
+      Some("nice frame")
+    } else {
+      None
+    },
   }
 }
 
@@ -147,7 +155,7 @@ fn edit(self : @scoring.Store, edits : Array[Edit]) -> Unit raise {
 }
 
 ///|
-fn nth(self : @scoring.Store, n : Int) -> @scoring.Held? raise {
+fn nth(self : @scoring.Store, n : Int32) -> @scoring.Held? raise {
   guard self.query("SELECT count(*) FROM scores", []) is [[@db.Integer(count)]] &&
     count > 0 else {
     None
@@ -172,7 +180,10 @@ fn others(self : @scoring.Store, edits : Array[Other]) -> Unit raise {
 ///|
 fn work(db : @scoring.Store) -> Array[Array[Array[@db.Value]]] raise {
   [
-    db.query("SELECT id, heat_id, slot, person_id, value, good, bad, comments FROM scores WHERE judge_id = 1 ORDER BY id", []),
+    db.query(
+      "SELECT id, heat_id, slot, person_id, value, good, bad, comments FROM scores WHERE judge_id = 1 ORDER BY id",
+      [],
+    ),
     db.query("SELECT sort, show_assignments FROM judges WHERE person_id = 1", []),
   ]
 }
@@ -198,30 +209,63 @@ fn with_upload(
     ticks += 1
     ticks.to_string().pad_start(9, '0')
   }
-  let server : @scoring.Store = { db: { sql: open(), now } }
+  let server : @scoring.Store = { db: { sql: open(), now, }, }
   defer server.db.sql.close()
-  let browser : @scoring.Store = { db: { sql: open(), now } }
+  let browser : @scoring.Store = { db: { sql: open(), now, }, }
   defer browser.db.sql.close()
   server.create_schema()
   server.exec("INSERT INTO judges (person_id) VALUES (1), (2)", [])
   for x in s.before {
-    server.create_score(None, if x.mine { JUDGE } else { OTHER }, x.key.to_key(), x.given.to_values())
+    server.create_score(
+      None,
+      if x.mine {
+        JUDGE
+      } else {
+        OTHER
+      },
+      x.key.to_key(),
+      x.given.to_values(),
+    )
   }
   browser.load(server.snapshot(), JUDGE)
   edit(browser, s.offline)
   if meanwhile {
     others(server, s.meanwhile)
   }
-  f(server, browser, @scoring.read_changes(Json(browser.offline_changes(JUDGE)).stringify()))
+  f(
+    server,
+    browser,
+    @scoring.read_changes(Json(browser.offline_changes(JUDGE)).stringify()),
+  )
 }
 
 ///|
 fn holds(db : @scoring.Store, c : @scoring.OfflineChanges) -> Bool raise {
   for s in c.scores {
-    let key : @scoring.ScoreKey = { heat_id: s.heat_id, slot: s.slot, person_id: s.person_id }
-    let v : @scoring.ScoreValues = { value: s.value, good: s.good, bad: s.bad, comments: s.comments }
-    let args = [@db.opt_int(key.heat_id), @db.opt_int(key.slot), @db.opt_int(key.person_id), @db.opt_text(v.value), @db.opt_text(v.comments)]
-    if db.query("SELECT 1 FROM scores WHERE judge_id = 1 AND heat_id IS ? AND slot IS ? AND person_id IS ? AND value IS ? AND comments IS ?", args).is_empty() {
+    let key : @scoring.ScoreKey = {
+      heat_id: s.heat_id,
+      slot: s.slot,
+      person_id: s.person_id,
+    }
+    let v : @scoring.ScoreValues = {
+      value: s.value,
+      good: s.good,
+      bad: s.bad,
+      comments: s.comments,
+    }
+    let args = [
+      @db.opt_int(key.heat_id),
+      @db.opt_int(key.slot),
+      @db.opt_int(key.person_id),
+      @db.opt_text(v.value),
+      @db.opt_text(v.comments),
+    ]
+    if db
+      .query(
+        "SELECT 1 FROM scores WHERE judge_id = 1 AND heat_id IS ? AND slot IS ? AND person_id IS ? AND value IS ? AND comments IS ?",
+        args,
+      )
+      .is_empty() {
       return false
     }
   }
@@ -230,29 +274,43 @@ fn holds(db : @scoring.Store, c : @scoring.OfflineChanges) -> Bool raise {
 
 ///|
 /// The properties, on whatever SQLite `open` gives.
-pub fn check_all(open : () -> &@db.Sql raise, count~ : UInt) -> Unit raise {
+pub fn check_all(open : () -> &@db.Sql raise, count~ : UInt32) -> Unit raise {
   @quickcheck.check(
-    (s : Scenario) => with_upload(open, { ..s, offline: [] }, meanwhile=false, (server, browser, c) => {
-      everything(server) == everything(browser) && c.scores.is_empty() && c.cleared.is_empty() && c.settings is None
-    }),
+    (s : Scenario) => {
+      with_upload(open, { ..s, offline: [], }, meanwhile=false, (
+        server,
+        browser,
+        c,
+      ) => {
+        everything(server) == everything(browser) &&
+        c.scores.is_empty() &&
+        c.cleared.is_empty() &&
+        c.settings is None
+      })
+    },
     count~,
   )
   @quickcheck.check(quiet(open, true), count~)
   @quickcheck.check(during_upload(open, lost=false), count~)
   @quickcheck.check(during_upload(open, lost=true), count~)
   @quickcheck.check(
-    (s : Scenario) => with_upload(open, s, meanwhile=true, (server, _, c) => {
-      ignore(server.apply_offline_changes(JUDGE, c))
-      let once = everything(server)
-      server.apply_offline_changes(JUDGE, c).count == 0 && everything(server) == once
-    }),
+    (s : Scenario) => {
+      with_upload(open, s, meanwhile=true, (server, _, c) => {
+        ignore(server.apply_offline_changes(JUDGE, c))
+        let once = everything(server)
+        server.apply_offline_changes(JUDGE, c).count == 0 &&
+        everything(server) == once
+      })
+    },
     count~,
   )
   @quickcheck.check(
-    (s : Scenario) => with_upload(open, s, meanwhile=true, (server, _, c) => {
-      ignore(server.apply_offline_changes(JUDGE, c))
-      holds(server, c)
-    }),
+    (s : Scenario) => {
+      with_upload(open, s, meanwhile=true, (server, _, c) => {
+        ignore(server.apply_offline_changes(JUDGE, c))
+        holds(server, c)
+      })
+    },
     count~,
   )
 }
@@ -262,40 +320,53 @@ pub fn check_all(open : () -> &@db.Sql raise, count~ : UInt) -> Unit raise {
 /// again from a fresh copy, and after its next upload the server must have the judge's work as they
 /// last saw it, with nothing in conflict with itself. `lost`: the upload lands but its answer
 /// doesn't, the browser is closed, and the same upload is sent again later.
-fn during_upload(open : () -> &@db.Sql raise, lost~ : Bool) -> (Scenario) -> Bool raise {
+fn during_upload(
+  open : () -> &@db.Sql raise,
+  lost~ : Bool,
+) -> (Scenario) -> Bool raise {
   s => {
     let half = s.offline.length() / 2
-    with_upload(open, { ..s, offline: s.offline[:half].to_owned() }, meanwhile=false, (server, browser, c) => {
-      let blank = () => ({ db: { sql: open(), now: browser.db.now } } : @scoring.Store)
-      let snapshot = server.snapshot()
-      browser.mark_sent()
-      ignore(server.apply_offline_changes(JUDGE, c))
-      edit(browser, s.offline[half:].to_owned())
-      let again = blank()
-      defer again.db.sql.close()
-      let old = if lost {
-        let scratch = blank()
-        defer scratch.db.sql.close()
-        again.pick_up(
-          scratch,
-          JUDGE,
-          snapshot,
-          Json(browser.offline_changes(JUDGE)).stringify(),
-          Json(c).stringify(),
-        )
+    with_upload(
+      open,
+      { ..s, offline: s.offline[:half].to_owned(), },
+      meanwhile=false,
+      (server, browser, c) => {
+        let blank = () => {
+          ({ db: { sql: open(), now: browser.db.now, }, } : @scoring.Store)
+        }
+        let snapshot = server.snapshot()
+        browser.mark_sent()
         ignore(server.apply_offline_changes(JUDGE, c))
-        again
-      } else {
-        browser
-      }
-      let fresh = blank()
-      defer fresh.db.sql.close()
-      fresh.load(server.snapshot(), JUDGE)
-      fresh.take_over(old, JUDGE)
-      let same = said(fresh) == said(browser)
-      let done = server.apply_offline_changes(JUDGE, fresh.offline_changes(JUDGE))
-      same && done.conflicts.is_empty() && said(server) == said(browser)
-    })
+        edit(browser, s.offline[half:].to_owned())
+        let again = blank()
+        defer again.db.sql.close()
+        let old = if lost {
+          let scratch = blank()
+          defer scratch.db.sql.close()
+          again.pick_up(
+            scratch,
+            JUDGE,
+            snapshot,
+            Json(browser.offline_changes(JUDGE)).stringify(),
+            Json(c).stringify(),
+          )
+          ignore(server.apply_offline_changes(JUDGE, c))
+          again
+        } else {
+          browser
+        }
+        let fresh = blank()
+        defer fresh.db.sql.close()
+        fresh.load(server.snapshot(), JUDGE)
+        fresh.take_over(old, JUDGE)
+        let same = said(fresh) == said(browser)
+        let done = server.apply_offline_changes(
+          JUDGE,
+          fresh.offline_changes(JUDGE),
+        )
+        same && done.conflicts.is_empty() && said(server) == said(browser)
+      },
+    )
   }
 }
 
@@ -303,22 +374,30 @@ fn during_upload(open : () -> &@db.Sql raise, lost~ : Bool) -> (Scenario) -> Boo
 /// The judge's work without the ids, which may differ while an upload is on its way.
 fn said(db : @scoring.Store) -> Array[Array[Array[@db.Value]]] raise {
   [
-    db.query("SELECT heat_id, slot, person_id, value, good, bad, comments FROM scores WHERE judge_id = 1 ORDER BY 1, 2, 3, 4, 7, id", []),
+    db.query(
+      "SELECT heat_id, slot, person_id, value, good, bad, comments FROM scores WHERE judge_id = 1 ORDER BY 1, 2, 3, 4, 7, id",
+      [],
+    ),
     db.query("SELECT sort, show_assignments FROM judges WHERE person_id = 1", []),
   ]
 }
 
 ///|
-fn quiet(open : () -> &@db.Sql raise, clears_first : Bool) -> (Scenario) -> Bool raise {
-  s => with_upload(open, s, meanwhile=false, (server, browser, c) => {
-    ignore(server.apply_offline_changes(JUDGE, c, clears_first~))
-    work(server) == work(browser)
-  })
+fn quiet(
+  open : () -> &@db.Sql raise,
+  clears_first : Bool,
+) -> (Scenario) -> Bool raise {
+  s => {
+    with_upload(open, s, meanwhile=false, (server, browser, c) => {
+      ignore(server.apply_offline_changes(JUDGE, c, clears_first~))
+      work(server) == work(browser)
+    })
+  }
 }
 
 ///|
 /// The old order, which must be caught.
-pub fn finds_old_bug(open : () -> &@db.Sql raise, count~ : UInt) -> Bool {
+pub fn finds_old_bug(open : () -> &@db.Sql raise, count~ : UInt32) -> Bool {
   try {
     @quickcheck.check(quiet(open, false), count~)
     false

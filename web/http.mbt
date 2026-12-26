@@ -29,12 +29,13 @@ pub fn Request::new(
     params.files.append(form.files)
   }
   let meth = match (meth, params.get("_method")) {
-    ("POST", Some(m)) if m.to_upper() is ("PATCH" | "PUT" | "DELETE") => m.to_upper()
+    ("POST", Some(m)) if m.to_upper() is ("PATCH" | "PUT" | "DELETE") =>
+      m.to_upper()
     // Answered as GET is; the server leaves the body out.
     ("HEAD", _) => "GET"
     _ => meth
   }
-  { meth, path, params, headers }
+  { meth, path, params, headers, }
 }
 
 ///|
@@ -67,7 +68,8 @@ pub fn Request::is_forged(self : Request) -> Bool {
         None => false
         Some(origin) => {
           let host = cut(origin, "://").1.unwrap_or(origin)
-          self.header("host") != Some(host) && self.header("x-forwarded-host") != Some(host)
+          self.header("host") != Some(host) &&
+          self.header("x-forwarded-host") != Some(host)
         }
       }
   }
@@ -75,34 +77,50 @@ pub fn Request::is_forged(self : Request) -> Bool {
 
 ///|
 pub(all) struct Response {
-  status : Int
+  status : Int32
   headers : Array[(String, String)]
   body : String
 }
 
 ///|
-pub fn Response::html(body : Html, status? : Int = 200) -> Response {
-  { status, headers: [("Content-Type", "text/html; charset=utf-8")], body: body.text() }
+pub fn Response::html(body : Html, status~ : Int32 = 200) -> Response {
+  {
+    status,
+    headers: [("Content-Type", "text/html; charset=utf-8")],
+    body: body.text(),
+  }
 }
 
 ///|
-pub fn Response::text(body : String, status? : Int = 200) -> Response {
-  { status, headers: [("Content-Type", "text/plain; charset=utf-8")], body }
+pub fn Response::text(body : String, status~ : Int32 = 200) -> Response {
+  { status, headers: [("Content-Type", "text/plain; charset=utf-8")], body, }
 }
 
 ///|
-pub fn Response::json(body : String, status? : Int = 200) -> Response {
-  { status, headers: [("Content-Type", "application/json; charset=utf-8")], body }
+pub fn Response::json(body : String, status~ : Int32 = 200) -> Response {
+  {
+    status,
+    headers: [("Content-Type", "application/json; charset=utf-8")],
+    body,
+  }
 }
 
 ///|
-pub fn Response::redirect(to : String, status? : Int = 302) -> Response {
-  { status, headers: [("Location", to), ("Content-Type", "text/html; charset=utf-8")], body: "" }
+pub fn Response::redirect(to : String, status~ : Int32 = 302) -> Response {
+  {
+    status,
+    headers: [("Location", to), ("Content-Type", "text/html; charset=utf-8")],
+    body: "",
+  }
 }
 
 ///|
-pub fn Response::with_header(self : Response, name : String, value : String) -> Response {
-  { ..self, headers: [..self.headers, (name, value)] }
+pub fn Response::with_header(
+  self : Response,
+  name : String,
+  value : String,
+) -> Response {
+  { ..self, headers: [..self.headers, (name, value)], }
 }
 
 ///|
@@ -121,7 +139,11 @@ pub fn Response::header(self : Response, name : String) -> String? {
 const NOTICE = "moon_river_notice"
 
 ///|
-pub fn Response::with_notice(self : Response, text : String, root~ : String) -> Response {
+pub fn Response::with_notice(
+  self : Response,
+  text : String,
+  root~ : String,
+) -> Response {
   self.with_header(
     "Set-Cookie",
     "\{NOTICE}=\{percent(text)}; Path=\{root}/; Max-Age=60; HttpOnly; SameSite=Lax",
@@ -138,7 +160,10 @@ pub fn Request::notice(self : Request) -> String? {
 
 ///|
 pub fn Response::without_notice(self : Response, root~ : String) -> Response {
-  self.with_header("Set-Cookie", "\{NOTICE}=; Path=\{root}/; Max-Age=0; HttpOnly; SameSite=Lax")
+  self.with_header(
+    "Set-Cookie",
+    "\{NOTICE}=; Path=\{root}/; Max-Age=0; HttpOnly; SameSite=Lax",
+  )
 }
 
 ///|

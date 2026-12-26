@@ -107,9 +107,16 @@ fn rooms(setting : Int64) -> Int64 {
 
 ///|
 /// The ballrooms a studio can prefer.
-fn Site::ballroom_options(self : Site, event : Event) -> Array[(String, String)] raise {
+fn Site::ballroom_options(
+  self : Site,
+  event : Event,
+) -> Array[(String, String)] raise {
   let most = self.db.count("SELECT max(ballrooms) FROM categories", [])
-  let mut count = if rooms(event.ballrooms) > most { rooms(event.ballrooms) } else { most }
+  let mut count = if rooms(event.ballrooms) > most {
+    rooms(event.ballrooms)
+  } else {
+    most
+  }
   if count > 4 {
     count = rooms(count)
   }

@@ -44,7 +44,8 @@ priv suberror Forbidden {
 ///|
 /// Whether the user is listed for this event, or for all of them.
 fn Auth::lists(self : Auth, user : String) -> Bool raise {
-  match self.index.value("SELECT sites FROM users WHERE userid = ?", [Text(user)]) {
+  match
+    self.index.value("SELECT sites FROM users WHERE userid = ?", [Text(user)]) {
     Text(sites) => sites.split(",").any(s => s == self.owner || s == "index")
     _ => false
   }
@@ -54,10 +55,11 @@ fn Auth::lists(self : Auth, user : String) -> Bool raise {
 /// The studios the user owns, with their sister studios.
 fn Auth::owned(self : Auth, user : String) -> Array[String] raise {
   let owned = []
-  for r in self.index.query(
-    "SELECT name, sisters FROM users INNER JOIN locations ON locations.user_id = users.id WHERE users.userid = ?",
-    [Text(user)],
-  ) {
+  for
+    r in self.index.query(
+      "SELECT name, sisters FROM users INNER JOIN locations ON locations.user_id = users.id WHERE users.userid = ?",
+      [Text(user)],
+    ) {
     for names in r {
       if names is Text(names) {
         owned.append(names.split(",").map(s => s.to_owned()).to_array())
@@ -70,7 +72,9 @@ fn Auth::owned(self : Auth, user : String) -> Array[String] raise {
 ///|
 /// How far the event trusts studio owners.
 fn Auth::trust(self : Auth) -> Int64 raise {
-  self.index.count("SELECT trust_level FROM locations WHERE name = ?", [Text(self.owner)])
+  self.index.count("SELECT trust_level FROM locations WHERE name = ?", [
+    Text(self.owner),
+  ])
 }
 
 ///|
@@ -102,7 +106,10 @@ fn Site::allow(self : Site, rule : Rule, access : Access) -> Unit raise {
     })
   }
   match rule {
-    Owners(studio) if trust >= 25 => if !site_owner(studio) { raise Forbidden(ask=false) }
+    Owners(studio) if trust >= 25 =>
+      if !site_owner(studio) {
+        raise Forbidden(ask=false)
+      }
     Owners(_) => {
       let owned = auth.owned(user)
       if !owned.contains("index") && !owned.contains(auth.owner) {

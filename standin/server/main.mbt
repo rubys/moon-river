@@ -3,19 +3,32 @@
 async fn main {
   let args = @env.args()
   let port = args[args.length() - 2]
-  let store : @scoring.Store = { db: @native.open(args[args.length() - 1]) }
+  let store : @scoring.Store = { db: @native.open(args[args.length() - 1]), }
   store.create_schema()
   store.exec(
     "INSERT INTO judges (person_id) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM judges)",
     [],
   )
-  let pages : @standin.Pages = { store, place: "server" }
-  let server = @http.Server(@socket.Addr::parse("127.0.0.1:\{port}"), reuse_addr=true)
+  let pages : @standin.Pages = { store, place: "server", }
+  let server = @http.Server(
+    @socket.Addr::parse("127.0.0.1:\{port}"),
+    reuse_addr=true,
+  )
   server.run_forever(allow_failure=true) <| ((request, body, conn) => {
     let file = match request.path {
-      "/sw.js" | "/web/page.js" | "/web/offline.js" | "/web/sqlite3.mjs" | "/web/sqlite3-build.mjs" =>
-        Some(("text/javascript", "offline/web/\{request.path.split("/").last().unwrap_or("")}"))
-      "/web/sqlite3.wasm" => Some(("application/wasm", "offline/web/sqlite3.wasm"))
+      "/sw.js"
+      | "/web/page.js"
+      | "/web/offline.js"
+      | "/web/sqlite3.mjs"
+      | "/web/sqlite3-build.mjs" =>
+        Some(
+          (
+            "text/javascript",
+            "offline/web/\{request.path.split("/").last().unwrap_or("")}",
+          ),
+        )
+      "/web/sqlite3.wasm" =>
+        Some(("application/wasm", "offline/web/sqlite3.wasm"))
       _ => None
     }
     match file {
@@ -29,7 +42,11 @@ async fn main {
       }
       None => {
         let r = pages.handle(
-          if request.meth is Post { "POST" } else { "GET" },
+          if request.meth is Post {
+            "POST"
+          } else {
+            "GET"
+          },
           request.path,
           body.read_all().text(),
         )

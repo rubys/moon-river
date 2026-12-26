@@ -50,7 +50,13 @@ fn Form::id(self : Form, field : String) -> String? {
 
 ///|
 /// The opening of a form. `patch`: it changes a record there already.
-pub fn Form::open(self : Form, action~ : String, id~ : String, patch~ : Bool, multipart? : Bool = false) -> Html {
+pub fn Form::open(
+  self : Form,
+  action~ : String,
+  id~ : String,
+  patch~ : Bool,
+  multipart~ : Bool = false,
+) -> Html {
   ignore(self)
   let start = tag("form", [
     ("class", Some("contents")),
@@ -81,7 +87,11 @@ pub fn hidden(name : String, value : String) -> Html {
 pub fn Form::label(self : Form, field : String, text? : String) -> Html {
   self.marked(
     field,
-    element("label", [("for", self.id(field))], escaped(text.unwrap_or(humanize(field)))),
+    element(
+      "label",
+      [("for", self.id(field))],
+      escaped(text.unwrap_or(humanize(field))),
+    ),
   )
 }
 
@@ -133,7 +143,12 @@ pub fn Form::file_field(self : Form, field : String, accept? : String) -> Html {
 
 ///|
 /// A check box, and the hidden 0 that's sent when it isn't checked.
-pub fn Form::check_box(self : Form, field : String, checked~ : Bool, class~ : String) -> Html {
+pub fn Form::check_box(
+  self : Form,
+  field : String,
+  checked~ : Bool,
+  class~ : String,
+) -> Html {
   let off = tag("input", [
     ("name", self.name(field)),
     ("type", Some("hidden")),
@@ -174,7 +189,11 @@ pub fn Form::select(
     field,
     element(
       "select",
-      [("class", Some(FIELD)), ("name", self.name(field)), ("id", self.id(field))],
+      [
+        ("class", Some(FIELD)),
+        ("name", self.name(field)),
+        ("id", self.id(field)),
+      ],
       out.html(),
     ),
   )
@@ -191,7 +210,9 @@ pub fn Form::error_list(self : Form, model : String) -> Html {
   out.raw(
     "<div id=\"error_explanation\" class=\"bg-red-50 text-red-500 px-3 py-2 font-medium rounded-lg mt-3\"><h2>",
   )
-  out.put("\{n} \{if n == 1 { "error" } else { "errors" }} prohibited this \{model} from being saved:")
+  out.put(
+    "\{n} \{if n == 1 { "error" } else { "errors" }} prohibited this \{model} from being saved:",
+  )
   out.raw("</h2><ul>")
   for e in self.errors {
     out.put(element("li", [], escaped(e.full())))

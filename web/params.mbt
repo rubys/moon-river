@@ -21,7 +21,7 @@ pub(all) suberror BadRequest {
 
 ///|
 pub fn Params::empty() -> Params {
-  { fields: [], files: [] }
+  { fields: [], files: [], }
 }
 
 ///|
@@ -53,9 +53,11 @@ pub fn Params::expect(self : Params, model : String) -> Fields raise BadRequest 
   let prefix = "\{model}["
   if !self.fields.iter().any(f => f.0.has_prefix(prefix)) &&
     !self.files.iter().any(f => f.0.has_prefix(prefix)) {
-    raise BadRequest("param is missing or the value is empty or invalid: \{model}")
+    raise BadRequest(
+      "param is missing or the value is empty or invalid: \{model}",
+    )
   }
-  { params: self, model }
+  { params: self, model, }
 }
 
 ///|
@@ -95,7 +97,7 @@ pub fn cast_int(s : String) -> Int64? {
     match c {
       '-' if i == 0 => minus = true
       '+' if i == 0 => ()
-      '0'..='9' => {
+      '0'..<='9' => {
         // Past what a column holds: no such record, rather than a wrong one.
         guard n < 100_000_000_000_000_000L else { return Some(-1L) }
         n = n * 10L + (c.to_int() - '0').to_int64()
@@ -122,7 +124,7 @@ pub fn is_blank(s : String) -> Bool {
     is ('\u{85}'
     | '\u{a0}'
     | '\u{1680}'
-    | '\u{2000}'..='\u{200a}'
+    | '\u{2000}'..<='\u{200a}'
     | '\u{2028}'
     | '\u{2029}'
     | '\u{202f}'
@@ -147,11 +149,11 @@ pub fn strip(s : String) -> String {
 }
 
 ///|
-fn hex(b : Byte) -> Int? {
+fn hex(b : Byte) -> Int32? {
   match b {
-    b'0'..=b'9' => Some(b.to_int() - 48)
-    b'a'..=b'f' => Some(b.to_int() - 87)
-    b'A'..=b'F' => Some(b.to_int() - 55)
+    b'0'..<=b'9' => Some(b.to_int() - 48)
+    b'a'..<=b'f' => Some(b.to_int() - 87)
+    b'A'..<=b'F' => Some(b.to_int() - 55)
     _ => None
   }
 }
@@ -186,7 +188,7 @@ pub fn percent(s : String) -> String {
   let out = StringBuilder()
   for b in @utf8.encode(s) {
     match b {
-      b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' =>
+      b'a'..<=b'z' | b'A'..<=b'Z' | b'0'..<=b'9' | b'-' | b'.' | b'_' | b'~' =>
         out.write_char(b.to_int().unsafe_to_char())
       _ => {
         out.write_char('%')
@@ -214,14 +216,16 @@ pub fn parse_query(text : String) -> Array[(String, String)] {
   for pair in text.split("&") {
     if pair != "" {
       let (name, value) = cut(pair.to_owned(), "=")
-      out.push((unescape(name, plus=true), unescape(value.unwrap_or(""), plus=true)))
+      out.push(
+        (unescape(name, plus=true), unescape(value.unwrap_or(""), plus=true)),
+      )
     }
   }
   out
 }
 
 ///|
-fn find_bytes(all : Bytes, what : Bytes, from : Int) -> Int? {
+fn find_bytes(all : Bytes, what : Bytes, from : Int32) -> Int32? {
   let last = all.length() - what.length()
   for i = from; i <= last; i = i + 1 {
     let mut same = true
@@ -254,7 +258,8 @@ fn header_param(header : String, name : String) -> String? {
     }
     None =>
       match header.find("\{name}=") {
-        Some(i) => Some(strip(cut(header[i + name.length() + 1:].to_owned(), ";").0))
+        Some(i) =>
+          Some(strip(cut(header[i + name.length() + 1:].to_owned(), ";").0))
         None => None
       }
   }
@@ -262,8 +267,12 @@ fn header_param(header : String, name : String) -> String? {
 
 ///|
 /// Reads a `multipart/form-data` body: the form's fields, and its files byte for byte.
-pub fn parse_multipart(content_type : String, body : Bytes) -> Params raise BadRequest {
-  guard header_param(content_type, "boundary") is Some(boundary) && boundary != "" else {
+pub fn parse_multipart(
+  content_type : String,
+  body : Bytes,
+) -> Params raise BadRequest {
+  guard header_param(content_type, "boundary") is Some(boundary) &&
+    boundary != "" else {
     raise BadRequest("multipart body without a boundary")
   }
   let params = Params::empty()
@@ -298,7 +307,8 @@ pub fn parse_multipart(content_type : String, body : Bytes) -> Params raise BadR
     }
     if name is Some(name) {
       match filename {
-        Some(filename) => params.files.push((name, { filename, content_type: kind, data }))
+        Some(filename) =>
+          params.files.push((name, { filename, content_type: kind, data, }))
         None => params.fields.push((name, @utf8.decode_lossy(data)))
       }
     }

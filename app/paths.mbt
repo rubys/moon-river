@@ -73,5 +73,9 @@ fn Site::home_path(self : Site) -> String {
 ///|
 /// Rails' `root_path`, which has no slash after a scope.
 fn Site::root_path(self : Site) -> String {
-  if self.root == "" { "/" } else { self.root }
+  if self.root == "" {
+    "/"
+  } else {
+    self.root
+  }
 }

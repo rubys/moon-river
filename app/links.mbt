@@ -1,12 +1,28 @@
 ///|
 /// showcase's `up_link`: a link to a page that changes something, which a read-only event shows as
 /// a disabled button.
-fn Site::up_link(self : Site, text : String, path : String, class~ : String) -> @web.Html {
+fn Site::up_link(
+  self : Site,
+  text : String,
+  path : String,
+  class~ : String,
+) -> @web.Html {
   let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
   if self.read_only {
-    button_to(text, path, "get", class~, disabled=true, title="database is in read-only mode")
+    button_to(
+      text,
+      path,
+      "get",
+      class~,
+      disabled=true,
+      title="database is in read-only mode",
+    )
   } else {
-    @web.element("a", [("class", Some(class)), ("href", Some(path))], @web.escaped(text))
+    @web.element(
+      "a",
+      [("class", Some(class)), ("href", Some(path))],
+      @web.escaped(text),
+    )
   }
 }
 
@@ -23,7 +39,15 @@ fn Site::up_button(
 ) -> @web.Html {
   let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
   if self.read_only {
-    button_to(text, path, meth, class~, disabled=true, title="database is in read-only mode", confirm?)
+    button_to(
+      text,
+      path,
+      meth,
+      class~,
+      disabled=true,
+      title="database is in read-only mode",
+      confirm?,
+    )
   } else {
     button_to(text, path, meth, class~, disabled~, confirm?)
   }

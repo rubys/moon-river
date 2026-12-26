@@ -16,7 +16,7 @@ extern "js" fn js_number(n : Double) -> JsVal = "(n) => n"
 extern "js" fn js_text(s : String) -> JsVal = "(s) => s"
 
 ///|
-extern "js" fn kind(v : JsVal) -> Int = "(v) => v === null ? 0 : typeof v === 'number' ? 1 : 2"
+extern "js" fn kind(v : JsVal) -> Int32 = "(v) => v === null ? 0 : typeof v === 'number' ? 1 : 2"
 
 ///|
 extern "js" fn to_number(v : JsVal) -> Double = "(v) => v"
@@ -55,14 +55,16 @@ impl @db.Sql for Wasm with fn query(self, sql, args) {
   let rows = run(
     self.db,
     sql,
-    FixedArray::from_array(args.map(a => {
-      match a {
-        Null => js_null()
-        Integer(n) => js_number(n.to_double())
-        Real(x) => js_number(x)
-        Text(s) => js_text(s)
-      }
-    })),
+    FixedArray::from_array(
+      args.map(a => {
+        match a {
+          Null => js_null()
+          Integer(n) => js_number(n.to_double())
+          Real(x) => js_number(x)
+          Text(s) => js_text(s)
+        }
+      }),
+    ),
     failed,
   )
   if failed[0] != "" {
@@ -76,7 +78,11 @@ impl @db.Sql for Wasm with fn query(self, sql, args) {
         0 => @db.Null
         1 => {
           let x = to_number(v)
-          if x == x.floor() { @db.Integer(x.to_int64()) } else { @db.Real(x) }
+          if x == x.floor() {
+            @db.Integer(x.to_int64())
+          } else {
+            @db.Real(x)
+          }
         }
         _ => @db.Text(to_text(v))
       }
@@ -97,7 +103,7 @@ let app : Ref[@standin.Pages?] = Ref(None)
 
 ///|
 fn empty() -> @scoring.Store {
-  { db: { sql: Wasm::{ db: open_memory() }, now: iso_now } }
+  { db: { sql: Wasm::{ db: open_memory(), }, now: iso_now, }, }
 }
 
 ///|
@@ -105,7 +111,7 @@ fn become(store : @scoring.Store) -> Unit {
   if app.val is Some(old) {
     old.store.db.sql.close()
   }
-  app.val = Some({ store, place: "browser" })
+  app.val = Some({ store, place: "browser", })
 }
 
 ///|

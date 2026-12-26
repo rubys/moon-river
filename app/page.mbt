@@ -15,19 +15,27 @@ fn Page::showing(self : Page, body : @web.Html) -> Page {
 
 ///|
 /// The page in showcase's layout.
-fn Page::answer(self : Page, site : Site, status? : Int = 200) -> Answer {
+fn Page::answer(self : Page, site : Site, status~ : Int32 = 200) -> Answer {
   let response = @web.Response::html(layout(site, self), status~)
   let response = match self.notice {
     Some(_) => response.without_notice(root=site.root)
     None => response
   }
-  { response, broadcasts: [] }
+  { response, broadcasts: [], }
 }
 
 ///|
-fn Site::redirect(self : Site, to : String, notice~ : String, status? : Int = 302) -> Answer {
+fn Site::redirect(
+  self : Site,
+  to : String,
+  notice~ : String,
+  status~ : Int32 = 302,
+) -> Answer {
   {
-    response: @web.Response::redirect(to, status~).with_notice(notice, root=self.root),
+    response: @web.Response::redirect(to, status~).with_notice(
+      notice,
+      root=self.root,
+    ),
     broadcasts: [],
   }
 }
@@ -37,8 +45,10 @@ fn Site::redirect(self : Site, to : String, notice~ : String, status? : Int = 30
 fn Site::body_attributes(self : Site) -> Array[(String, String?)] {
   let watch = "turbo-streams post-console-log"
   let start : Array[(String, String?)] = match self.region {
-    Some(Region(r)) => [("data-region", Some(r)), ("data-controller", Some("\{watch} region"))]
-    Some(Machine(m)) => [("data-machine", Some(m)), ("data-controller", Some("\{watch} region"))]
+    Some(Region(r)) =>
+      [("data-region", Some(r)), ("data-controller", Some("\{watch} region"))]
+    Some(Machine(m)) =>
+      [("data-machine", Some(m)), ("data-controller", Some("\{watch} region"))]
     None => [("data-controller", Some(watch))]
   }
   [
@@ -52,9 +62,17 @@ fn Site::body_attributes(self : Site) -> Array[(String, String?)] {
 /// The WebSocket for live updates, which Navigator answers. The page's scripts want a whole URL.
 fn Site::cable_url(self : Site, request : @web.Request) -> String {
   let last = name => {
-    request.header(name).map(v => @web.strip(v.split(",").last().unwrap_or("").to_owned()))
+    request
+    .header(name)
+    .map(v => @web.strip(v.split(",").last().unwrap_or("").to_owned()))
   }
-  let scheme = if last("x-forwarded-proto") == Some("https") { "wss" } else { "ws" }
-  let host = last("x-forwarded-host").unwrap_or(request.header("host").unwrap_or(""))
+  let scheme = if last("x-forwarded-proto") == Some("https") {
+    "wss"
+  } else {
+    "ws"
+  }
+  let host = last("x-forwarded-host").unwrap_or(
+    request.header("host").unwrap_or(""),
+  )
   "\{scheme}://\{host}\{self.cable.unwrap_or("\{self.root}/cable")}"
 }

@@ -56,7 +56,11 @@ fn destroy(db : @db.Db, table : String, ids : Array[Int64]) -> Bool raise {
   for d in dependents(table) {
     let (child, key, what) = d
     match what {
-      Nullify => db.exec("UPDATE \{child} SET \{key} = NULL WHERE \{key} \{within}", list)
+      Nullify =>
+        db.exec(
+          "UPDATE \{child} SET \{key} = NULL WHERE \{key} \{within}",
+          list,
+        )
       Destroy => {
         let below = db
           .query("SELECT id FROM \{child} WHERE \{key} \{within}", list)

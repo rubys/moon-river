@@ -6,12 +6,20 @@ pub(all) struct Store {
 }
 
 ///|
-pub fn Store::query(self : Store, sql : String, args : Array[@db.Value]) -> Array[Array[@db.Value]] raise @db.SqlError {
+pub fn Store::query(
+  self : Store,
+  sql : String,
+  args : Array[@db.Value],
+) -> Array[Array[@db.Value]] raise @db.SqlError {
   self.db.query(sql, args)
 }
 
 ///|
-pub fn Store::exec(self : Store, sql : String, args : Array[@db.Value]) -> Unit raise @db.SqlError {
+pub fn Store::exec(
+  self : Store,
+  sql : String,
+  args : Array[@db.Value],
+) -> Unit raise @db.SqlError {
   self.db.exec(sql, args)
 }
 
@@ -88,7 +96,7 @@ pub(all) struct Conflict {
 ///|
 #derive(Eq, Debug)
 pub(all) struct Applied {
-  count : Int
+  count : Int32
   conflicts : Array[Conflict]
 }
 
@@ -114,11 +122,7 @@ pub fn Store::held(
       Some({
         id,
         updated_at,
-        key: {
-          heat_id: heat.int(),
-          slot: slot.int(),
-          person_id: person.int(),
-        },
+        key: { heat_id: heat.int(), slot: slot.int(), person_id: person.int(), },
         values: {
           value: v.text(),
           good: g.text(),
@@ -213,7 +217,7 @@ pub fn Store::judge_settings(
 ) -> JudgeSettings? raise @db.SqlError {
   match self.query("SELECT sort, show_assignments FROM \{table} \{tail}", []) {
     [[sort, show], ..] =>
-      Some({ sort: sort.text(), show_assignments: show.text() })
+      Some({ sort: sort.text(), show_assignments: show.text(), })
     _ => None
   }
 }
@@ -242,12 +246,13 @@ pub fn Store::offline_changes(
       comments: r[9].text(),
     })
   let cleared = []
-  for r in self.query(
-    "SELECT b.id, b.updated_at FROM offline_base_scores b LEFT JOIN scores s ON s.id = b.id AND s.judge_id = ? WHERE s.id IS NULL ORDER BY b.id",
-    [@db.int(judge)],
-  ) {
+  for
+    r in self.query(
+      "SELECT b.id, b.updated_at FROM offline_base_scores b LEFT JOIN scores s ON s.id = b.id AND s.judge_id = ? WHERE s.id IS NULL ORDER BY b.id",
+      [@db.int(judge)],
+    ) {
     if r is [Integer(id), at] {
-      cleared.push({ id, base_updated_at: at.text() })
+      cleared.push({ id, base_updated_at: at.text(), })
     }
   }
   let now = self.judge_settings(
@@ -255,7 +260,7 @@ pub fn Store::offline_changes(
     "WHERE person_id = \{judge} ORDER BY id LIMIT 1",
   )
   let was = self.judge_settings("offline_base_judge", "")
-  { scores, cleared, settings: if now != was { now } else { None } }
+  { scores, cleared, settings: if now != was { now } else { None }, }
 }
 
 ///|
@@ -264,15 +269,18 @@ pub fn Store::apply_cleared(
   judge : Int64,
   cleared : Array[ClearedScore],
   conflicts : Array[Conflict],
-) -> Int raise @db.SqlError {
+) -> Int32 raise @db.SqlError {
   let mut count = 0
   for c in cleared {
-    guard self.held("WHERE id = ? AND judge_id = ?", [@db.int(c.id), @db.int(judge)])
+    guard self.held("WHERE id = ? AND judge_id = ?", [
+        @db.int(c.id),
+        @db.int(judge),
+      ])
       is Some(h) else {
       continue
     }
     if c.base_updated_at is Some(base) && base != h.updated_at {
-      conflicts.push({ id: c.id, reason: Changed })
+      conflicts.push({ id: c.id, reason: Changed, })
     }
     self.destroy_score(c.id)
     count += 1
@@ -286,7 +294,7 @@ pub fn Store::apply_scores(
   judge : Int64,
   scores : Array[ScoreChange],
   conflicts : Array[Conflict],
-) -> Int raise @db.SqlError {
+) -> Int32 raise @db.SqlError {
   let mut count = 0
   for c in scores {
     let key : ScoreKey = {
@@ -303,11 +311,14 @@ pub fn Store::apply_scores(
     let mut stale = false
     let mut target : Held? = None
     if c.id is Some(id) {
-      target = self.held("WHERE id = ? AND judge_id = ?", [@db.int(id), @db.int(judge)])
+      target = self.held("WHERE id = ? AND judge_id = ?", [
+        @db.int(id),
+        @db.int(judge),
+      ])
       match target {
         Some(h) =>
           stale = c.base_updated_at is Some(base) && base != h.updated_at
-        None => conflicts.push({ id, reason: Deleted })
+        None => conflicts.push({ id, reason: Deleted, })
       }
     }
     if target is None {
@@ -317,7 +328,7 @@ pub fn Store::apply_scores(
       Some(h) =>
         if h.key != key || h.values != values {
           if stale {
-            conflicts.push({ id: h.id, reason: Changed })
+            conflicts.push({ id: h.id, reason: Changed, })
           }
           self.save_score(h.id, key, values)
           count += 1
@@ -345,7 +356,7 @@ pub fn Store::apply_offline_changes(
   self : Store,
   judge : Int64,
   changes : OfflineChanges,
-  clears_first? : Bool = true,
+  clears_first~ : Bool = true,
 ) -> Applied raise @db.SqlError {
   self.exec("BEGIN IMMEDIATE", [])
   errdefer (self.exec("ROLLBACK", []) catch { _ => () })
@@ -362,9 +373,14 @@ pub fn Store::apply_offline_changes(
     let show = st.show_assignments.unwrap_or("first")
     self.exec(
       "UPDATE judges SET sort = ?1, show_assignments = ?2, updated_at = ?3 WHERE person_id = ?4 AND (sort IS NOT ?1 OR show_assignments IS NOT ?2)",
-      [@db.opt_text(st.sort), @db.Text(show), @db.Text((self.db.now)()), @db.int(judge)],
+      [
+        @db.opt_text(st.sort),
+        @db.Text(show),
+        @db.Text((self.db.now)()),
+        @db.int(judge),
+      ],
     )
   }
   self.exec("COMMIT", [])
-  { count, conflicts }
+  { count, conflicts, }
 }

@@ -16,8 +16,8 @@ pub fn Money::plain(self : Money) -> String {
 pub fn Value::money(self : Value) -> Money? {
   match self {
     Null => None
-    Integer(n) => Some({ cents: n * 100 })
-    Real(x) => Some({ cents: (x * 100).round().to_int64() })
+    Integer(n) => Some({ cents: n * 100, })
+    Real(x) => Some({ cents: (x * 100).round().to_int64(), })
     Text(s) => cast_money(s)
   }
 }
@@ -51,18 +51,22 @@ pub fn cast_money(typed : String) -> Money? {
   let mut point = false
   while i < cs.length() {
     match cs[i] {
-      '0'..='9' as c => {
+      '0'..<='9' as c => {
         digits.push((c.to_int() - '0').to_int64())
         if !point {
           whole += 1
         }
       }
-      '.' if !point && digits.length() > 0 && i + 1 < cs.length() && cs[i + 1] is ('0'..='9') =>
-        point = true
+      '.' if !point &&
+        digits.length() > 0 &&
+        i + 1 < cs.length() &&
+        cs[i + 1] is ('0'..<='9') => point = true
       '.' if !point && digits.is_empty() => point = true
       // Ruby lets one underscore separate digits.
-      '_' if i > 0 && cs[i - 1] is ('0'..='9') && i + 1 < cs.length() && cs[i + 1] is ('0'..='9') =>
-        ()
+      '_' if i > 0 &&
+        cs[i - 1] is ('0'..<='9') &&
+        i + 1 < cs.length() &&
+        cs[i + 1] is ('0'..<='9') => ()
       _ => break
     }
     i += 1
@@ -71,7 +75,13 @@ pub fn cast_money(typed : String) -> Money? {
     let rest = String::from_array(cs[i + 1:])
     if rest.length() > 0 {
       let power = @web.cast_int(rest).unwrap_or(0)
-      whole += (if power > 20 { 20L } else if power < -20 { -20L } else { power }).to_int()
+      whole += (if power > 20 {
+        20L
+      } else if power < -20 {
+        -20L
+      } else {
+        power
+      }).to_int()
     }
   }
   let mut cents = 0L
@@ -84,5 +94,5 @@ pub fn cast_money(typed : String) -> Money? {
   if next >= 0 && next < digits.length() && digits[next] >= 5 {
     cents += 1
   }
-  Some({ cents: if minus { -cents } else { cents } })
+  Some({ cents: if minus { -cents } else { cents }, })
 }

@@ -27,18 +27,30 @@ pub(all) struct Db {
 }
 
 ///|
-pub fn Db::query(self : Db, sql : String, args : Array[Value]) -> Array[Array[Value]] raise SqlError {
+pub fn Db::query(
+  self : Db,
+  sql : String,
+  args : Array[Value],
+) -> Array[Array[Value]] raise SqlError {
   self.sql.query(sql, args)
 }
 
 ///|
-pub fn Db::exec(self : Db, sql : String, args : Array[Value]) -> Unit raise SqlError {
+pub fn Db::exec(
+  self : Db,
+  sql : String,
+  args : Array[Value],
+) -> Unit raise SqlError {
   ignore(self.sql.query(sql, args))
 }
 
 ///|
 /// The first row's first column, if there's a row.
-pub fn Db::value(self : Db, sql : String, args : Array[Value]) -> Value raise SqlError {
+pub fn Db::value(
+  self : Db,
+  sql : String,
+  args : Array[Value],
+) -> Value raise SqlError {
   match self.query(sql, args) {
     [[v, ..], ..] => v
     _ => Null
@@ -46,7 +58,11 @@ pub fn Db::value(self : Db, sql : String, args : Array[Value]) -> Value raise Sq
 }
 
 ///|
-pub fn Db::count(self : Db, sql : String, args : Array[Value]) -> Int64 raise SqlError {
+pub fn Db::count(
+  self : Db,
+  sql : String,
+  args : Array[Value],
+) -> Int64 raise SqlError {
   self.value(sql, args).int().unwrap_or(0)
 }
 

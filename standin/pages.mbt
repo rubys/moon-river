@@ -9,13 +9,16 @@ pub(all) struct Pages {
 
 ///|
 fn heat_key(heat : Int64) -> @scoring.ScoreKey {
-  { heat_id: Some(heat), slot: None, person_id: Some(3) }
+  { heat_id: Some(heat), slot: None, person_id: Some(3), }
 }
 
 ///|
-fn Pages::judge_page(self : Pages, judge : Int64) -> @web.Response raise @db.SqlError {
+fn Pages::judge_page(
+  self : Pages,
+  judge : Int64,
+) -> @web.Response raise @db.SqlError {
   let rows = StringBuilder()
-  for heat in 1L..=3L {
+  for heat in 1L..<=3L {
     let value = match self.store.held_by_key(judge, heat_key(heat)) {
       Some(h) => h.values.value.unwrap_or("")
       None => ""
@@ -25,13 +28,19 @@ fn Pages::judge_page(self : Pages, judge : Int64) -> @web.Response raise @db.Sql
     )
   }
   @web.Response::html(
-    @web.Html::raw("<!doctype html><meta charset=\"utf-8\"><title>Judge \{judge}</title><h1>Judge \{judge}</h1><p>Drawn by <b id=\"place\">\{self.place}</b></p>\n\{rows}<script type=\"module\" src=\"/web/page.js\"></script>"),
+    @web.Html::raw(
+      "<!doctype html><meta charset=\"utf-8\"><title>Judge \{judge}</title><h1>Judge \{judge}</h1><p>Drawn by <b id=\"place\">\{self.place}</b></p>\n\{rows}<script type=\"module\" src=\"/web/page.js\"></script>",
+    ),
   )
 }
 
 ///|
 /// A score given, or cleared if left blank.
-fn Pages::score(self : Pages, judge : Int64, body : @web.Params) -> @web.Response raise {
+fn Pages::score(
+  self : Pages,
+  judge : Int64,
+  body : @web.Params,
+) -> @web.Response raise {
   let key = heat_key(@string.parse_int64(body.get("heat").unwrap_or("")))
   let value = body.get("value").unwrap_or("")
   let there = self.store.held_by_key(judge, key)
@@ -39,7 +48,7 @@ fn Pages::score(self : Pages, judge : Int64, body : @web.Params) -> @web.Respons
     Some(h) if value == "" => self.store.destroy_score(h.id)
     Some(h) =>
       if h.values.value != Some(value) {
-        self.store.save_score(h.id, key, { ..h.values, value: Some(value) })
+        self.store.save_score(h.id, key, { ..h.values, value: Some(value), })
       }
     None =>
       if value != "" {
@@ -66,14 +75,20 @@ pub fn Pages::handle(
     match (meth, path.split("/").map(p => p.to_owned()).to_array()) {
       ("GET", ["", "judge", id]) => self.judge_page(@string.parse_int64(id))
       ("POST", ["", "judge", id, "score"]) =>
-        self.score(@string.parse_int64(id), { fields: @web.parse_query(body), files: [] })
-      ("GET", ["", "judge", _, "data"]) => @web.Response::json(self.store.snapshot())
+        self.score(@string.parse_int64(id), {
+          fields: @web.parse_query(body),
+          files: [],
+        })
+      ("GET", ["", "judge", _, "data"]) =>
+        @web.Response::json(self.store.snapshot())
       ("POST", ["", "judge", id, "changes"]) => {
         let done = self.store.apply_offline_changes(
           @string.parse_int64(id),
           @scoring.read_changes(body),
         )
-        @web.Response::json("{\"changed\":\{done.count},\"conflicts\":\{done.conflicts.length()}}")
+        @web.Response::json(
+          "{\"changed\":\{done.count},\"conflicts\":\{done.conflicts.length()}}",
+        )
       }
       _ => @web.Response::text("Not found", status=404)
     }

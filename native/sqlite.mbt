@@ -48,16 +48,19 @@ impl @db.Sql for Native with fn close(self) {
 /// Opens a database as Rails does: foreign keys checked, and up to five seconds' wait for a
 /// writer, since Rails may be serving the same file.
 pub fn open(path : String) -> @db.Db raise {
-  let sql : &@db.Sql = Native::{ conn: @sqlite3.Connection::open(path) }
+  let sql : &@db.Sql = Native::{ conn: @sqlite3.Connection::open(path), }
   for pragma in ["busy_timeout = 5000", "foreign_keys = ON"] {
     ignore(sql.query("PRAGMA \{pragma}", []))
   }
   let now = () => {
     // Rails keeps six places; SQLite's clock has three.
-    match (sql.query("SELECT strftime('%Y-%m-%d %H:%M:%f000', 'now')", []) catch { _ => [] }) {
+    match
+      (sql.query("SELECT strftime('%Y-%m-%d %H:%M:%f000', 'now')", []) catch {
+        _ => []
+      }) {
       [[Text(t)]] => t
       _ => ""
     }
   }
-  { sql, now }
+  { sql, now, }
 }
