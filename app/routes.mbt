@@ -88,6 +88,14 @@ fn Site::route(
   self.allow(rule(request.meth, parts), access)
   let get = name => request.params.get(name)
   let form = () => request.params.expect("studio")
+  if self.read_only &&
+    parts is ["scores", _, "post" | "post-feedback" | "update-rank"] {
+    // The page's scripts say so beside the score.
+    return {
+      response: @web.Response::json("\"database is readonly\"", status=503),
+      broadcasts: [],
+    }
+  }
   if self.read_only && request.meth != "GET" {
     return self.redirect(
       self.root_path(),
@@ -111,6 +119,12 @@ fn Site::route(
         get("solos"),
       )
     }
+    ("POST", ["scores", judge, "post"]) =>
+      self.post_score(id_of(judge), request.params)
+    ("POST", ["scores", judge, "post-feedback"]) =>
+      self.post_feedback(id_of(judge), request.params)
+    ("POST", ["scores", judge, "update-rank"]) =>
+      self.update_rank(id_of(judge), request.params)
     ("POST", ["scores", judge, "sort"]) =>
       self.judge_setting(id_of(judge), get("style"), judge => {
         ..judge,

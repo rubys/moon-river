@@ -316,3 +316,27 @@ pub fn parse_multipart(
   }
   params
 }
+
+///|
+/// The fields of a JSON object, as text. Those that are null are left out, and so are lists and
+/// objects: no page sends any.
+fn parse_json(body : Bytes) -> Array[(String, String)] raise BadRequest {
+  let parsed = @json.parse(@utf8.decode_lossy(body)) catch {
+    _ => raise BadRequest("the JSON can't be read")
+  }
+  guard parsed is Object(fields) else { return [] }
+  fields
+  .iter()
+  .filter_map(f => {
+    match f.1 {
+      String(text) => Some((f.0, text))
+      Number(n, ..) if n == n.floor() && n.abs() < 1.0e15 =>
+        Some((f.0, n.to_int64().to_string()))
+      Number(n, ..) => Some((f.0, n.to_string()))
+      True => Some((f.0, "true"))
+      False => Some((f.0, "false"))
+      _ => None
+    }
+  })
+  .to_array()
+}

@@ -84,7 +84,7 @@
       <% for person in row.names(heat.event) { %>
       <td><%= display_name(person.name) %></td>
       <% } %>
-      <td><%= heat.told_apart(c) %><%= judged_as %></td>
+      <td><%= c.told_apart(heat.event) %><%= judged_as %></td>
       <td><%= row.studio_name() %></td>
       <% if heat.emcee() { %>
       <% } else if heat.scoring == "#" { %>
@@ -146,5 +146,5 @@
     </tr>
   <% } %>
   </table>
-  <%= heat_start(heat) %>
+  <%= heat_start(heat.can_start()) %>
 </div>

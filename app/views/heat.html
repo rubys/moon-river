@@ -46,7 +46,7 @@
       <% if heat.is_solo() { %>
       <%= heat_solo(heat, solos) %>
       <% } else if heat.ranking is Some(ranking) { %>
-      <%= heat_ranks(site, heat, ranking) %>
+      <%= heat_ranks(site, heat.judge.id, heat.event, heat.slot, ranking, heat.can_start()) %>
       <% } else if heat.style == "cards" && !heat.columns.is_empty() { %>
       <%= heat_cards(heat) %>
       <% } else { %>

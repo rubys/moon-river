@@ -903,8 +903,8 @@ fn HeatPage::rooms_shown(self : HeatPage) -> Bool {
 
 ///|
 /// The names of the columns for the two dancers of a final.
-fn HeatPage::partners(self : HeatPage) -> (String, String) {
-  if self.event.column_order == 1 {
+fn partners(event : @rows.Event) -> (String, String) {
+  if event.column_order == 1 {
     ("Lead", "Follow")
   } else {
     ("Student", "Instructor")
@@ -913,9 +913,10 @@ fn HeatPage::partners(self : HeatPage) -> (String, String) {
 
 ///|
 /// "Open - " or "Closed - ", where those are danced together.
-fn HeatPage::told_apart(self : HeatPage, c : Couple) -> String {
-  match c.heat.category {
-    Some("Open" | "Closed" as category) if self.combined() => "\{category} - "
+fn Couple::told_apart(self : Couple, event : @rows.Event) -> String {
+  match self.heat.category {
+    Some("Open" | "Closed" as category) if event.heat_range_cat == Some(1) =>
+      "\{category} - "
     _ => ""
   }
 }

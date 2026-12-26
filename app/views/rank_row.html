@@ -1,4 +1,4 @@
-<%! rank_row(heat : HeatPage, c : Couple, rank : Int32, split : Int64?) %>
+<%! rank_row(event : @rows.Event, c : Couple, rank : Int32, split : Int64?) %>
 <%= @web.tag("tr", [
   ("class", Some("hover:bg-yellow-200 cursor-move transition-colors duration-200")),
   ("id", Some("heat_\{c.heat.id}")),
@@ -12,11 +12,11 @@
 ]) %>
   <td class="text-2xl font-bold px-2"><%= rank %></td>
   <td class="py-2 text-xl"><span><%= c.lead.back %></span></td>
-  <% for person in c.names(heat.event) { %>
+  <% for person in c.names(event) { %>
   <td><%= display_name(person.name) %></td>
   <% } %>
   <% if split is None { %>
-  <td><%= heat.told_apart(c) %><%= c.judged_as(heat.event) %></td>
+  <td><%= c.told_apart(event) %><%= c.judged_as(event) %></td>
   <% } %>
   <td><%= c.studio.map(s => s.name) %></td>
 </tr>

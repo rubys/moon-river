@@ -50,6 +50,10 @@ class Area
   def ids(query) = sql(query).map { |r| r[0].to_i }
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
+  # Changes the copies of the event before anything is asked, for what no event has yet.
+  def prepare(query) = system('sqlite3', db, "PRAGMA foreign_keys = OFF; #{query}", exception: true)
+  # As a page's script sends it.
+  def json(path, differs: nil, **fields) = requests << { differs: differs, meth: 'POST', path: path, body: JSON.generate(fields), type: 'application/json', keep: true }
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
   def post(path, differs: nil, **fields)
     requests << { differs: differs, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
@@ -98,6 +102,9 @@ def dom(html)
   walk.(page.at('body'), 0)
   ["html style=#{page.at('html')['style'].inspect}", *lines]
 end
+
+# A saved row as JSON, but for its times.
+def data(text) = JSON.parse(text).then { |row| row.is_a?(Hash) ? row.to_h { |k, v| [k, k.end_with?('_at') ? v.to_s.gsub(/\d/, '0') : v] }.sort.map(&:inspect) : [row.inspect] }
 
 # Every table's rows; a row's times as what became of them.
 def tables(db, before)
@@ -174,12 +181,19 @@ check = lambda do |run|
         said = notice && URI.decode_uri_component(notice)
         note.('notice', rails['notice'], said) if rails['notice'] != said
         # Rails sends one update a score; this app sends one for the lot, as they all replace the same thing.
-        sleep 0.05 if q['keep'] && !rails['broadcasts'].empty?
+        5.times { sleep 0.01 if sent.size < rails['broadcasts'].uniq.length } if q['keep']
         live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
         note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live
         next unless [200, 422].include?(rails['status'])
         next if rails['body'].empty? # it raised, and only its status is known
         next lock.synchronize { counts[:meant] += 1 } if q['differs']
+        kind = res['content-type'].to_s[/[^;]+/]
+        note.('content type', rails['type'], kind) if rails['type'] != kind
+        if kind == 'application/json'
+          theirs, mine = data(rails['body']), data(res.body.force_encoding('utf-8'))
+          note.('data', theirs, mine) if theirs != mine
+          next
+        end
         theirs, mine = dom(rails['body']), dom(res.body.force_encoding('utf-8'))
         note.('page', theirs, mine) if theirs != mine
       end
@@ -198,6 +212,7 @@ check = lambda do |run|
     counts[:databases] += 1
     counts[:answers] += answers.length
     answers.each { |a| counts["#{a['status']}"] += 1 }
+    counts[:accepted] += requests.zip(answers).count { |q, a| q['meth'] != 'GET' && a['status'] < 400 }
     counts[:rows] += mine.length
     next if problems.empty?
     counts[:different] += 1
@@ -220,7 +235,7 @@ statuses = counts.keys.grep(String).sort.map { |s| "#{counts[s]} #{s}" }.join(',
 puts "#{areas.join(' ')}: #{counts[:databases] - counts[:different]} of #{counts[:databases]} databases match; #{counts[:answers]} answers (#{statuses}), " \
   "#{counts[:rows]} rows compared; #{counts[:meant]} pages differ on purpose; #{counts[:old]} old schema; #{counts[:failed]} Rails failed; #{(Time.now - started).round}s (Rails #{rails_took.round}s)"
 # Two apps that refuse everything alike would match: an area must see its writes accepted, too.
-wrote = (counts['302'] + counts['303']).positive? || runs.none? { |r| File.read(r[:requests]).include?('"meth":"POST"') }
+wrote = counts[:accepted].positive? || runs.none? { |r| File.read(r[:requests]).include?('"meth":"POST"') }
 puts 'no write was accepted, so this compared nothing of them' unless wrote
 ok = wrote && counts[:different].zero? && counts[:failed].zero? && counts[:databases].positive?
 # Copies of event data don't outlive a clean run.

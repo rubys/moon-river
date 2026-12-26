@@ -10,7 +10,7 @@ pub struct Request {
 }
 
 ///|
-/// Reads the query and any form in `body`. A form's `_method` replaces POST, as in Rails.
+/// Reads the query and any form or JSON in `body`. A form's `_method` replaces POST, as in Rails.
 pub fn Request::new(
   meth : String,
   target : String,
@@ -23,6 +23,8 @@ pub fn Request::new(
   let kind = headers.get("content-type").unwrap_or("")
   if kind.has_prefix("application/x-www-form-urlencoded") {
     params.fields.append(parse_query(@utf8.decode_lossy(body)))
+  } else if kind.has_prefix("application/json") {
+    params.fields.append(parse_json(body))
   } else if kind.has_prefix("multipart/form-data") {
     let form = parse_multipart(kind, body)
     params.fields.append(form.fields)

@@ -1,5 +1,5 @@
-<%! heat_start(heat : HeatPage) %>
-<% if heat.can_start() { %>
+<%! heat_start(startable : Bool) %>
+<% if startable { %>
 <div class="text-center mt-2">
   <button data-action="click->score#startHeat" data-score-target="startButton" class="btn-green text-sm">
     Start Heat

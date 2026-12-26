@@ -49,7 +49,7 @@ def answer(request)
   parts.each { |part| text << part }
   parts.close if parts.respond_to?(:close)
   flash = env['action_dispatch.request.flash_hash']
-  { 'status' => code, 'location' => headers['location'], 'body' => text.force_encoding('utf-8'),
+  { 'status' => code, 'location' => headers['location'], 'type' => headers['content-type'].to_s[/[^;]+/], 'body' => text.force_encoding('utf-8'),
     'notice' => (flash && !request['notice'] ? flash['notice'] : nil), 'broadcasts' => Broadcasts.take }
 end
 
