@@ -1,0 +1,42 @@
+From 5e6b9ea5960651d4819fae9f42430946b6a9c402 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 05/13] Leave hidden copies of a dance out of a multi-dance
+
+An event can have hidden dances with the same name as the ones that are
+listed. Saving a multi-dance added those too, so judges saw a list of all
+of the dances instead of the one being danced.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/multis_controller.rb | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/app/controllers/multis_controller.rb b/app/controllers/multis_controller.rb
+index ef8c30c6..e1ae47d1 100644
+--- a/app/controllers/multis_controller.rb
++++ b/app/controllers/multis_controller.rb
+@@ -84,7 +84,7 @@ class MultisController < ApplicationController
+       @dance ||= Dance.new
+       @dance.heat_length ||= 3
+ 
+-      @dances = Dance.ordered.where(heat_length: nil)
++      @dances = Dance.ordered.where(heat_length: nil, order: 0..)
+       @multi = {}
+ 
+       @categories = Category.ordered.pluck(:name, :id)
+@@ -108,8 +108,9 @@ class MultisController < ApplicationController
+ 
+       multis = @dance.multi_children
+ 
+-      Dance.all.each do |dance|
+-        slot = dances[dance.name]&.to_i || 0
++      # A dance may have hidden copies with the same name, which aren't a choice
++      Dance.where(heat_length: nil).each do |dance|
++        slot = dance.order < 0 ? 0 : dances[dance.name].to_i
+         multi = multis.find {|multi| multi.dance_id == dance.id}
+ 
+         if slot == 0
+-- 
+2.54.0 (Apple Git-157)
+

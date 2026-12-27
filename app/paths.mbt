@@ -307,6 +307,23 @@ fn Site::solo_song_path(self : Site, id : Int64) -> String {
 }
 
 ///|
+/// A dance's list of who's in it.
+fn Site::dance_entries_path(self : Site, id : Int64) -> String {
+  "\{self.root}/dances/\{id}/entries"
+}
+
+///|
+/// The multi-dances. (`multis_path` is their results.)
+fn Site::multi_dances_path(self : Site) -> String {
+  "\{self.root}/multis"
+}
+
+///|
+fn Site::multi_dance_path(self : Site, id : Int64) -> String {
+  "\{self.root}/multis/\{id}"
+}
+
+///|
 fn Site::edit_dance_path(self : Site, id : Int64) -> String {
   "\{self.root}/dances/\{id}/edit"
 }

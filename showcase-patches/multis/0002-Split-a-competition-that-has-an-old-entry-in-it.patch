@@ -1,0 +1,111 @@
+From 26090f0db052583cf4abaf9945e2332545d4c681 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 02/13] Split a competition that has an old entry in it
+
+Moving a heat to its split also checked its entry, and failed when that's
+one that is no longer allowed, such as with someone who isn't a
+professional as its instructor.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../concerns/multi_level_splitter.rb          | 20 +++++++++----------
+ 1 file changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/app/controllers/concerns/multi_level_splitter.rb b/app/controllers/concerns/multi_level_splitter.rb
+index 49548939..3d921fc0 100644
+--- a/app/controllers/concerns/multi_level_splitter.rb
++++ b/app/controllers/concerns/multi_level_splitter.rb
+@@ -304,7 +304,7 @@ module MultiLevelSplitter
+       # Move heats to new dance
+       heats.each do |heat|
+         if heat.entry.level_id > split_level
+-          heat.update!(dance_id: new_dance.id)
++          heat.update_columns(dance_id: new_dance.id)
+         end
+       end
+     end
+@@ -349,7 +349,7 @@ module MultiLevelSplitter
+         # Move heats from current dance to next dance if they're outside the new range
+         Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
+           if heat.entry.level_id > new_stop
+-            heat.update!(dance_id: next_multi.dance_id)
++            heat.update_columns(dance_id: next_multi.dance_id)
+           end
+         end
+       else
+@@ -369,7 +369,7 @@ module MultiLevelSplitter
+         # Move heats
+         Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
+           if heat.entry.level_id > new_stop
+-            heat.update!(dance_id: new_dance.id)
++            heat.update_columns(dance_id: new_dance.id)
+           end
+         end
+       end
+@@ -387,7 +387,7 @@ module MultiLevelSplitter
+         # Move heats from next dance to current dance if they fall within new stop level
+         Heat.where(dance: next_multi.dance).includes(entry: :level).each do |heat|
+           if heat.entry.level_id <= new_stop
+-            heat.update!(dance_id: multi_level.dance_id)
++            heat.update_columns(dance_id: multi_level.dance_id)
+           end
+         end
+ 
+@@ -473,7 +473,7 @@ module MultiLevelSplitter
+       # Move heats to new dance
+       heats.each do |heat|
+         if heat.entry.age_id > split_age
+-          heat.update!(dance_id: new_dance.id)
++          heat.update_columns(dance_id: new_dance.id)
+         end
+       end
+     end
+@@ -558,7 +558,7 @@ module MultiLevelSplitter
+           if heat.entry.level_id >= multi_level.start_level &&
+              heat.entry.level_id <= multi_level.stop_level &&
+              heat.entry.age_id > new_stop_age
+-            heat.update!(dance_id: next_sibling.dance_id)
++            heat.update_columns(dance_id: next_sibling.dance_id)
+           end
+         end
+       else
+@@ -582,7 +582,7 @@ module MultiLevelSplitter
+           if heat.entry.level_id >= multi_level.start_level &&
+              heat.entry.level_id <= multi_level.stop_level &&
+              heat.entry.age_id > new_stop_age
+-            heat.update!(dance_id: new_dance.id)
++            heat.update_columns(dance_id: new_dance.id)
+           end
+         end
+       end
+@@ -607,7 +607,7 @@ module MultiLevelSplitter
+           if heat.entry.level_id >= multi_level.start_level &&
+              heat.entry.level_id <= multi_level.stop_level &&
+              heat.entry.age_id <= new_stop_age
+-            heat.update!(dance_id: multi_level.dance_id)
++            heat.update_columns(dance_id: multi_level.dance_id)
+           end
+         end
+ 
+@@ -710,7 +710,7 @@ module MultiLevelSplitter
+ 
+         # Move heats to new dance
+         heats_by_type[ct].each do |heat|
+-          heat.update!(dance_id: new_dance.id)
++          heat.update_columns(dance_id: new_dance.id)
+         end
+       end
+     end
+@@ -779,7 +779,7 @@ module MultiLevelSplitter
+ 
+         # Move heats to new dance
+         heats_by_type[ct].each do |heat|
+-          heat.update!(dance_id: new_dance.id)
++          heat.update_columns(dance_id: new_dance.id)
+         end
+       end
+     end
+-- 
+2.54.0 (Apple Git-157)
+

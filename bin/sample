@@ -175,6 +175,12 @@ FEATURES = {
   'the same couple entered twice' => '(SELECT count(*) FROM (SELECT 1 FROM entries GROUP BY lead_id, follow_id HAVING count(*) > 1))',
   'the same dance more than once' => "(SELECT count(*) FROM (SELECT 1 FROM heats WHERE number >= 0 AND category <> 'Solo' GROUP BY entry_id, category, dance_id HAVING count(*) > 1))",
   'a competition entered in parts' => '(SELECT count(*) FROM heats JOIN dances d ON d.id = dance_id JOIN dances w ON w.name = d.name AND w."order" >= 0 WHERE d."order" < 0)',
+  'a competition split by couple type' => "(SELECT count(*) FROM multi_levels WHERE couple_type = 'Pro-Am')",
+  'a competition split by who leads' => "(SELECT count(*) FROM multi_levels WHERE couple_type = 'Amateur Lead')",
+  'a competition split by age' => '(SELECT count(*) FROM multi_levels WHERE start_age IS NOT NULL)',
+  'dances in a set order in a multi-dance' => '(SELECT count(*) FROM multis WHERE slot > 1)',
+  'hidden copies of a dance in a multi-dance' => '(SELECT count(*) FROM multis JOIN dances d ON d.id = dance_id WHERE d."order" < 0)',
+  'a multi-dance with a price of its own' => '(SELECT count(*) FROM dances WHERE heat_length IS NOT NULL AND cost_override > 0)',
   'two professionals entered' => "(SELECT count(*) FROM entries JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE l.type = 'Professional' AND f.type = 'Professional')",
   # What goes with a studio that's removed.
   'recordings' => '(SELECT count(*) FROM recordings)',

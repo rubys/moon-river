@@ -55,6 +55,7 @@ class Area
   def ids(query) = sql(query).map { |r| r[0].to_i }
   # `mask`: [pattern, replacement]s for what's meant to be written differently.
   # `unordered`: a pattern whose second group is a list of names that Rails has in no set order.
+  # `by`: the headings of the columns that its last table is sorted by, if rows can be the same in those.
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
   # Anything else. (Areas see this script's own variables, and `requests` is one.)
@@ -70,9 +71,10 @@ class Area
     requests << { differs: differs, except: except, meth: meth, path: path, body: JSON.generate(fields), type: 'application/json', accept: accept, keep: true }
   end
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
+  # `mask`: as for `get`.
   # `except`: which of its redirect and notice are meant to differ.
-  def post(path, differs: nil, except: nil, **fields)
-    requests << { differs: differs, except: except, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
+  def post(path, differs: nil, except: nil, mask: nil, **fields)
+    requests << { differs: differs, except: except, mask: mask, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
   end
 end
 
@@ -117,6 +119,18 @@ def dom(html)
   page = Nokogiri::HTML5(html, max_errors: 0)
   walk.(page.at('body'), 0)
   ["html style=#{page.at('html')['style'].inspect}", *lines]
+end
+
+# A page whose last table is sorted by the columns with these headings: how those go, and then the rows
+# in an order of their own, as Rails has no set order for those that are the same.
+def in_order(html, by)
+  page = Nokogiri::HTML5(html, max_errors: 0)
+  body = page.css('tbody').last or return html
+  at = body.parent.css('thead th').map { |h| h.text.strip }.each_index.select { |i| by.include?(body.parent.css('thead th')[i].text.strip) }
+  rows = body.css('> tr').to_a
+  keys = rows.map { |r| [r['class'].to_s[/bg-(green|yellow)/], *r.css('> td').to_a.values_at(*at).map { |c| c&.text.to_s.strip }].join(' ') }
+  body.inner_html = "<tr><td>#{keys.join(' / ')}</td></tr>" + rows.map(&:to_html).sort_by { |r| r.gsub(/\s+/, ' ') }.join
+  page.to_html
 end
 
 # A saved row as JSON, but for its times.
@@ -223,7 +237,7 @@ check = lambda do |run|
           note.('data', theirs, mine) if theirs != mine
           next
         end
-        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }) }
+        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
         note.('page', theirs, mine) if theirs != mine
       end
     end

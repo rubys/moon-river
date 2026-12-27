@@ -2,7 +2,7 @@
 # Opens every form for a record that's there already and saves it as a browser would, with nothing
 # changed. Nothing in the event should be different afterwards, but for times.
 #
-#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, formations, dancers, people, studios
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, formations, dancers, multis, people, studios
 #
 # Works on copies. Build the server first: bin/build.
 require 'json'
@@ -34,6 +34,10 @@ KINDS = {
   'dancers' => [->(id, dancer) { "/formations/#{id}/edit?primary=#{dancer}" }, '#solo-form',
     "SELECT s.id, max(p.id) FROM solos s JOIN heats ON heats.id = heat_id JOIN entries ON entries.id = entry_id JOIN formations f ON f.solo_id = s.id JOIN people p ON p.id = f.person_id AND p.type = 'Student' AND p.id NOT IN (lead_id, follow_id)
      WHERE NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\") GROUP BY s.id"],
+  # Put right: a hidden copy of a dance in it, and parts that differ from it in having semi-finals.
+  'multis' => [->(id, _) { "/multis/#{id}/edit" }, '#multi-form',
+    "SELECT id, 0 FROM dances d WHERE heat_length IS NOT NULL AND \"order\" >= 0 AND NOT EXISTS (SELECT 1 FROM multis m JOIN dances c ON c.id = m.dance_id WHERE m.parent_id = d.id AND c.\"order\" < 0)
+     AND NOT EXISTS (SELECT 1 FROM dances c WHERE c.name = d.name AND c.\"order\" < 0 AND c.semi_finals IS NOT d.semi_finals)"],
   'people' => [->(id, _) { "/people/#{id}/edit" }, '#person-form', "SELECT id, 0 FROM people WHERE id <> 0 AND studio_id IS NOT NULL"],
   'studios' => [->(id, _) { "/studios/#{id}/edit" }, 'form.contents', 'SELECT id, 0 FROM studios WHERE id <> 0']
 }.freeze

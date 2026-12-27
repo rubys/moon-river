@@ -194,7 +194,7 @@ fn Site::over_limit(
 }
 
 ///|
-/// `determine_couple_type`, and whether a part of a split competition is for it.
+/// Whether a part of a split competition is for a couple.
 fn divided_for(
   part : @rows.MultiLevel,
   entry : @rows.Entry,
@@ -207,12 +207,7 @@ fn divided_for(
       _ => true
     }
   }
-  let kind = match (is_professional(lead), is_professional(follow)) {
-    (true, true) => "Professional"
-    (false, true) if is_student(lead) => "Amateur Lead"
-    (true, false) if is_student(follow) => "Amateur Follow"
-    _ => "Amateur Couple"
-  }
+  let kind = couple_type(lead, follow)
   within(entry.level_id, part.start_level, part.stop_level) &&
   within(entry.age_id, part.start_age, part.stop_age) &&
   (match part.couple_type {

@@ -58,6 +58,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
+| `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
@@ -139,6 +140,8 @@ Meant, and allowed for in the comparison:
 - An event without a Nobody is given one when a studio's formation is saved. Rails does it when the form is opened.
 - A formation with someone who isn't there isn't saved at all. Rails answers 404 with half of it saved.
 - The list of formations and a formation's own page aren't here. Nothing links to them, and Rails can't draw the page.
+- Splitting a competition by a part that belongs to another one is answered 404. Rails changes the other one.
+- The list of multi-dances and a multi-dance's own page aren't here. Nothing links to them.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
@@ -186,6 +189,18 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
+Multi-dances and their splits, not in showcase yet. The fixes are in `showcase-patches/multis`, and it's a copy of showcase with them that this app matches:
+
+- Putting a split competition back together could delete its heats, with their scores. "All" for one couple type did it.
+- Choosing where a part stops could leave couples in no part, or in two. Now the change is refused if it still would, and nothing is saved.
+- An old entry with no level or age made splitting fail, a part's name left out some of what it's split by, and on a phone the menu lacked levels.
+- Parts didn't get the multi-dance's price or numbered dances, and changing or removing the multi-dance left them as they were.
+- Saving a multi-dance's form unchanged added hidden copies of its dances (121 live multi-dances), or gave it a category (8).
+- A new multi-dance lost "Scrutineering?", and one that couldn't be saved lost the dances chosen.
+- "Reset ages" made one entry of two that differ in who the instructor is. 188 live events have such entries.
+  It also passed over people and entries that aren't valid for some other reason, and counted them as done.
+- A studio owner who's trusted to change entries (levels 50 to 74) could split the event's competitions by sending the request.
+
 Solos, fixed in showcase (922bd892 to f336d8c8):
 
 - Saving a solo's form unchanged gave two students the first instructor in the list. It could also change a partner, the level, the age where ages
@@ -202,6 +217,8 @@ Not changed:
 - Saving a solo that shares its place in the order with another puts it last. Sixty live solos do. The same here.
 - Saving puts a few old solos right, here too: two students without an instructor are given the first (three solos), and one who can't lead is
   no longer the lead.
+- In five live events, 36 heats are in a split competition but in none of its parts, by their level, age or who leads. Nothing says so, here either.
+- Saving puts a few old multi-dances right, here too: hidden copies of a dance are taken out (15), and parts get the same semi-finals as the whole (4).
 - Saving the form for someone whose package includes an option takes away their seat at that option's table, even if nothing was changed.
   The box is disabled, so the form doesn't send it, and that's read as none. The same here.
 - Answers given while adding someone aren't saved, only those given while editing. A new instructor marked independent

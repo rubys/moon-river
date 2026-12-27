@@ -141,3 +141,11 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   came back with another couple. Asked the same way, Rails changed 185. **Open a form in every way that something links to it**: look for the links, don't assume them.
 - The page's own script changes forms too. All 429 were opened in Chromium, comparing what would be sent before and after it ran (13 seconds). One differed, and
   only the script did it.
+- **Multi-dances** passed the untouched save with small faults, and the serious one wasn't in the form at all. It was in the menus beside it, which save as soon as
+  something's chosen. A script chose from them at random in Rails, over 136 live events, and after each choice counted the heats and the couples in each part. Heats were deleted
+  in about 50 of the runs. **Where a page acts at once, choose at random from what it offers, and check what must stay true.** Neither reading nor saving untouched showed it.
+- The same choices, kept and sent to both apps, then compared every row. That found two faults in the fixes themselves (parts made for nobody, and
+  parts with nobody in them that took in everybody) and one more in showcase (a phone's menu).
+- The comparison of who may do what found a request that the page never offers to the person who could send it. Ask about requests, not pages.
+- One fix was for a bug that wasn't there: its test passed without the fix. It was taken out.
+- The sample matched, and 12 of 545 live events then didn't. Four causes: two in what the comparison asked, one in a fix, and one more bug in showcase.

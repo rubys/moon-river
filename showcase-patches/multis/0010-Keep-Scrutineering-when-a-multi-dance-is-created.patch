@@ -1,0 +1,28 @@
+From 7f0994ba97051000de0f63a9ebd23d7c005aeccb Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 10/13] Keep "Scrutineering?" when a multi-dance is created
+
+It was only saved when the multi-dance was changed later.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/multis_controller.rb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/controllers/multis_controller.rb b/app/controllers/multis_controller.rb
+index d8f72720..6138be46 100644
+--- a/app/controllers/multis_controller.rb
++++ b/app/controllers/multis_controller.rb
+@@ -26,7 +26,7 @@ class MultisController < ApplicationController
+ 
+   # POST /multi/categories/:category or /multi/categories/:category.json
+   def create
+-    @dance = Dance.new(dance_params.except(:multi, :semi_finals))
++    @dance = Dance.new(dance_params.except(:multi))
+ 
+     @dance.order = (Dance.maximum(:order) || 0) + 1
+ 
+-- 
+2.54.0 (Apple Git-157)
+

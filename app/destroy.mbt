@@ -30,6 +30,14 @@ fn dependents(table : String) -> Array[(String, String, Dependent)] {
         ("scores", "judge_id", Destroy),
         ("payments", "person_id", Destroy),
       ]
+    "dances" =>
+      [
+        ("heats", "dance_id", Destroy),
+        ("songs", "dance_id", Destroy),
+        ("multis", "parent_id", Destroy),
+        ("multis", "dance_id", Destroy),
+        ("multi_levels", "dance_id", Destroy),
+      ]
     "judges" => [("recordings", "judge_id", Destroy)]
     "entries" => [("heats", "entry_id", Destroy)]
     "heats" =>
@@ -82,6 +90,7 @@ fn destroy(db : @db.Db, table : String, ids : Array[Int64]) -> Bool raise {
   let attached = match table {
     "recordings" => Some("Recording")
     "solos" => Some("Solo")
+    "songs" => Some("Song")
     _ => None
   }
   if attached is Some(model) {

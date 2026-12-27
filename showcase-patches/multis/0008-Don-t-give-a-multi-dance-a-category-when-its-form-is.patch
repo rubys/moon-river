@@ -1,0 +1,31 @@
+From 615f1773a97726e9ac285602f7c9ea7b78a296f3 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 08/13] Don't give a multi-dance a category when its form is
+ saved
+
+When only one category is used for multi-dances it's suggested for a new
+one. It was also filled in for one that has none, so saving that one for
+another reason put it in the agenda.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/multis_controller.rb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/controllers/multis_controller.rb b/app/controllers/multis_controller.rb
+index d160ccab..d8f72720 100644
+--- a/app/controllers/multis_controller.rb
++++ b/app/controllers/multis_controller.rb
+@@ -102,7 +102,7 @@ class MultisController < ApplicationController
+       @categories = Category.ordered.pluck(:name, :id)
+ 
+       previous = Dance.where.not(multi_category_id: nil).select(:multi_category_id).distinct.pluck(:multi_category_id)
+-      @dance.multi_category_id ||= previous.first if previous.length == 1
++      @dance.multi_category_id ||= previous.first if previous.length == 1 && @dance.new_record? && !params[:dance]
+ 
+       @url = multis_path
+ 
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,86 @@
+<%! multi_page(site : Site, f : MultiForm) %>
+<% let form = f.form %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl"><%= if f.id is Some(_) { "Editing Multi-dance" } else { "New multi-dance" } %></h1>
+
+  <%= form.open(action=f.id.map(id => site.multi_dance_path(id)).unwrap_or(site.multi_dances_path()), id="multi-form", patch=f.id is Some(_), data=[("controller", Some("multi-heat"))]) %>
+  <%= form.error_list("dance") %>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>Multi-dances can be used for a variety of purposes, such as All Arounds, Three Heats, Triple Threats, and Scholarships.
+<ul class="list-disc ml-4">
+<li>If the number of dances entered matches the number of dances selected, the dances will be performed serially.
+<li>If the number of dances entered is less than the number of dances selected, participants will know which dances
+may be chosen, but they won't know exactly which ones actually are chosen until they appear on the dance floor.
+<li>If after selecting a dance a numeric key is pressed on the keyboard, all selections will be numeric, and the
+first dance will be one of the dances indicated with a <tt>1</tt>, the second dance will be one of the dances indicated
+with a <tt>2</tt>, etc.
+</ul>
+<li>Each multi-dance will be scored separately, so if you want to have winners declared for different
+categories, make a separate multi-dance for each.
+</ul>
+</div>
+
+  <div class="my-5">
+    <%= form.label("name") %>
+    <%= form.text_field("name", if f.dance.name == "" && f.id is None && form.errors.is_empty() { None } else { Some(f.dance.name) }) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("heat_length", text="Number of dances") %>
+    <%= form.number_field("heat_length", f.dance.heat_length.map(n => n.to_string()), whole=true) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("multi_category_id") %>
+    <%= form.select("multi_category_id", f.categories, number_text_of(f.dance.multi_category_id)) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("cost_override", text="Cost Override (if different)") %>
+    <%= form.number_field("cost_override", Some(f.price())) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.check_box("semi_finals", checked=f.dance.semi_finals, class="entry-count h-10") %>
+    <%= form.label("semi_finals", text="Scrutineering?") %>
+  </div>
+
+<div class="mx-auto w-full flex flex-wrap">
+  <div class="mx-auto flex flex-wrap">
+    <h1 class="w-full text-center bg-yellow-400 mb-4">Dances</h1>
+
+    <% if f.columns is Some(columns) { %>
+    <div style="display: grid; width: 100%; grid-template-columns: repeat(<%= columns %>, 1fr);  gap: 10px;">
+    <% } else { %>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <% } %>
+      <% for dance in f.dances { %>
+        <% let field = "dance[multi][\{dance.name}]" %>
+        <%= @web.tag("div", [("class", Some("my-5 flex flex-row")), ("style", place_in_grid(dance))]) %>
+          <% if f.numbered() { %>
+          <input type="text" id="<%= field %>" name="<%= field %>" class="entry-count" value="<%= number_text_of(f.chosen.get(dance.name)) %>">
+          <% } else { %>
+          <input name="<%= field %>" type="hidden" value="0" autocomplete="off">
+          <%= @web.tag("input", [("class", Some("entry-count h-10")), ("type", Some("checkbox")), ("value", Some("1")), ("checked", if f.is_chosen(dance) { Some("") } else { None }), ("name", Some(field)), ("id", Some(field))]) %>
+          <% } %>
+          <label class="mt-1 flex items-center justify-center" for="<%= field %>"><%= dance.name %></label>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+  <div class="inline">
+    <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" value="<%= if f.id is Some(_) { "Update" } else { "Create" } %> Dance">
+  </div>
+</form>
+
+  <% if f.id is Some(id) { %>
+  <a class="btn-green" href="<%= site.dance_entries_path(id) %>">Show entries</a>
+  <a class="btn-grey" data-turbo-method="delete" data-turbo-confirm="Are you sure?" href="<%= site.multi_dance_path(id) %>">Remove this multi</a>
+  <% } %>
+  <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.dances_path() %>">Back to Dances</a>
+</div>

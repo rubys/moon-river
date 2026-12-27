@@ -1,0 +1,21 @@
+<%! split_row(site : Site, list : EntriesList, row : SplitRow) %>
+<% let menu = (m : SplitMenu) => site.split_menu(list.asked, row, m, small=false) %>
+<%= @web.tag("tr", [("class", if row.part is None { None } else if row.even { Some("bg-green-50") } else { Some("bg-yellow-50") })]) %>
+  <td class="px-4 py-2 border">
+    <% if row.part is Some(part) { %>
+    <%= site.split_form(list.asked, row) %><input value="<%= part.name %>" class="shadow rounded-md border border-gray-200 outline-none px-2 py-1 w-full" type="text" name="name" id="name"></form>
+    <% } else { %>
+    All
+    <% } %>
+  </td>
+  <% if list.by_type { %>
+  <td class="px-4 py-2 border"><% if row.kinds_for(small=false) is Some(m) { %><%= menu(m) %><% } else { %>All<% } %></td>
+  <% } %>
+  <td class="px-4 py-2 border"><%= row.start_level %></td>
+  <td class="px-4 py-2 border"><% if row.levels is Some(m) { %><%= menu(m) %><% } else { %><%= row.stop_level %><% } %></td>
+  <% if list.by_age { %>
+  <td class="px-4 py-2 border"><%= row.start_age %></td>
+  <td class="px-4 py-2 border"><% if row.ages is Some(m) { %><%= menu(m) %><% } else { %><%= row.stop_age %><% } %></td>
+  <% } %>
+  <td class="px-4 py-2 border text-center"><%= row.couples %></td>
+</tr>

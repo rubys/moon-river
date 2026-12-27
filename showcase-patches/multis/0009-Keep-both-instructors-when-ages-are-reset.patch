@@ -1,0 +1,30 @@
+From b7b5837ed3beb5591f9a6d7ee66d1be4940974c9 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 09/13] Keep both instructors when ages are reset
+
+Resetting ages combines the entries of a couple that are then the same.
+Two with different instructors were combined too, and one instructor lost
+their heats.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/entries_controller.rb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/controllers/entries_controller.rb b/app/controllers/entries_controller.rb
+index 8c17b647..addc56bd 100644
+--- a/app/controllers/entries_controller.rb
++++ b/app/controllers/entries_controller.rb
+@@ -396,7 +396,7 @@ class EntriesController < ApplicationController
+     people_count = Person.where.not(age_id: 1).update(age_id: 1).count
+ 
+     entry_count = Entry.where.not(age_id: 1).update(age_id: 1).count
+-    groups = Entry.all.group_by {|entry| [entry.level_id, entry.lead_id, entry.follow_id]}
++    groups = Entry.all.group_by {|entry| [entry.level_id, entry.lead_id, entry.follow_id, entry.instructor_id]}
+     groups.each do |group, entries|
+       next if entries.length < 2
+       entries[1..].each do |entry|
+-- 
+2.54.0 (Apple Git-157)
+

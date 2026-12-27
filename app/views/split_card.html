@@ -1,0 +1,70 @@
+<%! split_card(site : Site, list : EntriesList, row : SplitRow) %>
+<% let asked = list.asked %>
+<% let menu = (m : SplitMenu) => site.split_menu(asked, row, m, small=true) %>
+<% if row.part is Some(part) { %>
+<div class="border border-gray-300 rounded-lg p-4 shadow-sm <%= if row.even { "bg-green-50" } else { "bg-yellow-50" } %>">
+  <div class="flex justify-between items-start mb-3">
+    <%= site.split_form(asked, row, class="flex-1 mr-2") %><input value="<%= part.name %>" class="shadow rounded-md border border-gray-200 outline-none px-2 py-1 w-full font-bold" type="text" name="name" id="name"></form>
+    <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm whitespace-nowrap"><%= row.couples %> couples</span>
+  </div>
+  <div class="space-y-2 text-sm">
+    <% if list.by_type { %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Couple:</span>
+      <% if row.kinds_for(small=true) is Some(m) { %><%= menu(m) %><% } else { %><span>All</span><% } %>
+    </div>
+    <% } %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Level:</span>
+      <span><%= row.start_level %>
+      <% if row.levels is Some(m) { %>- <%= site.split_menu(asked, row, m, small=true, class="inline") %><% } else if part.start_level != part.stop_level { %>- <%= row.stop_level %><% } %>
+      </span>
+    </div>
+    <% if list.by_age { %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Age:</span>
+      <span><%= row.start_age %>
+      <% if row.ages is Some(m) { %>- <%= site.split_menu(asked, row, m, small=true, class="inline") %><% } else if row.start_age != row.stop_age { %>- <%= row.stop_age %><% } %>
+      </span>
+    </div>
+    <% } %>
+  </div>
+</div>
+<% } else { %>
+<div class="border border-gray-300 rounded-lg p-4 bg-white shadow-sm">
+  <div class="flex justify-between items-center mb-3">
+    <span class="font-bold text-lg">All</span>
+    <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm"><%= row.couples %> couples</span>
+  </div>
+  <div class="space-y-2 text-sm">
+    <% if list.by_type && row.kinds_for(small=true) is Some(m) { %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Couple type:</span>
+      <%= menu(m) %>
+    </div>
+    <% } %>
+    <div class="flex justify-between">
+      <span class="text-gray-600">Level:</span>
+      <span><%= row.start_level %> - <%= row.stop_level %></span>
+    </div>
+    <% if row.levels is Some(m) { %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Split at:</span>
+      <%= menu(m) %>
+    </div>
+    <% } %>
+    <% if list.by_age { %>
+    <div class="flex justify-between">
+      <span class="text-gray-600">Age:</span>
+      <span><%= row.start_age %> - <%= row.stop_age %></span>
+    </div>
+    <% if row.ages is Some(m) { %>
+    <div class="flex justify-between items-center">
+      <span class="text-gray-600">Split age at:</span>
+      <%= menu(m) %>
+    </div>
+    <% } %>
+    <% } %>
+  </div>
+</div>
+<% } %>

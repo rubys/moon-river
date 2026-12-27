@@ -1,0 +1,31 @@
+From e25f6e74938c807f138521e969794b93224c2dad Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 10:25:14 -0500
+Subject: [PATCH 12/13] Leave splitting a competition to the event's staff
+
+Its page is only for them, but a studio owner who's trusted to change
+entries could send the request, for a competition with everyone's couples
+in it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/entries_controller.rb | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/app/controllers/entries_controller.rb b/app/controllers/entries_controller.rb
+index addc56bd..0ba77188 100644
+--- a/app/controllers/entries_controller.rb
++++ b/app/controllers/entries_controller.rb
+@@ -4,8 +4,7 @@ class EntriesController < ApplicationController
+   include DanceLimitCalculator
+   include MultiLevelSplitter
+ 
+-  permit_site_owners :new, :edit, :create, :update, :destroy, :split_multi,
+-    trust_level: 50
++  permit_site_owners :new, :edit, :create, :update, :destroy, trust_level: 50
+ 
+   # GET /entries or /entries.json
+   def index
+-- 
+2.54.0 (Apple Git-157)
+

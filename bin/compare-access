@@ -95,7 +95,10 @@ formed = [one[0], two[0]].filter_map do |studio|
   run.(db, "SELECT s.id FROM solos s JOIN heats h ON h.id = heat_id JOIN entries e ON e.id = entry_id JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE l.studio_id = #{studio} AND f.studio_id = #{studio} AND l.id <> 0 AND s.id IN (SELECT solo_id FROM formations) ORDER BY s.id LIMIT 1").dig(0, 0)
 end
 formations = [['GET', "/formations/new?primary=#{person}"], ['GET', "/formations/new?studio=#{one[0]}"], *formed.map { |id| ['GET', "/formations/#{id}/edit"] }]
-routes = [*peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+multi = run.(db, 'SELECT id FROM dances WHERE heat_length IS NOT NULL ORDER BY id LIMIT 1').dig(0, 0) || 1
+multis = [%w[GET /multis/new], %w[GET /entries?dance=99999999], ['GET', "/multis/#{multi}/edit"], ['GET', "/dances/#{multi}/entries"], %w[POST /entries/reset_splits?dance=99999999], %w[POST /entries/split_multi?dance=99999999], %w[DELETE /multis/99999999]]
+# (Those that would change something are asked for one that isn't there, as what's done here isn't undone.)
+routes = [*multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

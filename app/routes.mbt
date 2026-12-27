@@ -165,6 +165,21 @@ fn Site::route(
         show_assignments: show,
       })
     }
+    ("GET", ["entries"]) =>
+      self.entries_index(page, request.params, dance=get("dance")).answer(self)
+    ("GET", ["dances", id, "entries"]) =>
+      self.entries_index(page, request.params, dance=Some(id)).answer(self)
+    ("POST", ["entries", "split_multi"]) => self.split_multi(request.params)
+    ("POST", ["entries", "reset_splits"]) => self.reset_splits(get("dance"))
+    ("POST", ["entries", "reset_ages"]) => self.reset_ages()
+    ("GET", ["multis", "new"]) => self.multi_new(page).answer(self)
+    ("POST", ["multis"]) =>
+      self.multi_create(page, request.params.expect("dance"))
+    ("GET", ["multis", id, "edit"]) =>
+      self.multi_edit(page, id_of(id)).answer(self)
+    ("PATCH" | "PUT", ["multis", id]) =>
+      self.multi_update(page, id_of(id), request.params.expect("dance"))
+    ("DELETE", ["multis", id]) => self.multi_destroy(id_of(id))
     ("GET", ["entries", "couples"]) =>
       self.entries_of_couples(page).answer(self)
     ("GET", ["entries", "new"]) =>
