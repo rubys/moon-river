@@ -84,6 +84,7 @@ fn Site::route(
     origin: origin(request),
     bare: false,
     main: "container mx-auto mt-28 px-5 flex",
+    above: None,
     body: @web.Html::empty(),
   }
   self.allow(self.rule(request.meth, parts), access)
@@ -305,6 +306,35 @@ fn Site::route(
         ("review_solos", Json::string(judge.review_solos))
       })
     }
+    ("GET", ["event", "settings"]) if get("tab") == Some("Prices") =>
+      self.prices_page(page).answer(self)
+    ("PATCH" | "PUT", ["event", _]) =>
+      self.save_prices(request.params.expect("event"))
+    ("GET", ["billables"]) => self.billables_index(page).answer(self)
+    ("POST", ["billables"]) =>
+      self.billable_save(page, None, request.params.expect("billable"))
+    ("GET", ["billables", "new"]) =>
+      self.billable_new(page, get("type")).answer(self)
+    ("POST", ["billables", "drop"]) => self.billable_drop(request)
+    ("POST", ["billables", "add-age-costs"]) => self.add_discount()
+    ("POST", ["billables", "update-age-costs"]) =>
+      self.save_discounts(request.params)
+    ("GET", ["billables", id, "edit"]) =>
+      self.billable_edit(page, id_of(id)).answer(self)
+    ("PATCH" | "PUT", ["billables", id]) =>
+      self.billable_save(
+        page,
+        Some(find(self.db, id_of(id))),
+        request.params.expect("billable"),
+        from?=request.header("referer"),
+      )
+    ("DELETE", ["billables", id]) => self.billable_destroy(id_of(id))
+    ("GET", ["billables", id, "people"]) =>
+      self.package_people(page, id_of(id)).answer(self)
+    ("POST", ["billables", id, "people"]) =>
+      self.give_package(id_of(id), request.params)
+    ("GET", ["billables", id, "missing"]) =>
+      self.missing_people(page, id_of(id)).answer(self)
     ("GET", ["studios"]) => self.studios_index(page).answer(self)
     ("GET", ["studios", "new"]) => self.studio_new(page).answer(self)
     ("POST", ["studios"]) => self.studio_create(page, form())

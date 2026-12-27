@@ -253,6 +253,29 @@ fn Site::people_list(
 }
 
 ///|
+/// A list of people by name alone, without their ages or how much they're in.
+fn Site::people_named(
+  self : Site,
+  page : Page,
+  title : String,
+  people : Array[@rows.Person],
+) -> Page raise {
+  page.showing(
+    people_index(self, page, {
+      title: Some(title),
+      people,
+      directory: directory(self.db),
+      heats: Map([]),
+      solos: Map([]),
+      multis: Map([]),
+      couples: Map([]),
+      track_ages: false,
+      option: None,
+    }),
+  )
+}
+
+///|
 /// Everyone, or those of an age, level, type and role.
 fn Site::people_index(
   self : Site,
@@ -394,11 +417,9 @@ fn Site::people_with(
         "\{r[1].text().unwrap_or("")}: \{r[2].text().unwrap_or("")} (\{r[3].int().unwrap_or(0)})",
       )
     })
-  // As in showcase, someone without any package isn't counted, unless no package includes it.
-  let missing = self.db.count(
-    "SELECT count(*) FROM people WHERE (NOT EXISTS (SELECT 1 FROM package_includes WHERE option_id = ?1) OR package_id NOT IN (SELECT package_id FROM package_includes WHERE option_id = ?1)) AND id NOT IN (SELECT person_id FROM person_options WHERE option_id = ?1)",
-    [Integer(id)],
-  )
+  let missing = self.db.count("SELECT count(*) FROM people \{WITHOUT}", [
+    Integer(id),
+  ])
   self.people_list(page, title, people, sort, option={
     id,
     chosen,

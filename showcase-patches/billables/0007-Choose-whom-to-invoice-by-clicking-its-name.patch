@@ -1,0 +1,32 @@
+From 279a16ac84002a6979bbadfdc0abb684e8ebe8c7 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 14:40:53 -0500
+Subject: [PATCH 7/8] Choose whom to invoice by clicking its name
+
+The names of the two studios weren't tied to their buttons.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/views/billables/_index.html.erb | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/app/views/billables/_index.html.erb b/app/views/billables/_index.html.erb
+index 25bae2df..1bb95c54 100644
+--- a/app/views/billables/_index.html.erb
++++ b/app/views/billables/_index.html.erb
+@@ -55,10 +55,10 @@
+     <label>Invoice Pro-Am Couples To:</label>
+     <div class="mt-2">
+       <%= form.radio_button :proam_studio_invoice, 'A', class: 'mr-2' %>
+-      <%= form.label :proam_studio_invoice_A, 'Amateur Studio', class: 'mr-6' %>
++      <%= form.label :proam_studio_invoice, 'Amateur Studio', value: 'A', class: 'mr-6' %>
+ 
+       <%= form.radio_button :proam_studio_invoice, 'P', class: 'mr-2' %>
+-      <%= form.label :proam_studio_invoice_P, 'Professional Studio' %>
++      <%= form.label :proam_studio_invoice, 'Professional Studio', value: 'P' %>
+     </div>
+   </div>
+ 
+-- 
+2.54.0 (Apple Git-157)
+

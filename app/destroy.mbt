@@ -52,6 +52,21 @@ fn dependents(table : String) -> Array[(String, String, Dependent)] {
         ("solos", "category_override_id", Nullify),
         ("cat_extensions", "category_id", Destroy),
       ]
+    "billables" =>
+      [
+        ("package_includes", "package_id", Destroy),
+        ("package_includes", "option_id", Destroy),
+        ("studios", "default_student_package_id", Nullify),
+        ("studios", "default_professional_package_id", Nullify),
+        ("studios", "default_guest_package_id", Nullify),
+        ("people", "package_id", Nullify),
+        ("person_options", "option_id", Destroy),
+        ("tables", "option_id", Destroy),
+        ("questions", "billable_id", Destroy),
+      ]
+    "tables" =>
+      [("people", "table_id", Nullify), ("person_options", "table_id", Nullify)]
+    "questions" => [("answers", "question_id", Destroy)]
     "judges" => [("recordings", "judge_id", Destroy)]
     "entries" => [("heats", "entry_id", Destroy)]
     "heats" =>

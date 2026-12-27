@@ -1,0 +1,28 @@
+From b552db34de208df7c2fb1f38e494ffaf2f94eb91 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 14:40:53 -0500
+Subject: [PATCH 5/8] Save the people for a package that nobody can have yet
+
+With no people of its type there are no boxes, and pressing the button failed.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/billables_controller.rb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/controllers/billables_controller.rb b/app/controllers/billables_controller.rb
+index 3a472720..7e71bdd5 100644
+--- a/app/controllers/billables_controller.rb
++++ b/app/controllers/billables_controller.rb
+@@ -113,7 +113,7 @@ class BillablesController < ApplicationController
+       count = 0
+ 
+       Person.transaction do
+-        params['person'].each do |id, value|
++        (params['person'] || {}).each do |id, value|
+           person = Person.find(id)
+           if value == '1' and person.package != @billable
+             person.update(package: @billable)
+-- 
+2.54.0 (Apple Git-157)
+

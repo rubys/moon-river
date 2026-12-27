@@ -1,0 +1,106 @@
+<%! event_prices(site : Site, prices : Prices, id : String) %>
+<% let (form, event) = (prices.form, prices.event) %>
+  <div id="<%= id %>" class="min-w-full">
+
+  <div class="float-right">
+    <a class="rounded-lg py-3 px-5 bg-blue-600 text-white block font-medium" href="<%= site.billables_path() %>/new?type=package">New package</a>
+    <a class="rounded-lg py-3 px-5 bg-blue-600 text-white block font-medium mt-4" href="<%= site.billables_path() %>/new?type=option">New option</a>
+  </div>
+
+  <h1 class="font-bold text-4xl mb-6" id="options">Event Prices</h1>
+
+    <% for group in prices.packages { %>
+    <h2 class="font-bold text-2xl mt-4"><%= group.0 %> Packages</h2>
+    <table class="table-auto">
+      <thead>
+        <th>Name</th>
+        <th>Price</th>
+      </thead>
+      <%= billables_group(site, group.1, "\{group.0}-packages") %>
+    </table>
+    <% } %>
+
+    <% if !prices.options.is_empty() { %>
+    <h2 class="font-bold text-2xl mt-4">Options</h2>
+    <table class="table-auto">
+      <thead>
+        <th class="w-1/2">Name</th>
+        <th>Price</th>
+      </thead>
+      <%= billables_group(site, prices.options, "billable-options") %>
+    </table>
+    <% } %>
+
+  <%= form.open(action="\{site.root}/event/\{event.id}", id="billable-form", patch=true) %>
+
+  <div class="my-5">
+    <%= form.check_box("package_required", checked=event.package_required, class="entry-count h-10") %>
+    <%= form.label("package_required", text="Packages are required to participate") %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("student_package_description") %>
+    <%= form.text_area("student_package_description", event.student_package_description, rows=lines_and_one(event.student_package_description), placeholder="Festivities Include: ...") %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("payment_due", text="Payment Due Date") %>
+    <%= form.text_field("payment_due", event.payment_due) %>
+  </div>
+
+  <div class="my-5">
+    <label>Invoice Pro-Am Couples To:</label>
+    <div class="mt-2">
+      <%= form.radio_button("proam_studio_invoice", "A", checked=event.proam_studio_invoice == "A", class="mr-2") %>
+      <label class="mr-6" for="event_proam_studio_invoice_a">Amateur Studio</label>
+
+      <%= form.radio_button("proam_studio_invoice", "P", checked=event.proam_studio_invoice == "P", class="mr-2") %>
+      <label for="event_proam_studio_invoice_p">Professional Studio</label>
+    </div>
+  </div>
+
+  <h2 class="font-bold text-2xl mt-4">Dances</h2>
+
+  <div class="my-5">
+    <%= form.label("heat_cost", text="Heats") %>
+    <%= form.number_field("heat_cost", Some(price_text(event.heat_cost))) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("solo_cost", text="Solos") %>
+    <%= form.number_field("solo_cost", Some(price_text(event.solo_cost))) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("multi_cost", text="Multi-dances") %>
+    <%= form.number_field("multi_cost", Some(price_text(event.multi_cost))) %>
+  </div>
+
+  <% if event.pro_heats { %>
+  <h2 class="font-bold text-2xl mt-4">Pro Dances</h2>
+
+  <div class="my-5">
+    <%= form.label("pro_heat_cost", text="Pro heats") %>
+    <%= form.number_field("pro_heat_cost", Some(price_text(event.pro_heat_cost))) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("pro_solo_cost", text="Pro solos") %>
+    <%= form.number_field("pro_solo_cost", Some(price_text(event.pro_solo_cost))) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("pro_multi_cost", text="Pro multi-dances") %>
+    <%= form.number_field("pro_multi_cost", Some(price_text(event.pro_multi_cost))) %>
+  </div>
+
+  <% } %>
+
+  <h2 class="font-bold text-2xl mt-4">Formations</h2>
+
+  <div class="my-5">
+    <%= form.label("studio_formation_cost", text="Studio Formation") %>
+    <%= form.number_field("studio_formation_cost", Some(price_text(event.studio_formation_cost))) %>
+  </div>
+
+  </form>

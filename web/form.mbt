@@ -7,6 +7,7 @@ pub(all) struct Form {
 }
 
 ///|
+#derive(Eq)
 pub(all) struct FieldError {
   field : String
   message : String
@@ -263,7 +264,7 @@ pub fn Form::text_area(
   field : String,
   value : String?,
   rows~ : Int32,
-  placeholder~ : String,
+  placeholder? : String,
 ) -> Html {
   self.marked(
     field,
@@ -271,7 +272,7 @@ pub fn Form::text_area(
       "textarea",
       [
         ("rows", Some(rows.to_string())),
-        ("placeholder", Some(placeholder)),
+        ("placeholder", placeholder),
         ("class", Some(FIELD)),
         ("name", self.name(field)),
         ("id", self.id(field)),

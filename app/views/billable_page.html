@@ -1,0 +1,95 @@
+<%! billable_page(site : Site, f : BillableForm) %>
+<% let (form, item, kind) = (f.form, f.billable, f.kind()) %>
+<% let fresh = f.id is None && form.errors.is_empty() %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl"><%= if fresh || f.id is None { "New" } else { "Editing" } %> <%= kind %></h1>
+
+<% if f.id is Some(_) { %>
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Add separate packages for students, instructors, guests, etc.</li>
+  <li>Marking student packages as a couples package will result in amateur couples that dance together receiving a single invoice.</li>
+  <li>See the <a href="../../docs/tasks/Invoicing" class="text-blue-800 underline">documentation</a> for more information on invoicing.</li>
+  </ul>
+</div>
+<% } %>
+
+<%= form.open(action=f.id.map(id => site.billable_path(id)).unwrap_or(site.billables_path()), id="billable-form", patch=f.id is Some(_), data=[("controller", Some("couples"))]) %>
+  <%= form.error_list("billable") %>
+
+  <% if f.option() { %>
+  <input type="hidden" name="billable[type]" value="Option">
+  <% } else { %>
+  <div class="my-5">
+    <%= form.label("type") %>
+    <%= form.select("type", package_types.map(t => (t, t)), if fresh { None } else { item.type_ }, blank=None) %>
+  </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("name") %>
+    <%= form.text_field("name", if fresh { None } else { Some(item.name) }, required=true) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("price") %>
+    <%= form.number_field("price", Some(price_text(item.price))) %>
+  </div>
+
+  <% if !f.option() { %>
+  <div class="my-5">
+    <%= form.check_box("couples", checked=item.couples, class="entry-count h-10") %>
+    <%= form.label("couples", text="Couples package?") %>
+  </div>
+  <% } %>
+
+  <% if !f.includes.is_empty() { %>
+  <h2 class="font-bold text-2xl mt-4"><%= if f.option() { "Option is included by the following packages:" } else { "Options included in package:" } %></h2>
+  <ul class="mb-8">
+  <% for other in f.includes { %>
+  <li>
+    <%= form.check_box("\{boxes(item)}][\{other.0.id}", checked=other.1, class="entry-count h-10") %>
+    <% if f.option() { %>
+    <a href="<%= site.billable_path(other.0.id) %>/edit"><%= other.0.type_ %>: <%= other.0.name %></a>
+    <% } else { %>
+    <%= other.0.name %>
+    <% } %>
+  </li>
+  <% } %>
+  </ul>
+  <% } %>
+
+  <% if f.option() { %>
+  <div class="my-5" data-controller="questions">
+    <h2 class="font-bold text-2xl mt-4">Questions for this option:</h2>
+    <div id="questions-container" class="space-y-4 mt-4">
+      <% for q in f.questions { %>
+      <%= question_fields(q) %>
+      <% } %>
+    </div>
+
+    <div class="mt-4">
+      <a class="inline-block px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700" data-action="click->questions#addQuestion" href="#">Add Question</a>
+    </div>
+  </div>
+  <% } %>
+</form>
+
+<div class="mx-auto grid grid-cols-2">
+  <% if f.id is Some(id) { %>
+  <button type="submit" class="btn-blue" form="billable-form">Update <%= kind %></button>
+  <% if f.option() { %>
+  <a class="btn-green" href="<%= site.root %>/tables?option_id=<%= id %>">Manage tables</a>
+  <% } else { %>
+  <a class="btn-green" href="<%= site.billable_path(id) %>/people">Select people</a>
+  <% } %>
+  <a class="btn-grey" data-turbo-method="delete" data-turbo-confirm="Are you sure?" href="<%= site.billable_path(id) %>">Remove <%= kind %></a>
+  <a class="btn-grey" href="<%= site.prices_path() %>">Back to Settings</a>
+  <% } else { %>
+  <input type="submit" class="btn-blue" form="billable-form" value="Create <%= kind %>">
+
+  <a class="btn-grey" href="<%= site.billables_path() %>">Back to Billables</a>
+  <% } %>
+</div>
+</div>

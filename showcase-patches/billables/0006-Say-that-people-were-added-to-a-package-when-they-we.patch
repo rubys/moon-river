@@ -1,0 +1,32 @@
+From b4ce0340047bdf3502af64793c56b7eeb23fcc74 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 14:40:53 -0500
+Subject: [PATCH 6/8] Say that people were added to a package when they were
+
+It looked at the package they had after it was given to them, so it always
+said that it was changed.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/billables_controller.rb | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/app/controllers/billables_controller.rb b/app/controllers/billables_controller.rb
+index 7e71bdd5..a0ac8f2c 100644
+--- a/app/controllers/billables_controller.rb
++++ b/app/controllers/billables_controller.rb
+@@ -116,9 +116,10 @@ class BillablesController < ApplicationController
+         (params['person'] || {}).each do |id, value|
+           person = Person.find(id)
+           if value == '1' and person.package != @billable
++            had = person.package
+             person.update(package: @billable)
+             count += 1
+-            if person.package == nil and [nil, 'added to'].include? operation
++            if had == nil and [nil, 'added to'].include? operation
+               operation = 'added to'
+             else
+               operation = 'changed in'
+-- 
+2.54.0 (Apple Git-157)
+

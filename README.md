@@ -14,6 +14,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser, but for making the heats (Redo) |
+| Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
@@ -61,6 +62,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, and locking |
+| `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
@@ -150,6 +152,11 @@ Meant, and allowed for in the comparison:
 - A new category sent without any fields is answered 400.
 - Locking works for an event or category that isn't valid for another reason, such as a counter with an old kind of file (one live event), or
   two categories with one name. Rails says that it did, and didn't.
+- Prices can be saved for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
+- A package is given to people who aren't valid for some other reason, such as a student without a level. Rails counts them, and doesn't.
+- Only the prices are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
+- An amount of $100,000 or more keeps its cents.
+- A package's or option's own page isn't here. Nothing links to it.
 - A dance whose name has a space after it (one old event) can be put in a category. In Rails its boxes do nothing.
 - Where the event's year was mistyped as 0002 (two live events), a category's form has a box for the day. Rails lists all 740,000 days since.
 - Someone with as many closed as open heats of a dance has the closed ones first in its list. Rails has them in no set order.
@@ -200,6 +207,16 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+Prices, fixed in a copy of showcase and not yet in showcase itself (`showcase-patches/billables`):
+
+- Setting the size of an option's tables, on the page of its tables, took the option out of every package. Sixteen live events have options that are in packages (45 of them); none of
+  those has tables yet.
+- The lists of who doesn't have a package or option left out everyone with no package at all: 2,661 people over the 162 packages this is so for, in 59 live events.
+- A new package that couldn't be saved came back as the form for an option, and what it included wasn't checked any more.
+- A discount by age that's only for solos was dropped, for a misspelled name.
+- The names "Amateur Studio" and "Professional Studio" didn't choose their buttons.
+- The page of who has a package failed when nobody could have it yet, always said that packages were changed when they were added, and moving a price failed without Turbo.
 
 Categories and the agenda, fixed in showcase (61f4a095 to d3e753c2):
 

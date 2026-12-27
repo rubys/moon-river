@@ -1,0 +1,9 @@
+<%! billables_group(site : Site, group : Array[@rows.Billable], id : String) %>
+<tbody data-controller="drop" data-drop-action="<%= site.billables_path() %>/drop" id="<%= id %>">
+  <% for item in group { %>
+  <tr class="hover:bg-yellow-200" draggable="true" id="billable_<%= item.id %>" data-drag-id="<%= item.id %>">
+    <td class="row"><a href="<%= site.billable_path(item.id) %>/edit"><%= item.name %></a>
+    <td class="row text-right"><%= item.price.map(p => site.currency(p)) %>
+  </tr>
+  <% } %>
+</tbody>

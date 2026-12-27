@@ -1,0 +1,59 @@
+<%! prices_page(site : Site, page : Page, prices : Prices) %>
+<div class="mx-auto md:w-2/3 w-full" data-controller="anchored">
+
+<%= notice(page) %>
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Packages are fixed costs for partipation - excluding heats.</li>
+  <li>Options are for things like meals that may be included in some packages but exta for others.</li>
+  <li>Description and due date are included in invoices.</li>
+  <li>Prices for heats (freestyles), solos, and multi-dances can be entered here.  These prices can be overriden by agenda item, by studio, or by age.</li>
+  <li>See the <a href="../../docs/tasks/Invoicing" class="text-blue-800 underline">documentation</a> for more information on invoicing.</li>
+  </ul>
+</div>
+
+<%= event_prices(site, prices, "prices") %>
+
+<div class="flex">
+<input type="submit" name="commit" value="Update prices" class="btn-blue" form="billable-form" data-disable-with="Update prices">
+<% if prices.event.track_ages && prices.discounts.is_empty() { %>
+<%= button_to("Age discounts", "\{site.billables_path()}/add-age-costs", "post", class="btn-green", disabled=false) %>
+<% } %>
+</div>
+
+<% if prices.event.track_ages && !prices.discounts.is_empty() { %>
+<h2 id="age-costs" class="font-bold text-2xl mt-8 mb-4">Age Discounts</h2>
+
+<form id="age-discounts" action="<%= site.billables_path() %>/update-age-costs" accept-charset="UTF-8" method="post">
+<table>
+  <thead>
+    <tr>
+      <th>Age</th>
+      <th>Heat Cost</th>
+      <th>Solo Cost</th>
+      <th>Multi Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% for costs in prices.discounts { %>
+    <tr>
+      <td><%= @web.select_tag("age[\{costs.age_id}][age_id]", prices.ages, Some(costs.age_id.to_string()), class="text-right pr-10 block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-20") %>
+      <td><input step="any" value="<%= costs.heat_cost.map(c => c.plain()) %>" class="text-right block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="number" name="age[<%= costs.age_id %>][heat_cost]" id="age[<%= costs.age_id %>][heat_cost]"></td>
+      <td><input step="any" value="<%= costs.solo_cost.map(c => c.plain()) %>" class="text-right block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="number" name="age[<%= costs.age_id %>][solo_cost]" id="age[<%= costs.age_id %>][solo_cost]"></td>
+      <td><input step="any" value="<%= costs.multi_cost.map(c => c.plain()) %>" class="text-right block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="number" name="age[<%= costs.age_id %>][multi_cost]" id="age[<%= costs.age_id %>][multi_cost]"></td>
+    </tr>
+    <% } %>
+  </tbody>
+</table>
+</form>
+
+<p class="mt-4">If you blank all of the costs for an age and click Save, the age will be removed from the list.</p>
+
+<div class="flex mt-4">
+<button name="button" type="submit" class="btn-blue" form="age-discounts">Save</button>
+<%= button_to("Add Age", "\{site.billables_path()}/add-age-costs", "post", class="btn-green disabled:opacity-50 disabled:cursor-not-allowed", disabled=!prices.more_ages()) %>
+</div>
+<% } %>
+</div>

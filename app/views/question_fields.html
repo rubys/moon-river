@@ -1,0 +1,32 @@
+<%! question_fields(q : QuestionForm) %>
+<% let (form, question) = (q.form, q.question) %>
+        <div class="question-fields border border-gray-300 p-4 rounded-md" data-questions-target="question">
+          <% if question.id == 0 { %>
+          <input type="hidden" name="<%= form.model %>[id]" id="<%= @web.id_for("\{form.model}[id]") %>" autocomplete="off">
+          <% } else { %>
+          <%= form.hidden("id", question.id.to_string()) %>
+          <% } %>
+
+          <div class="flex gap-4 items-start">
+            <div class="flex-1">
+              <%= form.label("question_text", text="Question") %>
+              <%= form.text_area("question_text", Some(question.question_text), rows=2) %>
+            </div>
+
+            <div class="w-48">
+              <%= form.label("question_type", text="Type") %>
+              <%= form.select("question_type", [("radio", "Radio Buttons"), ("textarea", "Text Area")], Some(question.question_type), blank=None, data=[("action", "change->questions#toggleChoices")]) %>
+            </div>
+          </div>
+
+          <div class="choices-container mt-3" data-questions-target="choicesContainer" style="<%= if question.question_type == "textarea" { "display: none;" } else { "" } %>">
+            <%= form.label("choices", text="Choices (one per line)") %>
+            <%= form.text_area("choices", Some(q.choices.join("\n")), rows=3, placeholder="Beef\nChicken\nFish\nVegetarian") %>
+          </div>
+
+          <%= form.hidden("order", question.order.map(n => n.to_string()).unwrap_or("")) %>
+
+          <div class="mt-3">
+            <%= @web.element("a", [("class", Some("text-red-600 hover:text-red-800")), ("data-action", Some("click->questions#removeQuestion")), ("data-question-name", if question.id == 0 { None } else { Some(form.model) }), ("href", Some("#"))], @web.escaped("Remove Question")) %>
+          </div>
+        </div>

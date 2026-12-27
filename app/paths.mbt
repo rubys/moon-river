@@ -235,6 +235,22 @@ fn Site::edit_person_path(self : Site, id : Int64) -> String {
 }
 
 ///|
+/// The event's settings, open at its prices.
+fn Site::prices_path(self : Site) -> String {
+  "\{self.root}/event/settings?tab=Prices"
+}
+
+///|
+fn Site::billables_path(self : Site) -> String {
+  "\{self.root}/billables"
+}
+
+///|
+fn Site::billable_path(self : Site, id : Int64) -> String {
+  "\{self.billables_path()}/\{id}"
+}
+
+///|
 /// The event's settings, open at its staff.
 fn Site::staff_settings_path(self : Site) -> String {
   "\{self.root}/event/settings?tab=Staff"

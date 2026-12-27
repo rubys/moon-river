@@ -72,6 +72,12 @@ pub fn Fields::text(self : Fields, name : String) -> String? {
 }
 
 ///|
+/// The fields of one model's form, or none.
+pub fn Params::under(self : Params, model : String) -> Fields {
+  { params: self, model, }
+}
+
+///|
 /// The fields one level down: `person[options]` of `person`.
 pub fn Fields::under(self : Fields, name : String) -> Fields {
   { params: self.params, model: "\{self.model}[\{name}]", }

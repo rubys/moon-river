@@ -11,6 +11,8 @@ priv struct Page {
   bare : Bool
   /// How the page is laid out: its `<main>`'s classes.
   main : String
+  /// What comes above that, such as tabs.
+  above : @web.Html?
   body : @web.Html
 }
 

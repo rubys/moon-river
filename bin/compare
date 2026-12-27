@@ -62,7 +62,9 @@ class Area
   # `by`: the headings of the columns that its last table is sorted by, if rows can be the same in those.
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
-  # Anything else. (Areas see this script's own variables, and `requests` is one.)
+  # Adds what an area asks. (From a method, so that its variables aren't this script's.)
+  def run(file) = instance_eval(File.read(file), file)
+  # Anything else.
   def ask(**request) = @requests << request
   # Changes the copies of the event before anything is asked, for what no event has yet.
   # (An old schema may not have the column. Those aren't compared.)
@@ -92,7 +94,7 @@ runs = databases.reject { |d| File.basename(d) == 'index.sqlite3' }.map do |orig
   # SQLite's own copy, so one that's open in Rails is copied whole.
   system('sqlite3', '-readonly', original, ".backup '#{rails}'", exception: true)
   area = Area.new(rails)
-  areas.each { |a| area.instance_eval(File.read(File.join(here, "bin/areas/#{a}.rb")), "bin/areas/#{a}.rb") }
+  areas.each { |a| area.run(File.join(here, "bin/areas/#{a}.rb")) }
   FileUtils.cp(rails, mine)
   FileUtils.cp(rails, File.join(work, "#{name}.before.sqlite3"))
   requests = File.join(work, "#{name}.requests.json")

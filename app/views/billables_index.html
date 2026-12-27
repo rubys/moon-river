@@ -1,0 +1,12 @@
+<%! billables_index(site : Site, page : Page, prices : Prices) %>
+<div class="w-full">
+  <%= notice(page) %>
+
+  <h1 class="mt-16 font-bold text-4xl mb-6">Billable Items</h1>
+
+  <%= event_prices(site, prices, "billables") %>
+
+  <input type="submit" name="commit" value="Update prices" class="btn-blue" form="billable-form" data-disable-with="Update prices">
+
+  </div>
+</div>

@@ -164,3 +164,10 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - Comparing with showcase itself, once the fixes were in it, found what no full run could: a new copy of showcase lacks `db/deployed-showcases.yml`, which isn't in git, and
   without it Rails takes every event for American. So the full runs against copies hadn't tried any other language, and a French Canadian agenda had the wrong clock.
   `bin/compare` now refuses such a copy. **An oracle that falls back quietly can agree with you for the wrong reason.** Check that it's set up as the real one is.
+- **Prices** (packages, options, questions, discounts) were probed first in Rails over every live event: each form saved as it is, then every field changed, then each thing removed, with the
+  total of every studio's invoice before and after. No untouched save changed an invoice. Changing one field at a time found most of the eight bugs.
+- The comparison itself had a trap that caught three areas: their variables were the script's own, so a variable called `name` or `mine` in an area sent the server to the wrong folder.
+  Areas now have a scope of their own. Fix the tool the second time, not the fourth.
+- An exact comparison finds what no test looks for: a label tied to a button that doesn't exist, in Rails, showed up as one letter's case.
+- What's charged was read beside the forms that set it. An invoice uses an age's price for heats for its solos and multi-dances too, and the prices entered for those are never used.
+  That changes what people pay, so it's for the people who run events to decide, not a port.

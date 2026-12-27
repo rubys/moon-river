@@ -102,7 +102,9 @@ dance = run.(db, 'SELECT id FROM dances WHERE heat_length IS NULL AND "order" >=
 dances = [%w[GET /dances], %w[GET /dances/new], ['GET', "/dances/#{dance}/edit"], ['GET', "/dances/#{dance}/heats"], %w[GET /dances/form], %w[GET /dances/trophies], %w[POST /dances/drop?source=99999999], %w[DELETE /dances/99999999]]
 category = run.(db, 'SELECT id FROM categories ORDER BY id LIMIT 1').dig(0, 0) || 1
 categories = [%w[GET /categories], %w[GET /categories/new], ['GET', "/categories/#{category}/edit"], %w[POST /categories/drop?source=99999999&target=99999998], %w[DELETE /categories/99999999], %w[POST /categories/99999999/toggle_lock]]
-routes = [*categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+item = run.(db, 'SELECT id FROM billables ORDER BY id LIMIT 1').dig(0, 0) || 1
+billables = [%w[GET /billables], %w[GET /billables/new?type=option], ['GET', "/billables/#{item}/edit"], ['GET', "/billables/#{item}/people"], ['GET', "/billables/#{item}/missing"], ['GET', '/event/settings?tab=Prices'], %w[POST /billables/drop?source=99999999], %w[DELETE /billables/99999999]]
+routes = [*billables, *categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 
