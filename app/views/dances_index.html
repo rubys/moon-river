@@ -1,0 +1,40 @@
+<%! dances_index(site : Site, page : Page, list : DanceList) %>
+<div class="mx-auto" id="dances">
+  <%= notice(page) %>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>The order dances appear on this list affects the order in which dances are scheduled within an agenda category.
+You can rearrange the order by using drag and drop.</li>
+<li>The order also controls the default order in which dances are shown on entry forms.  This order can be overridden
+using the Arrange button at the bottom of this page.</li>
+<li>Clicking a dance name will let you edit that dance's names and assigned categories.</li>
+</ul>
+</div>
+
+  <h1 class="text-center font-bold text-4xl mb-8">Dances</h1>
+
+  <div class="min-w-full">
+  <%= dances_table(site, list.single, false, list.songs) %>
+
+<% if !list.multi.is_empty() { %>
+  <h1 class="text-center font-bold text-4xl my-8">Multi-Dances</h1>
+
+  <div class="min-w-full">
+  <%= dances_table(site, list.multi, true, false) %>
+<% } %>
+
+</div>
+
+<div class="mt-4 grid grid-cols-3 justify-between items-center">
+  <%= site.up_link("New dance", "\{site.dances_path()}/new", class="btn-blue") %>
+  <%= site.up_link("New multi-dance", "\{site.multi_dances_path()}/new", class="btn-blue") %>
+  <a class="btn-green" href="<%= site.dances_form_path() %>">Arrange</a>
+  <a class="btn-green" href="<%= site.categories_path() %>">Categories</a>
+  <% if !list.multi.is_empty() { %>
+  <a class="btn-green" href="<%= site.dances_path() %>/trophies">Trophies</a>
+  <% } %>
+  <a class="btn-green" href="<%= site.root_path() %>">Back to Event</a>
+</div>
+</div>

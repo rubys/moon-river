@@ -58,6 +58,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
+| `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
@@ -141,7 +142,9 @@ Meant, and allowed for in the comparison:
 - A formation with someone who isn't there isn't saved at all. Rails answers 404 with half of it saved.
 - The list of formations and a formation's own page aren't here. Nothing links to them, and Rails can't draw the page.
 - Splitting a competition by a part that belongs to another one is answered 404. Rails changes the other one.
-- The list of multi-dances and a multi-dance's own page aren't here. Nothing links to them.
+- The list of multi-dances, and a dance's or multi-dance's own page, aren't here. Nothing links to them.
+- Dances can be dragged past one whose name isn't valid. Rails says it was moved, and it isn't. No live event has one.
+- Someone with as many closed as open heats of a dance has the closed ones first in its list. Rails has them in no set order.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
@@ -189,6 +192,16 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
+Dances, not in showcase yet. The fixes are in `showcase-patches/dances`, and it's a copy of showcase with them that this app matches:
+
+- The price entered in a dance's form was dropped, without saying so. The form has offered one in 192 live events, and no dance but a multi-dance has ever had one.
+- A dance that's also among the routines has a hidden copy, found by its name. Renaming the dance lost the copy (three live events have such copies), and removing it
+  left the copy and its heats. Copies didn't get the dance's limit either.
+- A solo in a category of routines linked to the form of the hidden copy (433 solos in 13 live events), where a new name or removing it was only for the copy.
+- A dance that's the second of someone's solo couldn't be removed: the page failed. 194 live events have such solos.
+- The totals under the list of dances counted heats in hidden copies twice (28 live events), and the page that arranges dances showed the copies too.
+- Choosing a closed category could fill in the solo category of whichever dance came first.
+
 Multi-dances and their splits, fixed in showcase (24c33b67 to e413dadf):
 
 - Putting a split competition back together could delete its heats, with their scores. "All" for one couple type did it.
@@ -217,6 +230,7 @@ Not changed:
 - Saving a solo that shares its place in the order with another puts it last. Sixty live solos do. The same here.
 - Saving puts a few old solos right, here too: two students without an instructor are given the first (three solos), and one who can't lead is
   no longer the lead.
+- A dance's page of who's in its heats counts scratched heats in its totals, but not for each person, and leaves out those in its hidden copies. The same here.
 - In five live events, 36 heats are in a split competition but in none of its parts, by their level, age or who leads. Nothing says so, here either.
 - Saving puts a few old multi-dances right, here too: hidden copies of a dance are taken out (15), and parts get the same semi-finals as the whole (4).
 - Saving the form for someone whose package includes an option takes away their seat at that option's table, even if nothing was changed.

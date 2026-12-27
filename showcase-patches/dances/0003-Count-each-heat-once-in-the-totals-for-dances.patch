@@ -1,0 +1,58 @@
+From cb7f92396a4a60c5eee53180cb0b2c3ad441c4e6 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 11:04:08 -0500
+Subject: [PATCH 3/7] Count each heat once in the totals for dances
+
+Heats in the hidden copies of a dance, such as its routines or the splits
+of a competition, were counted with the dance and then again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/views/dances/index.html.erb | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/app/views/dances/index.html.erb b/app/views/dances/index.html.erb
+index e018bdd5..e6cd71d7 100644
+--- a/app/views/dances/index.html.erb
++++ b/app/views/dances/index.html.erb
+@@ -1,4 +1,6 @@
+ <div class="mx-auto" id="dances">
++  <%# The counts for a dance include those of its hidden copies %>
++  <% shown = @dances.select { |dance| dance.order >= 0 } %>
+   <% if notice.present? %>
+     <p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block" id="notice"><%= notice %></p>
+   <% end %>
+@@ -60,14 +62,14 @@ using the Arrange button at the bottom of this page.</li>
+     <tr>
+       <th colspan="2" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
+       <td class="border-t-2 border-gray-200 row text-right">
+-        <%= @dances.map {|dance| dance.heat_length ? 0 : @entries[dance.id] || 0}.sum %>
++        <%= shown.map {|dance| dance.heat_length ? 0 : @entries[dance.id] || 0}.sum %>
+       </td>
+       <td class="border-t-2 border-gray-200 row text-right">
+-        <%= @dances.map {|dance| dance.heat_length ? 0 : @heats[dance.id] || 0}.sum %>
++        <%= shown.map {|dance| dance.heat_length ? 0 : @heats[dance.id] || 0}.sum %>
+       </td>
+       <% unless @songs.empty? %>
+       <td class="border-t-2 border-gray-200 row text-right">
+-        <%= @songs.values.sum %>
++        <%= shown.map { |dance| dance.heat_length ? 0 : @songs[dance.id] || 0 }.sum %>
+       </td>
+       <% end %>
+     </tr>
+@@ -103,10 +105,10 @@ using the Arrange button at the bottom of this page.</li>
+     <tr>
+       <th colspan="2" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
+       <td class="border-t-2 border-gray-200 row text-right">
+-        <%= @dances.map {|dance| dance.heat_length ? @entries[dance.id] || 0 : 0}.sum %>
++        <%= shown.map {|dance| dance.heat_length ? @entries[dance.id] || 0 : 0}.sum %>
+       </td>
+       <td class="border-t-2 border-gray-200 row text-right">
+-        <%= @dances.map {|dance| dance.heat_length ? @heats[dance.id] || 0 : 0}.sum %>
++        <%= shown.map {|dance| dance.heat_length ? @heats[dance.id] || 0 : 0}.sum %>
+       </td>
+     </tr>
+     </tbody>
+-- 
+2.54.0 (Apple Git-157)
+

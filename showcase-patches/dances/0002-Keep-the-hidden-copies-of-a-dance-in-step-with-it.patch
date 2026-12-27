@@ -1,0 +1,70 @@
+From d05d3a3f53f1ea414f6f1f2e2a0ec48f95385168 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 11:04:08 -0500
+Subject: [PATCH 2/7] Keep the hidden copies of a dance in step with it
+
+A dance that's also in a category of routines has a hidden copy there,
+found by its name. Renaming the dance left the copy with the old name, so
+its heats were no longer counted with the dance, and it had neither the
+dance's price nor its limit. Removing the dance left the copy, with its
+heats, in the agenda.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/dances_controller.rb | 26 ++++++++++++++++++++++++--
+ 1 file changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/app/controllers/dances_controller.rb b/app/controllers/dances_controller.rb
+index 1711f385..94d56fd8 100644
+--- a/app/controllers/dances_controller.rb
++++ b/app/controllers/dances_controller.rb
+@@ -73,7 +73,7 @@ class DancesController < ApplicationController
+   # PATCH/PUT /dances/1 or /dances/1.json
+   def update
+     respond_to do |format|
+-      if @dance.update(dance_params)
++      if update_with_copies
+         format.html { redirect_to dances_url, notice: "#{@dance.name} was successfully updated." }
+         format.json { render :show, status: :ok, location: @dance }
+       else
+@@ -142,7 +142,10 @@ class DancesController < ApplicationController
+ 
+   # DELETE /dances/1 or /dances/1.json
+   def destroy
+-    @dance.destroy
++    Dance.transaction do
++      hidden_copies(@dance).each(&:destroy!)
++      @dance.destroy!
++    end
+ 
+     respond_to do |format|
+       format.html { redirect_to dances_url, status: 303, notice: "#{@dance.name} was successfully removed." }
+@@ -289,6 +292,25 @@ class DancesController < ApplicationController
+       @dance = Dance.find(params[:id])
+     end
+ 
++    # A dance has hidden copies when it's also in a category of routines, or one for professionals. They're
++    # found by its name. (Those of a multi-dance are its splits.)
++    def hidden_copies(dance)
++      return [] if dance.order < 0 || dance.heat_length
++      Dance.where(name: dance.name, order: ...0, heat_length: nil).to_a
++    end
++
++    # Copies have their own categories, but not their own name, price or limit
++    def update_with_copies
++      Dance.transaction do
++        copies = hidden_copies(@dance)
++        next false unless @dance.update(dance_params)
++
++        changed = @dance.saved_changes.slice(*%w[name cost_override limit]).transform_values(&:last)
++        copies.each { |copy| copy.update!(changed) } if changed.any?
++        true
++      end
++    end
++
+     # Only allow a list of trusted parameters through.
+     def dance_params
+       params.expect(dance: [:name, :category,
+-- 
+2.54.0 (Apple Git-157)
+

@@ -149,3 +149,7 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - The comparison of who may do what found a request that the page never offers to the person who could send it. Ask about requests, not pages.
 - One fix was for a bug that wasn't there: its test passed without the fix. It was taken out.
 - The sample matched, and 12 of 545 live events then didn't. Four causes: two in what the comparison asked, one in a fix, and one more bug in showcase.
+- **Dances** matched on almost everything at the first comparison: 590 lines, and what differed was the area's own requests. The untouched save changed nothing in 15,868 dances,
+  and so said nothing of the worst of it, a price that's never saved. **Change every field and look at what was kept.** The data said so too: a field offered in 192 events that not one has filled in.
+- Counting what's odd in the live events, before writing anything, took a minute and pointed at three of the seven bugs: copies without their dance, heats counted twice, and prices nobody has.
+- The links again: lists of solos open a dance's form for a dance that no list shows.

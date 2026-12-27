@@ -180,6 +180,9 @@ FEATURES = {
   'a competition split by age' => '(SELECT count(*) FROM multi_levels WHERE start_age IS NOT NULL)',
   'dances in a set order in a multi-dance' => '(SELECT count(*) FROM multis WHERE slot > 1)',
   'hidden copies of a dance in a multi-dance' => '(SELECT count(*) FROM multis JOIN dances d ON d.id = dance_id WHERE d."order" < 0)',
+  'a dance that is also among the routines' => '(SELECT count(*) FROM heats JOIN dances d ON d.id = dance_id WHERE d."order" < 0 AND heat_length IS NULL AND number > 0)',
+  'hidden copies that lost their dance' => '(SELECT count(*) FROM dances d WHERE "order" < 0 AND NOT EXISTS (SELECT 1 FROM dances w WHERE w.name = d.name AND w."order" >= 0))',
+  'songs for dances' => '(SELECT count(*) FROM songs)',
   'a multi-dance with a price of its own' => '(SELECT count(*) FROM dances WHERE heat_length IS NOT NULL AND cost_override > 0)',
   'two professionals entered' => "(SELECT count(*) FROM entries JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE l.type = 'Professional' AND f.type = 'Professional')",
   # What goes with a studio that's removed.

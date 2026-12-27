@@ -1,0 +1,64 @@
+<%! trophies_page(site : Site, dances : Array[(@rows.Dance, Array[Trophies])], totals : Array[Int32]) %>
+<div class="mx-auto max-w-4xl">
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <li>This page helps you determine how many trophies or medals to order before an event.</li>
+      <li>Trophy counts are based on the number of entries: 1 entry = 1st place only, 2 entries = 1st and 2nd, 3+ entries = 1st, 2nd, and 3rd.</li>
+      <li>Click a multi-dance name to view its entries and competition splits.</li>
+    </ul>
+  </div>
+
+  <h1 class="text-center font-bold text-4xl mb-8">Trophy Order</h1>
+
+  <% if dances.is_empty() { %>
+    <p class="text-center text-gray-600">No multi-dance entries found.</p>
+  <% } else { %>
+    <table class="mx-auto table-auto border-collapse">
+      <thead>
+        <tr>
+          <th class="row-head text-left">Multi-Dance</th>
+          <th class="row-head text-left">Split</th>
+          <th class="row-head text-right">Entries</th>
+          <th class="row-head text-right">1st</th>
+          <th class="row-head text-right">2nd</th>
+          <th class="row-head text-right">3rd</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for n, of in dances { %>
+          <% for i, part in of.1 { %>
+            <tr class="hover:bg-yellow-200<%= if i == 0 && n > 0 { " border-t-2 border-gray-300" } else { "" } %>">
+              <% if i == 0 { %>
+                <td class="row font-medium" rowspan="<%= of.1.length() %>">
+                  <a href="<%= site.dance_entries_path(of.0.id) %>"><%= of.0.name %></a>
+                </td>
+              <% } %>
+              <td class="row"><%= part.part.unwrap_or("—") %></td>
+              <td class="row text-right"><%= part.entries %></td>
+              <% for place in 1L..<=3L { %>
+              <td class="row text-right"><%= if part.places() >= place { 1 } else { 0 } %></td>
+              <% } %>
+            </tr>
+          <% } %>
+        <% } %>
+        <tr class="border-t-2 border-gray-400 font-bold">
+          <td colspan="3" class="row text-right">Total:</td>
+          <% for total in totals { %>
+          <td class="row text-right"><%= total %></td>
+          <% } %>
+        </tr>
+        <tr class="font-bold bg-blue-50">
+          <td colspan="3" class="row text-right">Grand Total:</td>
+          <td colspan="3" class="row text-center text-xl">
+            <%= totals.fold(init=0, (sum, n) => sum + n) %> trophies
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  <% } %>
+
+  <div class="mt-8 text-center">
+    <a class="btn-green" href="<%= site.dances_path() %>">Back to Dances</a>
+  </div>
+</div>

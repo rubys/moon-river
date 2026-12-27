@@ -98,7 +98,9 @@ formations = [['GET', "/formations/new?primary=#{person}"], ['GET', "/formations
 multi = run.(db, 'SELECT id FROM dances WHERE heat_length IS NOT NULL ORDER BY id LIMIT 1').dig(0, 0) || 1
 multis = [%w[GET /multis/new], %w[GET /entries?dance=99999999], ['GET', "/multis/#{multi}/edit"], ['GET', "/dances/#{multi}/entries"], %w[POST /entries/reset_splits?dance=99999999], %w[POST /entries/split_multi?dance=99999999], %w[DELETE /multis/99999999]]
 # (Those that would change something are asked for one that isn't there, as what's done here isn't undone.)
-routes = [*multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+dance = run.(db, 'SELECT id FROM dances WHERE heat_length IS NULL AND "order" >= 0 ORDER BY id LIMIT 1').dig(0, 0) || 1
+dances = [%w[GET /dances], %w[GET /dances/new], ['GET', "/dances/#{dance}/edit"], ['GET', "/dances/#{dance}/heats"], %w[GET /dances/form], %w[GET /dances/trophies], %w[POST /dances/drop?source=99999999], %w[DELETE /dances/99999999]]
+routes = [*dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

@@ -1,0 +1,127 @@
+<%! dance_heats(site : Site, page : Page, list : DanceHeats) %>
+<% let head = "px-4 py-2 text-left text-sm font-medium text-gray-700 border-b" %>
+<% let middle = "px-4 py-2 text-center text-sm font-medium text-gray-700 border-b" %>
+<div class="mx-auto w-full">
+  <%= notice(page) %>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>Shows all people who have heats in <strong><%= list.dance.name %></strong></li>
+<li>Sorted by total heat count (highest first), then by name</li>
+<li>Counts combine Lead and Follow heats for each person per category</li>
+<li class="bg-yellow-50">Yellow rows indicate people at their limit</li>
+<li class="bg-red-50">Red rows indicate people over their limit (violations)</li>
+</ul>
+</div>
+
+  <div class="flex justify-between items-center mb-8">
+    <div></div>
+    <h1 class="font-bold text-4xl text-center">
+      <%= list.dance.name %> Heats
+    </h1>
+    <div>
+      <a class="btn-blue" href="<%= site.heats_path() %>/limits">Limits</a>
+      <a class="btn-blue" href="<%= site.heats_path() %>">Agenda</a>
+    </div>
+  </div>
+
+  <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm text-blue-700">
+      <div>
+        <strong>Limit:</strong>
+        <%= number_text_of(list.limit).unwrap_or("∞") %> heats
+      </div>
+      <div>
+        <strong>Total Entries:</strong> <%= list.entries %>
+      </div>
+      <div>
+        <strong>Max on Floor:</strong>
+        <%= if list.sizes.is_empty() { "N/A" } else { list.sizes.map(n => n.to_string()).join(" / ") } %>
+      </div>
+      <div>
+        <strong>Total Heats:</strong> <%= list.heats %>
+      </div>
+    </div>
+  </div>
+
+  <% if !list.people.is_empty() { %>
+    <div class="overflow-x-auto">
+      <table class="min-w-full bg-white border border-gray-200 rounded-lg">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="<%= head %>">Rank</th>
+            <th class="<%= head %>">Person</th>
+            <% if list.by_category { %>
+            <th class="<%= head %>">Category</th>
+            <% } %>
+            <th class="<%= middle %>">Total Entries</th>
+            <th class="<%= middle %>">Lead / Follow</th>
+            <% if list.limit is Some(_) { %>
+            <th class="<%= middle %>">% of Limit</th>
+            <% } %>
+          </tr>
+        </thead>
+        <tbody>
+          <% for i, person in list.people { %>
+            <% let (row, text, badge) = limit_colors(person.total(), list.limit, i) %>
+            <tr class="<%= row %>">
+              <td class="px-4 py-2 text-sm border-b text-center"><%= i + 1 %></td>
+              <td class="px-4 py-2 text-sm border-b">
+                <a class="text-blue-600 hover:text-blue-800 underline" href="<%= site.person_path(person.id) %>"><%= person.name %></a>
+              </td>
+              <% if list.by_category { %>
+              <td class="px-4 py-2 text-sm border-b"><%= person.category %></td>
+              <% } %>
+              <td class="px-4 py-2 text-sm text-center border-b">
+                <span class="font-medium <%= text %>"><%= person.total() %></span>
+              </td>
+              <td class="px-4 py-2 text-sm text-center border-b">
+                <span><span class="text-blue-600"><%= person.leads %></span> / <span class="text-purple-600"><%= person.follows %></span></span>
+              </td>
+              <% if list.limit is Some(limit) { %>
+              <td class="px-4 py-2 text-sm text-center border-b">
+                <div class="flex items-center justify-center">
+                  <span class="<%= text %>"><%= percent_of(person.total(), limit) %>%</span>
+                  <% if badge is Some((word, color)) { %>
+                  <span class="ml-2 px-2 py-1 <%= color %> rounded text-xs"><%= word %></span>
+                  <% } %>
+                </div>
+              </td>
+              <% } %>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+      <div class="p-3 bg-gray-50 rounded-lg">
+        <h3 class="font-medium text-gray-800 mb-1">Summary</h3>
+        <p class="text-gray-600">
+          <%= list.people.length() %> person/category combination<%= if list.people.length() == 1 { "" } else { "s" } %> total
+        </p>
+      </div>
+      <% if list.limit is Some(limit) { %>
+      <div class="p-3 bg-yellow-50 rounded-lg">
+        <h3 class="font-medium text-orange-800 mb-1">At Limit</h3>
+        <p class="text-orange-700">
+          <%= list.at_limit(limit, over=false) %> at exactly <%= limit %> heats
+        </p>
+      </div>
+      <div class="p-3 bg-red-50 rounded-lg">
+        <h3 class="font-medium text-red-800 mb-1">Over Limit</h3>
+        <p class="text-red-700">
+          <%= list.at_limit(limit, over=true) %> exceeding <%= limit %> heats
+        </p>
+      </div>
+      <% } %>
+    </div>
+  <% } else { %>
+    <div class="text-center py-12">
+      <div class="text-gray-500 text-lg mb-4">No heats found for <%= list.dance.name %></div>
+      <p class="text-gray-400">This dance has no scheduled heats with participants.</p>
+    </div>
+  <% } %>
+
+</div>

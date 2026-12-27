@@ -329,6 +329,33 @@ fn Site::edit_dance_path(self : Site, id : Int64) -> String {
 }
 
 ///|
+/// The page that arranges the dances for the entry form.
+fn Site::dances_form_path(self : Site) -> String {
+  "\{self.root}/dances/form"
+}
+
+///|
+fn Site::dance_path(self : Site, id : Int64) -> String {
+  "\{self.root}/dances/\{id}"
+}
+
+///|
+/// The agenda, by heat.
+fn Site::heats_path(self : Site) -> String {
+  "\{self.root}/heats"
+}
+
+///|
+fn Site::category_path(self : Site, id : Int64) -> String {
+  "\{self.root}/categories/\{id}/edit"
+}
+
+///|
+fn Site::dance_songs_path(self : Site, id : Int64) -> String {
+  "\{self.root}/dances/\{id}/songs"
+}
+
+///|
 fn Site::dance_agenda_path(self : Site) -> String {
   "\{self.root}/dances/agenda"
 }

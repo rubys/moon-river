@@ -1,0 +1,42 @@
+<%! dances_table(site : Site, rows : Array[ListedDance], multi : Bool, songs : Bool) %>
+  <table class="mx-auto table-fixed">
+    <thead>
+      <tr>
+        <th class="row-head">Dance</th>
+        <th class="row-head"><%= if multi { "Category" } else { "Categories" } %></th>
+        <th class="row-head">Entries</th>
+        <th class="row-head">Heats</th>
+        <% if songs { %>
+        <th class="row-head">Songs</th>
+        <% } %>
+      </tr>
+    </thead>
+    <tbody data-controller="drop" data-drop-action="<%= site.dances_path() %>/drop">
+    <% for row in rows { %>
+      <% let id = row.dance.id %>
+      <tr class="hover:bg-yellow-200" draggable="true" data-drag-id="<%= id %>">
+        <td class="row text-black font-medium"><a href="<%= if multi { "\{site.multi_dance_path(id)}/edit" } else { site.edit_dance_path(id) } %>"><%= row.dance.name %></a></td>
+        <td class="row grid grid-cols-1">
+          <% for category in row.categories { %>
+          <a href="<%= site.category_path(category.0) %>"><%= category.1 %></a>
+          <% } %>
+        </td>
+        <td class="row text-right"><%= row.entries %></td>
+        <td class="row text-right"><%= row.heats %></td>
+        <% if songs { %>
+        <td class="row text-right<%= if row.songs < row.heats { " text-red-600 font-bold" } else { "" } %>">
+        <a href="<%= site.dance_songs_path(id) %>"><%= row.songs %></a>
+        </td>
+        <% } %>
+      </tr>
+    <% } %>
+    <tr>
+      <th colspan="2" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
+      <td class="border-t-2 border-gray-200 row text-right"><%= total(rows, r => r.entries) %></td>
+      <td class="border-t-2 border-gray-200 row text-right"><%= total(rows, r => r.heats) %></td>
+      <% if songs { %>
+      <td class="border-t-2 border-gray-200 row text-right"><%= total(rows, r => r.songs) %></td>
+      <% } %>
+    </tr>
+    </tbody>
+  </table>

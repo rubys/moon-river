@@ -134,7 +134,7 @@ fn change_multi(was : @rows.Dance, form : @web.Fields) -> @rows.Dance {
 }
 
 ///|
-fn Site::multi_errors(
+fn Site::dance_errors(
   self : Site,
   dance : @rows.Dance,
 ) -> Array[@web.FieldError] raise {
@@ -223,7 +223,7 @@ fn Site::multi_create(
   let dance = change_multi(@rows.Row::blank(), form)
   let last = self.db.value("SELECT max(\"order\") FROM dances", []).int()
   let dance = { ..dance, order: Some(last.unwrap_or(0) + 1), }
-  let errors = self.multi_errors(dance)
+  let errors = self.dance_errors(dance)
   let chosen = chosen_dances(form)
   if !errors.is_empty() {
     let form = self.multi_form(None, dance, chosen.unwrap_or(Map([])), errors~)
@@ -277,7 +277,7 @@ fn Site::multi_update(
 ) -> Answer raise {
   let was : @rows.Dance = find(self.db, id)
   let dance = change_multi(was, form)
-  let errors = self.multi_errors(dance)
+  let errors = self.dance_errors(dance)
   let chosen = chosen_dances(form)
   if !errors.is_empty() {
     let form = self.multi_form(
@@ -344,9 +344,17 @@ fn Site::multi_update(
 /// Removes a multi-dance, its parts, and everyone's heats of it.
 fn Site::multi_destroy(self : Site, id : Int64) -> Answer raise {
   let dance : @rows.Dance = find(self.db, id)
+  self.remove_dance(dance, self.hidden_parts(dance))
+}
+
+///|
+fn Site::remove_dance(
+  self : Site,
+  dance : @rows.Dance,
+  copies : Array[@rows.Dance],
+) -> Answer raise {
   let scored = self.db.transaction(() => {
-    let parts = self.hidden_parts(dance).map(d => d.id)
-    destroy(self.db, "dances", [..parts, id])
+    destroy(self.db, "dances", [..copies.map(d => d.id), dance.id])
   })
   {
     ..self.redirect(

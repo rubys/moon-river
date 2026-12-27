@@ -219,6 +219,20 @@ fn Site::route(
     ("PATCH" | "PUT", ["solos", id]) =>
       self.solo_update(page, id_of(id), request.params)
     ("DELETE", ["solos", id]) => self.solo_destroy(id_of(id), get("primary"))
+    ("GET", ["dances"]) => self.dances_index(page).answer(self)
+    ("GET", ["dances", "new"]) => self.dance_new(page).answer(self)
+    ("POST", ["dances"]) =>
+      self.dance_create(page, request.params.expect("dance"))
+    ("POST", ["dances", "drop"]) => self.dance_drop(page, request)
+    ("GET", ["dances", "form"]) => self.dances_form(page).answer(self)
+    ("POST", ["dances", "form-update"]) => self.arrange_dances(request.params)
+    ("GET", ["dances", "trophies"]) => self.trophies(page).answer(self)
+    ("GET", ["dances", id, "edit"]) => self.dance_edit(page, id_of(id))
+    ("GET", ["dances", id, "heats"]) =>
+      self.dance_heats(page, id_of(id)).answer(self)
+    ("PATCH" | "PUT", ["dances", id]) =>
+      self.dance_update(page, id_of(id), request.params.expect("dance"))
+    ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
     ("POST", ["dances", "agenda"]) => self.dance_agenda(request.params)
     ("GET", ["studios", id, "solos"]) =>
       self.studio_solos(page, id_of(id)).answer(self)

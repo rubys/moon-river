@@ -1,0 +1,29 @@
+From 90b3f4bea5f720d032475b9f59f9e73115be98cd Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 11:04:08 -0500
+Subject: [PATCH 4/7] Leave hidden copies of a dance out of the arrangement
+
+A dance with hidden copies was there more than once, and the entry form
+only has it once.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/controllers/dances_controller.rb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/controllers/dances_controller.rb b/app/controllers/dances_controller.rb
+index 94d56fd8..f395ff46 100644
+--- a/app/controllers/dances_controller.rb
++++ b/app/controllers/dances_controller.rb
+@@ -117,7 +117,7 @@ class DancesController < ApplicationController
+   end
+ 
+   def form
+-    @dances = Dance.where(heat_length: nil).ordered.all
++    @dances = Dance.where(heat_length: nil, order: 0..).ordered.all
+     @columns = Dance.maximum(:col) || 4
+   end
+ 
+-- 
+2.54.0 (Apple Git-157)
+

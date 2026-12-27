@@ -34,6 +34,7 @@ fn dependents(table : String) -> Array[(String, String, Dependent)] {
       [
         ("heats", "dance_id", Destroy),
         ("songs", "dance_id", Destroy),
+        ("solos", "combo_dance_id", Nullify),
         ("multis", "parent_id", Destroy),
         ("multis", "dance_id", Destroy),
         ("multi_levels", "dance_id", Destroy),
