@@ -160,11 +160,8 @@ Fixed in showcase, and the same here:
 - Saving the form unchanged could also change the instructor of two students, the level of two professionals, the age where ages
   aren't kept, and who pays.
 - Tab or Space on a box in the entry form put the key's name in place of its tick, which was saved as no heats.
-
-Fixed here, and not in showcase yet (`showcase-patches/one-kind-of-heat.patch` has the fix and its test):
-
-- In an event with only open heats, saving an entry scratches any closed ones from before that was chosen, even if nothing was changed, and adds
-  open ones that aren't scheduled. The same goes for only closed. Two live events have such heats, and differ in the comparison.
+- In an event with only open heats, saving an entry scratched any closed ones from before that was chosen, even if nothing was changed, and added
+  open ones that weren't scheduled. The same went for only closed. Two live events have such heats.
 
 Not changed:
 
