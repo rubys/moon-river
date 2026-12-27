@@ -215,7 +215,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-The agenda's settings, fixed in a copy of showcase and not in showcase yet:
+The agenda's settings, fixed in showcase (7ae5745b to 2a833fe9):
 
 - Locking the agenda only took buttons away. A page from before that could still redo, renumber, undo and clean, and saving its settings could redo everything. Dragging a category was already refused.
 - Settings that couldn't be saved led to an error page. They're saved here: all that could be wrong is the event's date or its counter's file, which aren't on that form.
