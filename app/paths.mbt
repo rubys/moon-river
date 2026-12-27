@@ -359,3 +359,12 @@ fn Site::dance_songs_path(self : Site, id : Int64) -> String {
 fn Site::dance_agenda_path(self : Site) -> String {
   "\{self.root}/dances/agenda"
 }
+
+///|
+/// A category's form, or that of a later part of one.
+fn Site::edit_item_path(self : Site, item : Item) -> String {
+  match item.extension {
+    Some(part) => "\{self.category_path(part.id)}?part=\{part_text(part)}"
+    None => self.category_path(item.category.id)
+  }
+}

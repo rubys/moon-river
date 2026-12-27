@@ -1,0 +1,30 @@
+From a60f50ff9d9f1026855eed3c7ce1f29db7fb93e3 Mon Sep 17 00:00:00 2001
+From: Sam Ruby <rubys@intertwingly.net>
+Date: Sun, 27 Dec 2026 12:34:38 -0500
+Subject: [PATCH 12/13] Only check "Customize ballroom and heat size?" when
+ they are
+
+Saving a category without customizing it stores a blank for where it's split,
+which counted as being customized the next time the form was opened.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ app/views/categories/_form.html.erb | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/views/categories/_form.html.erb b/app/views/categories/_form.html.erb
+index 5a5aaf7a..57d5e30d 100644
+--- a/app/views/categories/_form.html.erb
++++ b/app/views/categories/_form.html.erb
+@@ -109,7 +109,7 @@ start times for each heat will show up on the heats page.</li>
+   <div class="my-5">
+     <%= form.check_box :customize, class: 'entry-count h-10',
+       data: {'category-override-target' => "toggle"},
+-      checked: !!(category.ballrooms || category.max_heat_size || category.split) %>
++      checked: [category.ballrooms, category.max_heat_size, category.split].any?(&:present?) %>
+     <%= form.label :customize, 'Customize ballroom and heat size?' %>
+   </div>
+ 
+-- 
+2.54.0 (Apple Git-157)
+

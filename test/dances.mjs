@@ -29,11 +29,6 @@ const shot = async name => { if (shots) await p.screenshot({ path: `${shots}/${n
 const notice = async () => { await p.waitForSelector("#notice"); return p.innerText("#notice"); };
 const open = async path => { await p.goto(url + path); await p.waitForTimeout(300); };
 
-const boxes = () => p.locator("#solo-form select[title=instructor]:visible, #solo-form select[title=student]:visible, #solo-form select[name^='solo[formation]']:visible");
-const chosen = () => p.locator("#solo-form select[name^='solo[formation]']").evaluateAll(all => all.map(s => s.value).join(" "));
-const team = () => sql("SELECT group_concat(person_id || CASE on_floor WHEN 1 THEN '' ELSE '-' END, ' ') FROM (SELECT * FROM formations WHERE solo_id = (SELECT max(id) FROM solos) ORDER BY id)");
-const entry = () => sql("SELECT lead_id || ' ' || follow_id || ' ' || ifnull(instructor_id, '-') || ' ' || level_id || ' ' || age_id FROM solos s JOIN heats h ON h.id = heat_id JOIN entries e ON e.id = entry_id ORDER BY s.id DESC LIMIT 1");
-const add = async (what, who) => { await p.getByText(`Add ${what}`, { exact: true }).click(); if (who) await p.locator("#solo-form select[name^='solo[formation]']").last().selectOption(who); };
 
 const dance = id => sql(`SELECT name || '|' || ifnull(cost_override, '') || '|' || ifnull("limit", '') || '|' || ifnull(solo_category_id, '') FROM dances WHERE id = ${id}`);
 const order = () => sql(`SELECT group_concat(id, ' ') FROM (SELECT id FROM dances WHERE id > 9000 AND id < 9004 ORDER BY "order")`);

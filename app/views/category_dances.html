@@ -1,0 +1,21 @@
+<%! category_dances(title : String, kind : String, dances : Array[DanceChoice], columns : Int64?) %>
+<div class="mx-auto w-full flex flex-wrap">
+  <div class="mx-auto flex flex-wrap">
+    <h1 class="w-full text-center bg-yellow-400 mb-4"><%= title %></h1>
+
+    <% if columns is Some(n) { %>
+    <div style="display: grid; width: 100%; grid-template-columns: repeat(<%= n %>, 1fr);  gap: 10px;">
+    <% } else { %>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <% } %>
+      <% for dance in dances { %>
+        <% let field = "category[include][\{kind}][\{dance.name}]" %>
+        <div class="my-5 flex flex-row"<% if dance.place is Some((row, col)) { %> style="grid-row:<%= row %>; grid-column:<%= col %>"<% } %>>
+          <input name="<%= field %>" type="hidden" value="0" autocomplete="off">
+          <input class="entry-count h-10" type="checkbox" value="1"<% if dance.chosen { %> checked="checked"<% } %> name="<%= field %>" id="<%= field %>">
+          <label class="mt-1 flex items-center justify-center" for="<%= field %>"><%= dance.name %></label>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>

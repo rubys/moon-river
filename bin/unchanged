@@ -2,7 +2,7 @@
 # Opens every form for a record that's there already and saves it as a browser would, with nothing
 # changed. Nothing in the event should be different afterwards, but for times.
 #
-#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, formations, dancers, dances, multis, people, studios
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, categories, parts, formations, dancers, dances, multis, people, studios
 #
 # Works on copies. Build the server first: bin/build.
 require 'json'
@@ -36,6 +36,12 @@ KINDS = {
      WHERE NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\") GROUP BY s.id"],
   # Put right: a name with spaces around it.
   'dances' => [->(id, _) { "/dances/#{id}/edit" }, '#dance-form', "SELECT id, 0 FROM dances WHERE heat_length IS NULL AND \"order\" >= 0 AND name = trim(name, ' ' || char(160, 9, 10))"],
+  # Put right: times typed as 2pm and days as Friday, which become 14:00 and a date; names with spaces around them; and a split whose
+  # parts don't match what's in it any more. (Two categories with one name can't be saved until one has another.)
+  'categories' => [->(id, _) { "/categories/#{id}/edit" }, 'form[action*="/categories"]',
+    "SELECT id, 0 FROM categories c WHERE (ifnull(time, '') = '' OR time GLOB '[0-9][0-9]:[0-9][0-9]' OR (SELECT ifnull(date, '') NOT GLOB '[0-9][0-9][0-9][0-9]-*' FROM events)) AND ifnull(split, '') = '' AND NOT EXISTS (SELECT 1 FROM cat_extensions WHERE category_id = c.id)
+     AND (ifnull(day, '') = '' OR (SELECT ifnull(date, '') NOT GLOB '*-* - *' OR day BETWEEN substr(date, 1, 10) AND substr(date, 14) FROM events)) AND name = trim(name) AND NOT EXISTS (SELECT 1 FROM categories o WHERE o.name = c.name AND o.id <> c.id)"],
+  'parts' => [->(id, part) { "/categories/#{id}/edit?part=#{part}" }, 'form[action*="/categories"]', "SELECT id, part FROM cat_extensions WHERE ifnull(time, '') = '' OR time GLOB '[0-9][0-9]:[0-9][0-9]'"],
   # Put right: a hidden copy of a dance in it, and parts that differ from it in having semi-finals.
   'multis' => [->(id, _) { "/multis/#{id}/edit" }, '#multi-form',
     "SELECT id, 0 FROM dances d WHERE heat_length IS NOT NULL AND \"order\" >= 0 AND NOT EXISTS (SELECT 1 FROM multis m JOIN dances c ON c.id = m.dance_id WHERE m.parent_id = d.id AND c.\"order\" < 0)
@@ -51,10 +57,10 @@ abort 'usage: bin/unchanged [--workers N] KIND... -- DATABASES' if kinds.empty? 
 server = File.join(__dir__, 'moon-river')
 
 def rows(db, query) = IO.popen(['sqlite3', '-readonly', '-json', db, query], err: File::NULL, &:read).then { |t| t.empty? ? [] : JSON.parse(t) }
-# (No song is the same as a blank one.)
+# (No song is the same as a blank one, and so on. Not routines is the same as not saying.)
 def everything(db)
   rows(db, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").flat_map do |t|
-    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at').tap { |x| %w[song artist].each { |c| x[c] = x[c].to_s if x.key?(c) } }] }
+    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at').tap { |x| %w[song artist day time split].each { |c| x[c] = x[c].to_s if x.key?(c) }; x['routines'] = x['routines'].to_i if x.key?('routines') }] }
   end.to_h
 end
 

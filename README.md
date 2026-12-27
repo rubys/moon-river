@@ -13,6 +13,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 |---|---|
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
+| Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser, but for making the heats (Redo) |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
@@ -59,6 +60,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
+| `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, and locking |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
@@ -144,6 +146,12 @@ Meant, and allowed for in the comparison:
 - Splitting a competition by a part that belongs to another one is answered 404. Rails changes the other one.
 - The list of multi-dances, and a dance's or multi-dance's own page, aren't here. Nothing links to them.
 - Dances can be dragged past one whose name isn't valid. Rails says it was moved, and it isn't. No live event has one.
+- When a category can't be saved, its parts are left alone too. Rails has made or removed them by then.
+- A new category sent without any fields is answered 400.
+- Locking works for an event or category that isn't valid for another reason, such as a counter with an old kind of file (one live event), or
+  two categories with one name. Rails says that it did, and didn't.
+- A dance whose name has a space after it (one old event) can be put in a category. In Rails its boxes do nothing.
+- Where the event's year was mistyped as 0002 (two live events), a category's form has a box for the day. Rails lists all 740,000 days since.
 - Someone with as many closed as open heats of a dance has the closed ones first in its list. Rails has them in no set order.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
@@ -153,6 +161,7 @@ Not done yet:
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
   on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
+- **Redo**, which makes the heats, and saving the settings on the agenda's page are sent to showcase. (Phase 4.)
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
@@ -191,6 +200,20 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+Categories and the agenda, **not in showcase yet**: the fixes are in `showcase-patches/categories`, and the comparison is with a copy that has them.
+
+- Saving a category unchanged could take its heats out of it (325 heats in 27 categories of 12 live events) or into another (895 heats in two events).
+- "Remove this category", on the page for a later part of one, removed whichever category has the part's number. All 114 parts in the live events would do it.
+- Removing a category of routines removed its heats, though the page says that it won't: 5,171 heats in 18 live events are in such categories.
+- A category's own dances lost their songs and their places in multi-dances when they were no longer needed, or saving failed.
+- In an event with routines, saving a category could put a split competition back together, or fail trying (42 heats in one live event).
+- The later part of a category of routines couldn't be saved.
+- A day given by name ("Friday") was cleared by saving, if the event has dates (35 categories in three live events).
+- The agenda was empty for events that keep every level apart (five live events).
+- The agenda counted entries in multi-dances more than once, and left heats without a category out of the total.
+- "Customize ballroom and heat size?" was checked when nothing was.
+- Closed heats of professionals ignored the category chosen for them.
 
 Dances, fixed in showcase (4df46aa0 to e0ef52f2):
 
@@ -232,6 +255,9 @@ Not changed:
   no longer the lead.
 - A dance's page of who's in its heats counts scratched heats in its totals, but not for each person, and leaves out those in its hidden copies. The same here.
 - In five live events, 36 heats are in a split competition but in none of its parts, by their level, age or who leads. Nothing says so, here either.
+- Saving a category puts a few things right, here too: 9am becomes 09:00, a day that isn't one of the event's is cleared (six categories), and parts
+  are made or removed to match its heats.
+- Two categories with one name, which one live event has, can't be saved until one is renamed. The same here.
 - Saving puts a few old multi-dances right, here too: hidden copies of a dance are taken out (15), and parts get the same semi-finals as the whole (4).
 - Saving the form for someone whose package includes an option takes away their seat at that option's table, even if nothing was changed.
   The box is disabled, so the form doesn't send it, and that's read as none. The same here.

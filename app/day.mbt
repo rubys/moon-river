@@ -117,7 +117,7 @@ fn days_of(date : String) -> Array[String] {
   let list = []
   let mut day = from
   // No event is this long: a mistyped year shouldn't fill the page.
-  while day.lexical_compare(to) <= 0 && list.length() < 60 {
+  while day.lexical_compare(to) <= 0 && list.length() < 366 {
     list.push(day)
     day = next_day(day)
   }

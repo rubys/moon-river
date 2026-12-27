@@ -57,9 +57,10 @@ fn Form::id(self : Form, field : String) -> String? {
 pub fn Form::open(
   self : Form,
   action~ : String,
-  id~ : String,
+  id? : String,
   patch~ : Bool,
   multipart~ : Bool = false,
+  class~ : String? = Some("contents"),
   data~ : Array[(String, String?)] = [],
 ) -> Html {
   ignore(self)
@@ -67,8 +68,8 @@ pub fn Form::open(
     "form",
     [
       ..data.map(d => ("data-\{d.0}", d.1)),
-      ("class", Some("contents")),
-      ("id", Some(id)),
+      ("class", class),
+      ("id", id),
       ("enctype", if multipart { Some("multipart/form-data") } else { None }),
       ("action", Some(action)),
       ("accept-charset", Some("UTF-8")),
@@ -119,14 +120,20 @@ pub fn Form::text_field(
   value : String?,
   placeholder? : String,
   pattern? : String,
+  kind~ : String = "text",
+  class~ : String = FIELD,
+  required~ : Bool = false,
+  disabled~ : Bool = false,
 ) -> Html {
   self.marked(
     field,
     tag("input", [
       ("placeholder", placeholder),
       ("pattern", pattern),
-      ("class", Some(FIELD)),
-      ("type", Some("text")),
+      flag("required", required),
+      flag("disabled", disabled),
+      ("class", Some(class)),
+      ("type", Some(kind)),
       ("value", value),
       ("name", self.name(field)),
       ("id", self.id(field)),
@@ -141,13 +148,16 @@ pub fn Form::number_field(
   field : String,
   value : String?,
   whole~ : Bool = false,
+  min? : String,
+  class~ : String = FIELD,
 ) -> Html {
   self.marked(
     field,
     tag("input", [
       ("step", if whole { None } else { Some("any") }),
+      ("min", min),
       ("value", value),
-      ("class", Some(FIELD)),
+      ("class", Some(class)),
       ("type", Some("number")),
       ("name", self.name(field)),
       ("id", self.id(field)),
@@ -176,6 +186,7 @@ pub fn Form::check_box(
   field : String,
   checked~ : Bool,
   class~ : String,
+  data~ : Array[(String, String)] = [],
 ) -> Html {
   let off = tag("input", [
     ("name", self.name(field)),
@@ -183,14 +194,18 @@ pub fn Form::check_box(
     ("value", Some("0")),
     ("autocomplete", Some("off")),
   ])
-  let on = tag("input", [
-    ("class", Some(class)),
-    ("type", Some("checkbox")),
-    ("value", Some("1")),
-    flag("checked", checked),
-    ("name", self.name(field)),
-    ("id", self.id(field)),
-  ])
+  let on = tag(
+    "input",
+    [
+      ..data.map(d => ("data-\{d.0}", Some(d.1))),
+      ("class", Some(class)),
+      ("type", Some("checkbox")),
+      ("value", Some("1")),
+      flag("checked", checked),
+      ("name", self.name(field)),
+      ("id", self.id(field)),
+    ],
+  )
   Html::raw(off.text() + on.text())
 }
 

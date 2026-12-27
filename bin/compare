@@ -14,6 +14,8 @@
 # copies, with a time counting as kept, changed or new. Differences an area allows are named there.
 #
 # SHOWCASE names the showcase checkout (~/git/showcase). Build the server first: bin/build.
+# As on Fly, which has no summer time: an agenda that's past 2 am the night the clocks change isn't an hour off.
+ENV['TZ'] = 'UTC'
 require 'json'
 require 'net/http'
 require 'fileutils'

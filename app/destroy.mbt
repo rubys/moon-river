@@ -39,6 +39,19 @@ fn dependents(table : String) -> Array[(String, String, Dependent)] {
         ("multis", "dance_id", Destroy),
         ("multi_levels", "dance_id", Destroy),
       ]
+    "categories" =>
+      [
+        ("dances", "open_category_id", Nullify),
+        ("dances", "closed_category_id", Nullify),
+        ("dances", "solo_category_id", Nullify),
+        ("dances", "multi_category_id", Nullify),
+        ("dances", "pro_open_category_id", Nullify),
+        ("dances", "pro_closed_category_id", Nullify),
+        ("dances", "pro_solo_category_id", Nullify),
+        ("dances", "pro_multi_category_id", Nullify),
+        ("solos", "category_override_id", Nullify),
+        ("cat_extensions", "category_id", Destroy),
+      ]
     "judges" => [("recordings", "judge_id", Destroy)]
     "entries" => [("heats", "entry_id", Destroy)]
     "heats" =>

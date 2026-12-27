@@ -79,7 +79,7 @@ fn category_of(dance : @rows.Dance, heat : Placed) -> Int64? {
       } else {
         pick(dance.pro_solo_category_id, dance.solo_category_id)
       }
-    _ => dance.closed_category_id
+    _ => pick(dance.pro_closed_category_id, dance.closed_category_id)
   }
 }
 
@@ -113,7 +113,7 @@ fn Agenda::place(self : Agenda, heat : Placed) -> Part? {
       at = {
         category: id,
         extension: Some(x.id),
-        name: "\{category.name} - Part \{x.part.map(n => n.to_string()).unwrap_or("")}",
+        name: part_name(category, x),
       }
     }
   }
@@ -133,4 +133,15 @@ fn number_text(n : Double) -> String {
 ///|
 fn is_whole(n : Double) -> Bool {
   n == n.to_int64().to_double()
+}
+
+///|
+/// Which part of its category a later part is, as it's shown and in links.
+fn part_text(part : @rows.CatExtension) -> String {
+  part.part.map(n => n.to_string()).unwrap_or("")
+}
+
+///|
+fn part_name(category : @rows.Category, part : @rows.CatExtension) -> String {
+  "\{category.name} - Part \{part_text(part)}"
 }

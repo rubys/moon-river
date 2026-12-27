@@ -80,6 +80,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       Owners(Some(self.solo_studios(id_of(id))), trust=25)
     ("DELETE", ["solos", id]) =>
       Owners(Some(self.solo_studios(id_of(id))), trust=50)
+    ("POST", ["categories", "toggle_lock"] | ["categories", _, "toggle_lock"]) =>
+      Owners(None, trust=100)
     _ => Staff
   }
 }

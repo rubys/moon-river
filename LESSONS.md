@@ -153,3 +153,11 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   and so said nothing of the worst of it, a price that's never saved. **Change every field and look at what was kept.** The data said so too: a field offered in 192 events that not one has filled in.
 - Counting what's odd in the live events, before writing anything, took a minute and pointed at three of the seven bugs: copies without their dance, heats counted twice, and prices nobody has.
 - The links again: lists of solos open a dance's form for a dance that no list shows.
+- **Categories** started with all three checks that earlier areas had taught, before anything was written: every category saved untouched in Rails (325 heats dropped off the
+  agenda, 895 moved), every field changed, and what's odd in the data counted. They gave most of the 13 fixes, and the last few came from switching each category's settings on and
+  off again, and removing it, 9,945 times on copies. **Ask of each what must stay true: here, that no heat is ever gone.** A save that fails is safe, but it's a bug too.
+- The worst was again beside the form: "Remove this category", on the page for a part, sent the part's number as if it were a category's.
+- The sample matched at the third comparison, and six of 545 live events then didn't. One was wrong here (times go by name, and two categories had the same one), and fixing it broke
+  a sample event that had matched. Rerun the sample after every fix, not only what the fix was for. The others were events whose year was mistyped, or that Rails says it locked and didn't.
+- A mistyped year made pages of 740,000 lines in Rails, and comparing those took most of the run's 18 minutes. When a check gets slow, find out why: it may be something users wait for too.
+- The comparison ran in the Mac's time zone and differed by an hour on the night the clocks change. It now runs in UTC, as Fly does.

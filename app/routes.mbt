@@ -233,6 +233,27 @@ fn Site::route(
     ("PATCH" | "PUT", ["dances", id]) =>
       self.dance_update(page, id_of(id), request.params.expect("dance"))
     ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
+    ("GET", ["categories"]) =>
+      self.categories_index(page, settings=!blank(get("settings"))).answer(self)
+    ("GET", ["categories", "new"]) => self.category_new(page).answer(self)
+    ("POST", ["categories"]) => self.category_create(page, request.params)
+    ("POST", ["categories", "drop"]) => self.category_drop(page, request)
+    ("POST", ["categories", "toggle_lock"]) =>
+      self.lock_agenda(get("return_to"))
+    ("GET", ["categories", id, "edit"]) =>
+      self
+      .category_edit(page, id_of(id), part=get("part") is Some(_))
+      .answer(self)
+    ("PATCH" | "PUT", ["categories", id]) =>
+      self.category_update(
+        page,
+        id_of(id),
+        request.params,
+        part=get("part") is Some(_),
+      )
+    ("DELETE", ["categories", id]) =>
+      self.category_destroy(id_of(id), part=get("part") is Some(_))
+    ("POST", ["categories", id, "toggle_lock"]) => self.lock_category(id_of(id))
     ("POST", ["dances", "agenda"]) => self.dance_agenda(request.params)
     ("GET", ["studios", id, "solos"]) =>
       self.studio_solos(page, id_of(id)).answer(self)

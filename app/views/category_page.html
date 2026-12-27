@@ -1,0 +1,143 @@
+<%! category_page(site : Site, f : CategoryForm) %>
+<% let form = f.form %>
+<% let category = f.item.category %>
+<% let part = f.item.extension is Some(_) %>
+<% let path = "\{site.categories_path()}/\{f.item.category_or_part()}" %>
+<% let dates = f.dates() %>
+<% let save = if f.is_new() { "Create Category" } else if part { "Update Cat extension" } else { "Update Category" } %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl"><%= if f.is_new() { "New category" } else { "Editing category" } %></h1>
+
+  <%= form.open(action=if f.is_new() { site.categories_path() } else if f.item.extension is Some(e) { "\{path}?part=\{part_text(e)}" } else { path }, patch=!f.is_new()) %>
+  <%= form.error_list("category") %>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>In order to add dates or times, you must add a start date in the <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.root %>/event/settings">Settings</a> page.</li>
+<ul class="ml-4 list-disc list-outside">
+<li>Day and time are optional, but if entered will appear on the <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.heats_path() %>">Heat List</a> page.</li>
+<li>If the first agenda item has a time <strong>and</strong> a time between events is provided in the settings page, then
+start times for each heat will show up on the heats page.</li>
+<li>Times on agenda items after the first indicate a time that the agenda item will start no earlier than.  Too many heats in previous agenda items may delay the start.</li>
+</ul>
+<li>Each dance can be in only one Closed, Open, and Solo category.  Adding a dance to this category will replace any prior association that dance might have had with any other category.</li>
+<% if !f.is_new() && !part { %>
+<li class="text-red-600">Removing a category will remove it from the agenda and make all associated dances
+<span class="font-bold">unassociated with any category</span>.  Doing so will <span class="font-bold">not</span> delete any heats or scores that have been entered for that dance.</li>
+<% } %>
+</ul>
+</div>
+
+  <div class="my-5">
+    <%= form.label("name") %>
+    <%= form.text_field("name", if f.item.name == "" && form.errors.is_empty() { None } else { Some(f.item.name) }, required=true, disabled=part) %>
+  </div>
+
+<% if !blank(f.event.date) { %>
+  <% if !dates.is_empty() { %>
+  <div class="my-5" data-controller="date-range">
+    <%= form.label("day") %>
+    <%= form.select("day", dates, f.item.day) %>
+  </div>
+  <% } else if !(has_day(f.event) && f.event.date.unwrap_or("").length() == 10) { %>
+  <div class="my-5">
+    <%= form.label("day") %>
+    <%= form.text_field("day", f.item.day, placeholder=f.day, class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full placeholder-indigo-300") %>
+  </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("time") %>
+    <%= form.text_field("time", f.item.time, placeholder="1 pm", kind=if has_day(f.event) { "time" } else { "text" }) %>
+  </div>
+<% } %>
+
+  <div class="my-5">
+    <%= form.label("duration", text="Minimum Duration (minutes)") %>
+    <%= form.text_field("duration", number_text_of(f.item.duration)) %>
+  </div>
+
+  <% if !part { %>
+  <div class="my-5">
+    <%= form.label("cost_override", text="Cost Override (if different)") %>
+    <%= form.number_field("cost_override", Some(category.cost_override.map(c => c.plain()).unwrap_or(""))) %>
+  </div>
+
+  <% if f.event.agenda_based_entries { %>
+    <div class="my-5">
+    <%= form.label("studio_cost_override", text="Studio Cost Override (if different)") %>
+    <%= form.number_field("studio_cost_override", Some(category.studio_cost_override.map(c => c.plain()).unwrap_or(""))) %>
+    </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.check_box("routines", checked=category.routines == Some(true), class="entry-count h-10", data=[("agenda", f.event.agenda_based_entries.to_string())]) %>
+    <%= form.label("routines", text=if f.event.agenda_based_entries { "Separate set of dances from main program" } else { "Agenda Item for \"Routines\" (include all dances)?" }) %>
+  </div>
+
+  <% if f.event.pro_heats { %>
+  <div class="my-5">
+    <%= form.check_box("pro", checked=category.pro, class="entry-count h-10") %>
+    <%= form.label("pro", text="Professionals only?") %>
+  </div>
+  <% } %>
+
+  <% if f.event.student_judge_assignments { %>
+  <div class="my-5">
+    <%= form.check_box("use_category_scoring", checked=category.use_category_scoring, class="entry-count h-10") %>
+    <%= form.label("use_category_scoring", text="Use category scoring (one score per student per category)?") %>
+  </div>
+  <% } %>
+
+  <div data-controller="category-override">
+  <div class="my-5">
+    <%= form.check_box("customize", checked=category.ballrooms is Some(_) || category.max_heat_size is Some(_) || !blank(category.split), class="entry-count h-10", data=[("category-override-target", "toggle")]) %>
+    <%= form.label("customize", text="Customize ballroom and heat size?") %>
+  </div>
+
+  <div class="my-5" data-category-override-target="form">
+  <%= form.label("ballrooms") %>
+  <ul class="ml-6">
+  <li class="my-2"><%= form.radio_button("ballrooms", "1", checked=category.ballrooms == Some(1)) %> One ballroom</li>
+  <li class="my-2"><%= form.radio_button("ballrooms", "2", checked=category.ballrooms == Some(2)) %> Two ballrooms:
+  <ul class="ml-8">
+  <li>Ballroom A: Amateur follower with instructor</li>
+  <li>Ballroom B: Amateur leader (includes amateur couples)</li>
+  </ul></li>
+  <li class="my-2"><%= form.radio_button("ballrooms", "3", checked=category.ballrooms == Some(3)) %> Two ballrooms (rotating by block)</li>
+  <li class="my-2"><%= form.radio_button("ballrooms", "5", checked=category.ballrooms == Some(5)) %> Three ballrooms (rotating by block)</li>
+  <li class="my-2"><%= form.radio_button("ballrooms", "6", checked=category.ballrooms == Some(6)) %> Four ballrooms (rotating by block)</li>
+  </ul>
+  </div>
+
+  <div class="my-5" data-category-override-target="form">
+    <%= form.label("max_heat_size", text="Max heat size") %>
+    <%= form.number_field("max_heat_size", number_text_of(category.max_heat_size), whole=true) %>
+  </div>
+
+  <div class="my-5" data-category-override-target="form">
+    <%= form.label("heats", text="Split Agenda after this many heats") %>
+    <%= form.text_field("split", category.split, pattern="[0-9]+([, ] *[0-9]+)*", class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full invalid:border-red-600 invalid:border-4") %>
+  </div>
+  </div>
+
+<% for kind in f.kinds { %>
+<%= category_dances(kind.0, kind.1, kind.2, f.columns) %>
+<% } %>
+<% } %>
+
+  <div class="inline">
+    <input type="submit" name="commit" data-disable-with="<%= save %>" value="<%= save %>" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer">
+  </div>
+</form>
+
+  <% if f.is_new() { %>
+  <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.categories_path() %>">Back to categories</a>
+  <% } else { %>
+  <% if !part { %>
+  <a class="btn-grey" data-turbo-method="delete" data-turbo-confirm="Are you sure?" href="<%= path %>">Remove this category</a>
+  <% } %>
+  <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.categories_path() %>">Back to agenda</a>
+  <% } %>
+</div>
