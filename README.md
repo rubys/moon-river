@@ -135,7 +135,7 @@ Meant, and allowed for in the comparison:
 - **Max Gap** tries fewer changes on a list of over 230 solos, so that nobody waits. It's random, so its answers aren't compared with Rails:
   a browser test checks what has to be true of them.
 - Solos can be dragged past one whose entry isn't valid (three live events have such old entries). Rails answers 422 and nothing moves.
-- A studio's own formation goes back to the studio when it's saved or scratched, not to the page of Nobody. (The patches do that too.)
+- A studio's own formation goes back to the studio when it's saved or scratched, not to the page of Nobody. (Showcase does that too now.)
 - An event without a Nobody is given one when a studio's formation is saved. Rails does it when the form is opened.
 - A formation with someone who isn't there isn't saved at all. Rails answers 404 with half of it saved.
 - The list of formations and a formation's own page aren't here. Nothing links to them, and Rails can't draw the page.
@@ -178,8 +178,7 @@ Fixed in showcase, and the same here:
 - In an event with only open heats, saving an entry scratched any closed ones from before that was chosen, even if nothing was changed, and added
   open ones that weren't scheduled. The same went for only closed. Two live events have such heats.
 
-Formations, fixed here, and in a copy of showcase, but not in showcase yet (`showcase-patches/formations/`, one bug to a patch, with tests). Until it is, compare
-formations with that copy (`SHOWCASE=...`):
+Formations, fixed in showcase (9dcbbd48 to 254799fe):
 
 - Opening a formation from the page of a student in it who isn't one of the couple, or a studio's own from the agenda, put them in place of the leader or follower,
   and the form's script chose somebody else for the place they had. Saving that untouched changed 185 of the 429 live formations.
