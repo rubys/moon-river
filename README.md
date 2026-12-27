@@ -189,7 +189,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Multi-dances and their splits, not in showcase yet. The fixes are in `showcase-patches/multis`, and it's a copy of showcase with them that this app matches:
+Multi-dances and their splits, fixed in showcase (24c33b67 to e413dadf):
 
 - Putting a split competition back together could delete its heats, with their scores. "All" for one couple type did it.
 - Choosing where a part stops could leave couples in no part, or in two. Now the change is refused if it still would, and nothing is saved.
