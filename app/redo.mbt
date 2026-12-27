@@ -521,7 +521,39 @@ fn Site::set_number(
 }
 
 ///|
-/// The Redo button.
+/// Does what a button does that's there only while the agenda isn't locked. A page from before it was
+/// still has the button.
+fn Site::unless_locked(
+  self : Site,
+  path : String,
+  act : () -> Answer raise,
+) -> Answer raise {
+  if self.event().locked {
+    self.redirect(path, notice="The agenda is locked; unlock it to do that.")
+  } else {
+    act()
+  }
+}
+
+///|
+/// The Redo button of the agenda's page.
+fn Site::redo_agenda(self : Site) -> Answer raise {
+  let scored = self.db.transaction(() => self.schedule())
+  {
+    ..self.redirect(
+      self.categories_path(),
+      notice="\{self.last_heat()} heats generated.",
+    ),
+    broadcasts: if scored {
+      [self.score_update()]
+    } else {
+      []
+    },
+  }
+}
+
+///|
+/// The Redo button of the page with the heats.
 fn Site::redo(self : Site) -> Answer raise {
   let scored = self.db.transaction(() => self.schedule())
   let mut notice = "\{self.last_heat()} heats generated."
@@ -531,10 +563,6 @@ fn Site::redo(self : Site) -> Answer raise {
     notice = "\{notice} \{locked} categories locked."
   }
   let broadcasts = if scored { [self.score_update()] } else { [] }
-  let event = self.event()
-  if event.locked && self.db.count("SELECT count(*) FROM scores", []) > 0 {
-    broadcasts.push(self.counter_update(event))
-  }
   { ..self.redirect(self.heats_path(), notice~), broadcasts, }
 }
 

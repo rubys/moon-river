@@ -124,7 +124,7 @@ fn Site::heats_renumber(self : Site, request : @web.Request) -> Answer raise {
   if request.params.get("before") is Some(_) {
     self.move_heat(request, number("before"), number("after"))
   } else {
-    self.close_gaps()
+    self.unless_locked(self.heats_path(), () => self.close_gaps())
   }
 }
 
@@ -275,10 +275,13 @@ fn Site::close_gaps(self : Site) -> Answer raise {
     self.start_parts()
     (scored, count)
   })
-  let done : Changed = { total: None, numbered: count > 0, scored, }
   {
     ..self.redirect(self.heats_path(), notice="\{count} heats renumbered."),
-    broadcasts: self.heats_changed(self.event(), done, self.any_scores()),
+    broadcasts: if scored {
+      [self.score_update()]
+    } else {
+      []
+    },
   }
 }
 

@@ -236,9 +236,12 @@ fn Site::route(
     ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
     ("GET", ["heats"]) =>
       self.heats_index(page, get("cat"), get("heat")).answer(self)
-    ("POST", ["heats", "redo"]) => self.redo()
-    ("POST", ["heats", "undo"]) => self.heats_undo()
-    ("POST", ["heats", "clean"]) => self.heats_clean()
+    ("POST", ["heats", "redo"]) =>
+      self.unless_locked(self.heats_path(), () => self.redo())
+    ("POST", ["heats", "undo"]) =>
+      self.unless_locked(self.heats_path(), () => self.heats_undo())
+    ("POST", ["heats", "clean"]) =>
+      self.unless_locked(self.heats_path(), () => self.heats_clean())
     ("POST", ["heats", "renumber"]) => self.heats_renumber(request)
     ("POST", ["heats", "drop"]) => self.heat_drop(request)
     ("POST", ["heats", "schedule"]) => self.schedule_late()
@@ -248,6 +251,8 @@ fn Site::route(
       self.categories_index(page, settings=!blank(get("settings"))).answer(self)
     ("GET", ["categories", "new"]) => self.category_new(page).answer(self)
     ("POST", ["categories"]) => self.category_create(page, request.params)
+    ("POST", ["categories", "redo"]) =>
+      self.unless_locked(self.categories_path(), () => self.redo_agenda())
     ("POST", ["categories", "drop"]) => self.category_drop(page, request)
     ("POST", ["categories", "toggle_lock"]) =>
       self.lock_agenda(get("return_to"))
@@ -338,8 +343,7 @@ fn Site::route(
     }
     ("GET", ["event", "settings"]) if get("tab") == Some("Prices") =>
       self.prices_page(page).answer(self)
-    ("PATCH" | "PUT", ["event", _]) =>
-      self.save_prices(request.params.expect("event"))
+    ("PATCH" | "PUT", ["event", _]) => self.save_event(request.params)
     ("GET", ["billables"]) => self.billables_index(page).answer(self)
     ("POST", ["billables"]) =>
       self.billable_save(page, None, request.params.expect("billable"))

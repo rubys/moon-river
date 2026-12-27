@@ -217,3 +217,8 @@ copies of every live event.
   look for what takes the action back.**
 - A live update was counted with the wrong request once in a run of everything, as the comparison gave it only 50 ms to come. It looked like a bug in the app. **What waits a fixed time
   should wait for what's expected, and give up late.**
+
+**The agenda's settings** took little, as Redo and the form were there. What was wrong in showcase wasn't in the form, but in what a page can still ask for after somebody else has changed things:
+locking only hid buttons. **For every button that's sometimes hidden or disabled, ask what the server does when it's pressed anyway.** A comparison doesn't ask unless an area is written to.
+
+- The number of tests that ran was the only sign that the fixes had been built on yesterday's showcase: 20 were missing, and all passed. **Read how many ran, not just that none failed.**

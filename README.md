@@ -63,7 +63,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
-| `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, and locking |
+| `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, the settings, and locking |
 | `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, and cleaning up |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
@@ -159,7 +159,7 @@ Meant, and allowed for in the comparison:
   two categories with one name. Rails says that it did, and didn't.
 - Prices can be saved for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
 - A package is given to people who aren't valid for some other reason, such as a student without a level. Rails counts them, and doesn't.
-- Only the prices are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
+- Only the prices and the settings on the agenda's page are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
 - An amount of $100,000 or more keeps its cents.
 - A package's or option's own page isn't here, nor a payment's. Nothing links to them.
 - An amount paid is kept in whole cents, which is all the form allows, and a date only as a browser sends it, 2025-03-07. Rails keeps fractions of a cent and guesses at others:
@@ -175,7 +175,7 @@ Not done yet:
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
   on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
-- Saving the settings on the agenda's page, and Redo on that page, are sent to showcase. So are the form for a heat, limits, and the pages to print. (Phase 4 and 5.)
+- The form for a heat, limits, and the pages to print are sent to showcase. (Phase 4 and 5.)
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
@@ -214,6 +214,11 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+The agenda's settings, fixed in a copy of showcase and not in showcase yet:
+
+- Locking the agenda only took buttons away. A page from before that could still redo, renumber, undo and clean, and saving its settings could redo everything. Dragging a category was already refused.
+- Settings that couldn't be saved led to an error page. They're saved here: all that could be wrong is the event's date or its counter's file, which aren't on that form.
 
 Heats, fixed in showcase (bedeea1e to 94de1f25):
 
@@ -327,7 +332,6 @@ Not changed:
 
 - If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here
   it stays as they're ranked. No page asks for that.
-- Renumbering a locked agenda that has no gaps, but has heats that aren't scheduled, doesn't tell the counter. Rails does, and it draws the same number again. (`heats` and `late` compared in one run show this.)
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).
 - `/scores/ID/heats` sets the browser up and goes to the usual pages. In showcase it's a second set of pages.

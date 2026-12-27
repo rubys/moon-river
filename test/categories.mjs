@@ -1,4 +1,4 @@
-// The agenda in a real browser, with showcase's own scripts: a category's form, dragging heats with it, splitting it, and locking.
+// The agenda in a real browser, with showcase's own scripts: a category's form, dragging heats with it, splitting it, the settings, and locking.
 //   node categories.mjs DATABASE [SCREENSHOT_DIR]    (after bin/build; works on a copy)
 import { chromium } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
@@ -66,8 +66,14 @@ is("and are in no category", await p.locator("text=Uncategorized").count(), 1);
 
 await press("text=New category"); is("a new one has nothing checked", await p.locator("input[id^='category[include]']:checked").count(), 0);
 await p.fill("#category_name", "Test <Rhythm>"); await p.check("[id='category[include][Open][Test Rumba & \"Co\"]']"); await press("input[value='Create Category']"); is("created", await p.innerText("#notice"), "Test <Rhythm> was successfully created."); is("and has the heats", await p.locator("text=Uncategorized").count(), 0);
-await press("a[href$='toggle_lock']"); is("locked", await p.innerText("#notice"), "Agenda locked."); is("nothing to drag", await p.locator("tr[draggable]").count(), 0); is("or redo", await p.isDisabled("button:text-is('Redo')"), true);
-await press("a:text-is('Show Settings')"); await shot("agenda-settings"); is("settings are shown", await p.inputValue("#event_heat_length"), "60"); is("without what would redo it", await p.locator("#event_max_heat_size").count(), 0);
+await press("a:text-is('Show Settings')"); is("settings are shown", await p.inputValue("#event_heat_length"), "60"); is("sliders have what's saved", await p.locator("input[type=range]").evaluateAll(all => all.map(e => e.value === e.getAttribute("value")).join(" ")), "true true true");
+sql("UPDATE heats SET number = number + 40 WHERE id > 90000 AND number > 0"); const before = numbers();
+await p.fill("#event_heat_length", "75"); await press("button[name=tab]"); is("times are saved", await p.innerText("#notice"), "Event was successfully updated."); is("and heats stay", numbers(), before); is("still shown", await p.inputValue("#event_heat_length"), "75");
+await p.fill("#event_max_heat_size", "7"); await press("button[name=tab]"); is("a size makes them again", (await p.innerText("#notice")).endsWith("heats generated."), true); is("from the first", sql("SELECT CAST(min(number) AS INTEGER) FROM heats WHERE number > 0"), "1");
+await press("button:text-is('Redo')"); is("as does Redo", (await p.innerText("#notice")).endsWith("heats generated."), true);
+const stale = await browser.newPage(); await stale.goto(url + "/categories"); const made = numbers();
+await press("a[href$='toggle_lock']"); is("locked", await p.innerText("#notice"), "Agenda locked."); await stale.click("button:text-is('Redo')"); await stale.waitForSelector("#notice"); is("a page from before is told so", await stale.innerText("#notice"), "The agenda is locked; unlock it to do that."); is("and nothing's redone", numbers(), made); await stale.close(); is("nothing to drag", await p.locator("tr[draggable]").count(), 0); is("or redo", await p.isDisabled("button:text-is('Redo')"), true);
+await press("a:text-is('Show Settings')"); await shot("agenda-settings"); is("settings are shown", await p.inputValue("#event_heat_length"), "75"); is("without what would redo it", await p.locator("#event_max_heat_size").count(), 0);
 
 is("no errors in the page", errors.join("; "), "");
 await browser.close(); server.kill(); rmSync(run, { recursive: true });

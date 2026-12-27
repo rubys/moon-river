@@ -103,7 +103,7 @@ dances = [%w[GET /dances], %w[GET /dances/new], ['GET', "/dances/#{dance}/edit"]
 # (Scratching a heat restores it when asked again.)
 heats = [%w[GET /heats], %w[POST /heats/drop?source=99999999&target=99999998], %w[POST /heats/clean], *entered.map { |id| ['DELETE', "/heats/#{run.(db, "SELECT max(id) FROM heats WHERE entry_id = #{id}").dig(0, 0)}"] }]
 category = run.(db, 'SELECT id FROM categories ORDER BY id LIMIT 1').dig(0, 0) || 1
-categories = [%w[GET /categories], %w[GET /categories/new], ['GET', "/categories/#{category}/edit"], %w[POST /categories/drop?source=99999999&target=99999998], %w[DELETE /categories/99999999], %w[POST /categories/99999999/toggle_lock]]
+categories = [%w[GET /categories], %w[GET /categories/new], ['GET', "/categories/#{category}/edit"], %w[POST /categories/drop?source=99999999&target=99999998], %w[DELETE /categories/99999999], %w[POST /categories/99999999/toggle_lock], %w[POST /categories/redo], ['PATCH', "/event/#{run.(db, 'SELECT id FROM events').dig(0, 0)}?tab=Categories&event[heat_length]=90"]]
 paid = [['GET', "/people/#{person}/payments"], ['GET', "/people/#{person}/payments/new"], ['POST', "/people/#{person}/payments"], ['GET', "/people/#{person}/payments/99999999/edit"], ['DELETE', "/people/#{person}/payments/99999999"]]
 item = run.(db, 'SELECT id FROM billables ORDER BY id LIMIT 1').dig(0, 0) || 1
 billables = [%w[GET /billables], %w[GET /billables/new?type=option], ['GET', "/billables/#{item}/edit"], ['GET', "/billables/#{item}/people"], ['GET', "/billables/#{item}/missing"], ['GET', '/event/settings?tab=Prices'], %w[POST /billables/drop?source=99999999], %w[DELETE /billables/99999999]]

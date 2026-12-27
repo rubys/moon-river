@@ -118,17 +118,6 @@ fn change_prices(was : @rows.Event, form : @web.Fields) -> @rows.Event {
       "studio_formation_cost",
       was.studio_formation_cost,
     ),
-    // Saving any of the settings puts these right.
-    dance_limit: if was.dance_limit == Some(0) {
-      None
-    } else {
-      was.dance_limit
-    },
-    closed_scoring: if was.include_closed && !was.include_open {
-      "="
-    } else {
-      was.closed_scoring
-    },
   }
 }
 
@@ -145,7 +134,7 @@ fn Site::save_prices(self : Site, form : @web.Fields) -> Answer raise {
     raise NotFound
   }
   let was = self.event()
-  ignore(@rows.update(self.db, was, change_prices(was, form)))
+  ignore(@rows.update(self.db, was, put_right(change_prices(was, form))))
   self.redirect(self.prices_path(), notice="Event was successfully updated.")
 }
 
