@@ -117,7 +117,8 @@ fn Site::with_package(self : Site, person : @rows.Person) -> @rows.Person raise 
 }
 
 ///|
-/// The packages for their type, with none first unless they have to have one.
+/// The packages for their type, with none first unless they have to have one. Someone new has no entries;
+/// their id, 0, is also Nobody's, who has.
 fn Site::packages_for(
   self : Site,
   person : @rows.Person,
@@ -130,7 +131,7 @@ fn Site::packages_for(
   let needed = event.package_required &&
     (
       !(is_student(person) || is_professional(person)) ||
-      directory(self.db).active(person)
+      (person.id != 0 && directory(self.db).active(person))
     )
   if !list.is_empty() && !needed {
     list.insert(0, ("", ""))

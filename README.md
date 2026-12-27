@@ -114,6 +114,10 @@ Meant, and allowed for in the comparison:
   after their type was changed.
 - The box for a judge who dances is answered with whom they avoid, not with everything about them: the page reads no more.
 - A page to go back to after editing someone has to be on this site.
+- Back numbers are given even if two people of one type have the same name but for spaces ("Doe, Jane" and "Doe,Jane", from
+  before names were tidied). Rails then gives nobody a number, and doesn't say so. Two live events have this.
+- The list of couples works when someone has no age or level. Rails answers 500. Two live events have this.
+- For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
 

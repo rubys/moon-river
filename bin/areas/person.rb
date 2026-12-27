@@ -1,4 +1,6 @@
 # The form for a person: new and edit, what it asks for as it's filled in, saving it, and removing them.
+# A date without a year: Rails offers that day of the coming year, and here none is offered.
+prepare "UPDATE events SET date = '2025-03-07' WHERE date <> '' AND date NOT GLOB '*[0-9][0-9][0-9][0-9]*'"
 some = ->(where, n) { ids("SELECT id FROM people WHERE id <> 0 AND (#{where}) ORDER BY id").sample(n, random: rng) }
 studios = ids('SELECT id FROM studios WHERE id <> 0 ORDER BY id')
 interesting = ["type = 'Student'", "type = 'Professional'", "type = 'Guest'", "type = 'Judge'", "type NOT IN ('Student', 'Professional', 'Guest', 'Judge')",
@@ -58,7 +60,7 @@ columns = %w[name studio_id type level_id role back exclude_id invoice_to_id pac
 filled = lambda do |id, **more|
   row = columns.zip(sql("SELECT #{columns.join(', ')} FROM people WHERE id = #{id}").first).to_h
   row['level_id'] = ids('SELECT min(id) FROM levels').first.to_s if row['level_id'].empty?
-  row['age_id'] = sql("SELECT coalesce(age_id, 1) FROM people WHERE id = #{id}").dig(0, 0)
+  row['age_id'] = sql("SELECT coalesce(age_id, (SELECT min(id) FROM ages)) FROM people WHERE id = #{id}").dig(0, 0)
   form = row.transform_keys { |k| "person[#{k}]" }
   sql("SELECT option_id, count(*), max(table_id) FROM person_options WHERE person_id = #{id} GROUP BY 1").each do |option, count, table|
     form["person[options][#{option}]"] = count
@@ -129,7 +131,8 @@ if studios.any? && interesting.any?
 
   # A judge who also dances isn't given themselves to judge: the box on the judge's page.
   judge = some.("type = 'Judge'", 1).first
-  pro = some.("type = 'Professional'", 1).first
+  # Rails can't save someone whose name is only spaces away from another's.
+  pro = some.("type = 'Professional' AND (SELECT count(*) FROM people o WHERE o.type = people.type AND replace(trim(o.name), ', ', ',') = replace(trim(people.name), ', ', ',')) = 1", 1).first
   if judge && pro
     only = "Rails sends all of the judge; the page looks at who they aren't to judge"
     json "/people/#{judge}", meth: 'PATCH', accept: 'application/json', differs: only, except: %w[redirect], person: { exclude_id: pro.to_s }
@@ -139,7 +142,10 @@ if studios.any? && interesting.any?
   # Someone whose type has changed can have entries that no longer make sense, and Rails says it has
   # scratched their heats when it hasn't.
   save.(dancer) if third
-  removed = [made, dancer, other, *some.("id IN (SELECT person_id FROM formations) OR id IN (SELECT instructor_id FROM entries)", 1), *some.('id IN (SELECT person_id FROM payments)', 1), judge].compact.uniq
+  type_of = ->(column) { "(SELECT type FROM people WHERE people.id = #{column})" }
+  odd = "coalesce(instructor_id, 0) = 0 AND #{type_of.('lead_id')} = 'Student' AND #{type_of.('follow_id')} = 'Student'"
+  removed = [made, dancer, other, *some.("id IN (SELECT person_id FROM formations) OR id IN (SELECT instructor_id FROM entries)", 1), *some.('id IN (SELECT person_id FROM payments)', 1), judge].compact.uniq -
+    ids("SELECT id FROM people WHERE id IN (SELECT lead_id FROM entries WHERE #{odd} UNION SELECT follow_id FROM entries WHERE #{odd} UNION SELECT instructor_id FROM entries WHERE #{odd})")
   removed.each { |id| post "/people/#{id}", '_method' => 'delete' }
   removed.first(4).each { |id| post "/people/#{id}", '_method' => 'delete' }
   removed.first(4).each { |id| get "/people/#{id}/edit" }

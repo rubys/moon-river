@@ -112,3 +112,6 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - Bugs that lose data don't show in a comparison, as both lose it. Two were found by reading, then shown in Rails by sending
   the form back as the browser would. The comparison sent options that the real form leaves out, so it missed one.
 - A browser test that waits for "no network activity" doesn't wait at all once a page has loaded, and blamed the app.
+- All 545 usable live events were then compared, and 10 differed that the sample hadn't shown. One was wrong here: someone new has
+  id 0 until they're saved, which is also Nobody's id. The rest were old rows that Rails can't save or show, and one request the
+  comparison sent that no form would.

@@ -1,5 +1,8 @@
 # Lists of people, back numbers, and the settings on a judge's page.
-%w[/people /people/students /people/guests /people/professionals /people/staff /people/couples /people/backs].each { |page| get page }
+%w[/people /people/students /people/guests /people/professionals /people/staff /people/backs].each { |page| get page }
+# Rails answers 500 when either of a couple has no level, or no age where those are shown.
+get '/people/couples' if sql("SELECT 1 FROM entries JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id JOIN events
+  WHERE l.type = 'Student' AND f.type = 'Student' AND (l.level_id IS NULL OR f.level_id IS NULL OR (track_ages AND (l.age_id IS NULL OR f.age_id IS NULL)))").empty?
 sorts = %w[name type role level age studio heats solos multis]
 %w[/people /people/students /people/professionals].each { |page| sorts.each { |sort| get "#{page}?sort=#{sort}" } }
 get '/people/professionals?sort=amcouples'
@@ -30,12 +33,15 @@ if chose.any?
   get "/people/package/#{chose[0][1]}"
 end
 
-post '/people/backs', 'pro_numbers' => '101', 'student_numbers' => '201'
-get '/people/backs'
-post '/people/backs', 'pro_numbers' => '500', 'student_numbers' => '500' # the same numbers twice: refused, if there are both
-post '/people/backs', 'pro_numbers' => '7'
-post '/people/backs', 'pro_numbers' => '', 'student_numbers' => '1000'
-get '/people/backs'
+# When two people of one type have the same name (but for spaces), Rails gives nobody a number, and doesn't say so.
+if sql("SELECT 1 FROM people GROUP BY replace(trim(name), ', ', ','), type HAVING count(*) > 1").empty?
+  post '/people/backs', 'pro_numbers' => '101', 'student_numbers' => '201'
+  get '/people/backs'
+  post '/people/backs', 'pro_numbers' => '500', 'student_numbers' => '500' # the same numbers twice: refused, if there are both
+  post '/people/backs', 'pro_numbers' => '7'
+  post '/people/backs', 'pro_numbers' => '', 'student_numbers' => '1000'
+  get '/people/backs'
+end
 
 ids("SELECT id FROM people WHERE type = 'Judge' ORDER BY id").sample(2, random: rng).each do |judge|
   2.times { json "/people/#{judge}/toggle_present" }
