@@ -327,6 +327,7 @@ Not changed:
 
 - If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here
   it stays as they're ranked. No page asks for that.
+- Renumbering a locked agenda that has no gaps, but has heats that aren't scheduled, doesn't tell the counter. Rails does, and it draws the same number again. (`heats` and `late` compared in one run show this.)
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).
 - `/scores/ID/heats` sets the browser up and goes to the usual pages. In showcase it's a second set of pages.
