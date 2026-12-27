@@ -192,7 +192,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Dances, not in showcase yet. The fixes are in `showcase-patches/dances`, and it's a copy of showcase with them that this app matches:
+Dances, fixed in showcase (4df46aa0 to e0ef52f2):
 
 - The price entered in a dance's form was dropped, without saying so. The form has offered one in 192 live events, and no dance but a multi-dance has ever had one.
 - A dance that's also among the routines has a hidden copy, found by its name. Renaming the dance lost the copy (three live events have such copies), and removing it
