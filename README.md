@@ -173,8 +173,7 @@ Fixed in showcase, and the same here:
 - In an event with only open heats, saving an entry scratched any closed ones from before that was chosen, even if nothing was changed, and added
   open ones that weren't scheduled. The same went for only closed. Two live events have such heats.
 
-Fixed here, and in a copy of showcase, but not in showcase yet (`showcase-patches/solos/`, one bug to a patch, with tests). Until it is, compare solos with
-that copy (`SHOWCASE=...`):
+Solos, fixed in showcase (922bd892 to f336d8c8):
 
 - Saving a solo's form unchanged gave two students the first instructor in the list. It could also change a partner, the level, the age where ages
   aren't kept, or the dance, or fail. Of 7,006 solos in the live events, 1,049 were changed by it, and 19 couldn't be saved. Changing the level lost who's billed.
