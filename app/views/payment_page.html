@@ -1,0 +1,56 @@
+<%! payment_page(site : Site, f : PaymentForm) %>
+<% let form = f.form %>
+<% let list = site.payments_path(f.person.id) %>
+<% let path = f.id.map(id => "\{list}/\{id}").unwrap_or(list) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="text-center font-bold text-4xl mb-8"><%= if f.id is Some(_) { "Edit" } else { "New" } %> Payment for <%= f.person.name %></h1>
+
+<%= form.open(action=path, id="payment-form", patch=f.id is Some(_)) %>
+  <% if !form.errors.is_empty() { %>
+    <div id="error_explanation" class="bg-red-50 text-red-500 px-3 py-2 font-medium rounded-md mt-3">
+      <h2><%= form.errors.length() %> <%= if form.errors.length() == 1 { "error" } else { "errors" } %> prohibited this payment from being saved:</h2>
+
+      <ul class="list-disc ml-6">
+        <% for e in form.errors { %>
+          <li><%= e.full() %></li>
+        <% } %>
+      </ul>
+    </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("person_id", text="Person") %>
+      <%= form.hidden("person_id", f.person.id.to_string()) %>
+      <div class="block shadow-sm rounded-md border border-gray-200 bg-gray-100 px-3 py-2 mt-2 w-full">
+        <%= f.person.name %>
+      </div>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("amount") %>
+    <%= form.number_field("amount", f.amount, step="0.01", placeholder="0.00", class=f.look("amount")) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("date") %>
+    <%= form.text_field("date", f.date, kind="date", class=f.look("date")) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("comment") %>
+    <%= form.text_area("comment", f.comment, rows=4, class=f.look("comment")) %>
+  </div>
+
+</form>
+
+  <div class="mx-auto flex justify-center">
+    <% if f.id is Some(_) { %>
+    <button type="submit" class="btn-blue" form="payment-form">Update Payment</button>
+    <%= site.up_button("Remove Payment", path, "delete", class="btn-grey", disabled=false, confirm="Are you sure you want to delete this payment?") %>
+    <a class="btn-green" href="<%= list %>">Back to Payments</a>
+    <% } else { %>
+    <button type="submit" class="btn-blue" form="payment-form">Create Payment</button>
+    <a class="btn-grey" href="<%= list %>">Back to Payments</a>
+    <% } %>
+  </div>
+</div>

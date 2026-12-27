@@ -288,6 +288,26 @@ fn Site::route(
     ("DELETE", ["people", id]) => self.person_destroy(id_of(id))
     ("POST", ["people", id, "remove_option"]) =>
       self.remove_option(id_of(id), get("option"))
+    ("GET", ["people", id, "payments"]) =>
+      self.payments_page(page, id_of(id)).answer(self)
+    ("POST", ["people", id, "payments"]) =>
+      self.payment_save(page, id_of(id), None, request.params.expect("payment"))
+    ("GET", ["people", id, "payments", "new"]) =>
+      self.payment_new(page, id_of(id)).answer(self)
+    ("GET", ["people", id, "payments", payment, "edit"]) =>
+      self.payment_edit(page, id_of(id), id_of(payment)).answer(self)
+    ("PATCH" | "PUT", ["people", id, "payments", payment]) => {
+      let person = id_of(id)
+      let was = self.payment(person, id_of(payment))
+      self.payment_save(
+        page,
+        person,
+        Some(was),
+        request.params.expect("payment"),
+      )
+    }
+    ("DELETE", ["people", id, "payments", payment]) =>
+      self.payment_destroy(id_of(id), id_of(payment))
     ("POST", ["people", id, "toggle_present"]) =>
       self.judge_answer(
         id_of(id),

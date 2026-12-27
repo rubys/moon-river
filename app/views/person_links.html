@@ -31,7 +31,7 @@
   <% if p.person.invoice_to_id is None { %>
   <% let invoice = if p.kind() == "Student" { "invoice" } else { "instructor_invoice" } %>
   <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/\{invoice}") %>">Invoice</a>
-  <a class="btn-green" href="<%= site.person_do_path(id, "payments") %>">Payments</a>
+  <a class="btn-green" href="<%= site.payments_path(id) %>">Payments</a>
   <% } %>
   <% if p.scored() { %>
   <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/scores") %>">Scores</a>

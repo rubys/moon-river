@@ -15,13 +15,14 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser, but for making the heats (Redo) |
 | Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
+| Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
-| The rest of people's pages: heat sheets, scores, invoices, payments, labels, certificates, assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| The rest of people's pages: heat sheets, scores, invoices, labels, certificates, assigning judges, and JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -63,6 +64,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, and locking |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
+| `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
@@ -156,7 +158,9 @@ Meant, and allowed for in the comparison:
 - A package is given to people who aren't valid for some other reason, such as a student without a level. Rails counts them, and doesn't.
 - Only the prices are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
 - An amount of $100,000 or more keeps its cents.
-- A package's or option's own page isn't here. Nothing links to it.
+- A package's or option's own page isn't here, nor a payment's. Nothing links to them.
+- An amount paid is kept in whole cents, which is all the form allows, and a date only as a browser sends it, 2025-03-07. Rails keeps fractions of a cent and guesses at others:
+  02/03/2026 is March 2.
 - A dance whose name has a space after it (one old event) can be put in a category. In Rails its boxes do nothing.
 - Where the event's year was mistyped as 0002 (two live events), a category's form has a box for the day. Rails lists all 740,000 days since.
 - Someone with as many closed as open heats of a dance has the closed ones first in its list. Rails has them in no set order.
@@ -207,6 +211,10 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+Payments, fixed in a copy of showcase and not yet in showcase itself (`showcase-patches/payments`):
+
+- An invoice for someone who also pays for others took all of the payments off on each person's page. One live invoice does: it says -$600.00 twice, and what's left is -$150.00.
 
 Prices, fixed in showcase (cf482702 to 275a6e49):
 

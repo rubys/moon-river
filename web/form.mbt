@@ -143,19 +143,22 @@ pub fn Form::text_field(
 }
 
 ///|
-/// `whole`: only whole numbers, rather than any.
+/// `whole`: only whole numbers, rather than any. `step`: only multiples of it.
 pub fn Form::number_field(
   self : Form,
   field : String,
   value : String?,
   whole~ : Bool = false,
+  step~ : String = "any",
+  placeholder? : String,
   min? : String,
   class~ : String = FIELD,
 ) -> Html {
   self.marked(
     field,
     tag("input", [
-      ("step", if whole { None } else { Some("any") }),
+      ("step", if whole { None } else { Some(step) }),
+      ("placeholder", placeholder),
       ("min", min),
       ("value", value),
       ("class", Some(class)),
@@ -265,6 +268,7 @@ pub fn Form::text_area(
   value : String?,
   rows~ : Int32,
   placeholder? : String,
+  class~ : String = FIELD,
 ) -> Html {
   self.marked(
     field,
@@ -273,7 +277,7 @@ pub fn Form::text_area(
       [
         ("rows", Some(rows.to_string())),
         ("placeholder", placeholder),
-        ("class", Some(FIELD)),
+        ("class", Some(class)),
         ("name", self.name(field)),
         ("id", self.id(field)),
       ],

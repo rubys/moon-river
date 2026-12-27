@@ -48,6 +48,7 @@ KINDS = {
      AND NOT EXISTS (SELECT 1 FROM dances c WHERE c.name = d.name AND c.\"order\" < 0 AND c.semi_finals IS NOT d.semi_finals)"],
   # Put right: a name with spaces around it.
   'billables' => [->(id, _) { "/billables/#{id}/edit" }, '#billable-form', "SELECT id, 0 FROM billables WHERE type <> 'Order' AND name = trim(name, ' ' || char(160, 9, 10))"],
+  'payments' => [->(id, person) { "/people/#{person}/payments/#{id}/edit" }, '#payment-form', 'SELECT id, person_id FROM payments'],
   # Put right: how closed heats are scored, if there are no open ones.
   'prices' => [->(_, _) { '/event/settings?tab=Prices' }, '#billable-form', "SELECT id, 0 FROM events WHERE include_open OR NOT include_closed OR closed_scoring = '='"],
   'ages' => [->(_, _) { '/event/settings?tab=Prices' }, '#age-discounts', 'SELECT id, 0 FROM events WHERE track_ages AND EXISTS (SELECT 1 FROM age_costs)'],

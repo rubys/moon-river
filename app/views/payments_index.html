@@ -1,0 +1,35 @@
+<%! payments_index(site : Site, page : Page, person : @rows.Person, payments : Array[@rows.Payment]) %>
+<% let path = site.payments_path(person.id) %>
+<div class="mx-auto">
+  <%= notice(page) %>
+
+  <h1 class="text-center font-bold text-4xl mb-8">Payments for <%= person.name %></h1>
+
+  <% if payments.is_empty() { %>
+    <p class="text-center my-10 text-gray-500">No payments found.</p>
+  <% } else { %>
+    <table class="mx-auto table-fixed">
+      <thead>
+        <tr>
+          <th class="row-head">Date</th>
+          <th class="row-head">Amount</th>
+          <th class="row-head">Comment</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for payment in payments { %>
+        <tr class="hover:bg-yellow-200 cursor-pointer" onclick="window.location='<%= path %>/<%= payment.id %>/edit'">
+          <td class="row"><%= payment.date.map(short_date) %></td>
+          <td class="row text-right"><%= payment.amount.map(a => site.currency(a)) %></td>
+          <td class="row"><%= payment.comment.map(shortened) %></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  <% } %>
+
+    <div class="flex justify-center gap-4 mt-8">
+      <a class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium" href="<%= path %>/new">New Payment</a>
+      <a class="rounded-lg py-3 px-5 bg-green-600 text-white inline-block font-medium" href="<%= site.person_path(person.id) %>">Back to Person</a>
+    </div>
+</div>

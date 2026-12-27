@@ -100,7 +100,18 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
   readings of what Rails does.
 
-## Phase 3: entry data (started December 2026)
+## Phase 3: entry data (December 2026)
+
+**Verdict: go on.** People, entries, solos, formations, multi-dances, dances, the agenda, prices and payments can all be entered and changed here, and every live event that can be
+compared matches showcase, once showcase had the fixes below. Not shown: these pages in use at a real event, or making the heats, which is the next phase.
+
+- **It found 62 things to fix in showcase**, 61 of them fixed there now. Many lost something without saying so, by saving a form that nobody had changed. That's the
+  strongest result so far, and it came from the checks more than from the language: comparing, saving untouched, changing every field, and choosing at random.
+- The compiler's part was to make a change safe: a new column, argument or case was followed everywhere before anything ran. It never found a wrong reading of Rails.
+- **The logic is still far longer**: about 9,700 lines without blanks and comments, where Rails has 4,100 in the same controllers and models, some of them for pages that aren't here yet.
+  Part of that is the formatter, and part is what Rails does unseen, now written out. It's the cost to weigh at the end.
+- What took the most time was deciding what showcase means to do where it does something odd, not writing it. That's why the fixes went to showcase first.
+
 
 - **People** are the largest area so far that isn't judging. Lists matched on 19 of 35 sample events the first time, the form
   on none (one attribute) and a person's page on 32. The sample then needed two or three rounds each.
@@ -171,3 +182,5 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - An exact comparison finds what no test looks for: a label tied to a button that doesn't exist, in Rails, showed up as one letter's case.
 - What's charged was read beside the forms that set it. An invoice uses an age's price for heats for its solos and multi-dances too, and the prices entered for those are never used.
   That changes what people pay, so it was asked about, not just fixed. Then every live event's invoices were compared before and after: only the three that had such heats changed.
+- **Payments** are the smallest area, 200 lines, and Rails' form had nothing wrong with it: all 213 live payments save unchanged. The bug was one step on, on the invoice that uses them.
+  **Follow what's saved to where it's read.** Prices had taught the same.

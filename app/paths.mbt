@@ -286,6 +286,11 @@ fn Site::person_do_path(self : Site, id : Int64, what : String) -> String {
 }
 
 ///|
+fn Site::payments_path(self : Site, person : Int64) -> String {
+  self.person_do_path(person, "payments")
+}
+
+///|
 fn Site::entries_path(self : Site) -> String {
   "\{self.root}/entries"
 }
