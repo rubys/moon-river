@@ -103,6 +103,8 @@ const upload = async () => {
     if (sent) await ask(server(`${judge}/changes`), { method: 'POST', body: sent, headers: { 'Content-Type': 'application/json' } });
     const version = await get('version');
     const data = await ask(server(`${judge}/data`), version ? { headers: { 'If-None-Match': version } } : {});
+    // A proxy may leave this off when there's nothing new.
+    data.setup ??= await get('setup-name');
     let setup = await get('setup');
     if (data.setup !== await get('setup-name')) {
       setup = (await ask(server(`${judge}/setup`))).text;

@@ -17,7 +17,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
-| Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium and in Safari's engine. Not yet on a real iPad |
+| Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up

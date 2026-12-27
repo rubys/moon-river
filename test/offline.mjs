@@ -21,14 +21,15 @@ const SERVER = 5192, PROXY = 5191, root = "/showcase/2025/test", url = `http://1
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The network between the browser and the server.
-let mode = "open"; const open = new Set();
+let mode = "open", setups = 0; const open = new Set();
 const proxy = net.createServer(c => {
   open.add(c); c.on("error", () => {}); c.on("close", () => open.delete(c));
   if (mode === "silent") { c.resume(); return; }
   const s = net.connect(SERVER, "127.0.0.1");
   s.on("error", () => c.destroy()); s.on("close", () => c.destroy()); c.on("close", () => s.destroy());
-  c.on("data", d => { if (mode !== "silent") s.write(d); });
-  s.on("data", d => { if (mode === "open") c.write(d); });
+  c.on("data", d => { if (/^GET \S+\/setup /.test(d.toString("latin1"))) setups++; if (mode !== "silent") s.write(d); });
+  // As Apache does, a 304 loses the headers it isn't meant to have.
+  s.on("data", d => { const t = d.toString("latin1"); if (mode === "open") c.write(/^HTTP\/1.1 304/.test(t) ? Buffer.from(t.replace(/x-setup:[^\r]*\r\n/i, ""), "latin1") : d); });
 }).listen(PROXY, "127.0.0.1");
 const network = m => { mode = m; if (m === "open") for (const c of open) c.destroy(); };
 
@@ -141,6 +142,7 @@ is("a change to the event arrives", (await p.innerText("h1")).trim(), "Renamed J
 await p.click("#offline-status a"); await p.waitForSelector("[data-state=stopped]"); 
 await open_("heat/9001"); is("stopped: pages are the server's again", await p.locator("#offline-status").count(), 0);
 is("with everything there", await shown(), "32F-");
+is("its setup is fetched once", setups, 1);
 is("the pages don't go on logging errors", logged < 60, true); console.log(`     ${logged} logged`);
 is("no errors", errors.join("; "), "");
 await c.close(); await down(); proxy.close(); for (const s of open) s.destroy();

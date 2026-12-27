@@ -52,7 +52,14 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 - Nothing in MoonBit's libraries failed, but this used one connection and few requests at a time.
   Behaviour under load hasn't been tested.
 
-## Phase 2: judging (in progress)
+## Phase 2: judging (December 2026)
+
+**Verdict: go on.** A judge can do everything they do in showcase, except recordings, and with or without a
+network. All 545 usable live events match Rails, from the server and from the browser's build, and it's been
+used on a real iPad. Not shown yet: a real event, with several judges at once and hours of use.
+
+- The port has found 13 bugs in showcase. Twelve are fixed there; the last, the error log that goes round without a
+  network, isn't.
 
 - **Decided:** a judge who enters the same score again means it. The copy in their browser remembers,
   and sends it, so it survives someone else changing or deleting it. A property covers it, with the
@@ -86,6 +93,8 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
   half a second on the largest event, at every tap, for want of an index. It takes 3 ms now.
 - Trying it in Safari's engine found two things Chromium didn't show: a page that a worker stands before isn't asked for a
   password, and showcase's error log goes round without end when there's no network.
+- Putting it behind the proxy it would really have found what no test did: Apache drops a header from replies that
+  say nothing's new, so browsers fetched their setup again and again. The test's own proxy drops it now, too.
 - MoonBit writes 64-bit integers as strings in JSON it derives, which showcase would have refused. JSON that
   another program reads is written by hand.
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
