@@ -22,6 +22,10 @@ pub(all) struct Site {
   /// A random order for so many couples: each one's place, once.
   deal : (Int32) -> Array[Int32]
   auth : Auth?
+  /// When this program started, which tells its copies of the event from an earlier one's.
+  started : String
+  /// Whether this is a judge's own browser.
+  offline : Bool
 }
 
 ///|

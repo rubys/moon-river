@@ -25,7 +25,9 @@ fn rule(meth : String, parts : Array[String]) -> Rule raise {
       "GET",
       ["up"]
       | ["public" | "event", "counter"]
-      | ["public", "counter-art", _],
+      | ["public", "counter-art", _]
+      // Only code: a browser may fetch its worker without the password it has.
+      | ["offline", _],
     ) => Anyone
     ("GET", ["studios"]) => Owners(None)
     ("GET", ["studios", "new"]) => Staff
@@ -39,7 +41,12 @@ fn rule(meth : String, parts : Array[String]) -> Rule raise {
 pub fn Site::is_public(self : Site, path : String) -> Bool {
   match path.strip_prefix(self.root) {
     Some("/up" | "/public/counter" | "/event/counter") => true
-    Some(rest) => rest.has_prefix("/public/counter-art/")
+    Some(rest) =>
+      rest.has_prefix("/public/counter-art/") ||
+      (
+        rest.strip_prefix("/offline/") is Some(file) &&
+        offline_files.contains(file.to_owned())
+      )
     None => false
   }
 }

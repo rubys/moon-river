@@ -1,25 +1,14 @@
 // A judge scoring heats in a real browser, with showcase's own scripts, and what's saved.
 //   node judging.mjs DATABASE [SCREENSHOT_DIR]    (after bin/build and bin/assets; works on a copy)
 import { chromium } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { testEvent } from "./event.mjs";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node judging.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
-const run = mkdtempSync(tmpdir() + "/moon-river-"), file = run + "/event.sqlite3"; copyFileSync(database, file);
-const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 3000", file, query]).toString().trim();
-// Heats of our own: a closed heat, two solos under one number, and a final, by the first four entries with a back number.
-const now = "'2026-01-01 00:00:00', '2026-01-01 00:00:00'";
-const four = sql("SELECT e.id FROM entries e JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE l.back IS NOT NULL AND f.id <> 0 GROUP BY l.back ORDER BY l.back LIMIT 4").split("\n");
-if (four.length < 4) { console.log("needs four couples"); process.exit(1); }
-sql(`UPDATE events SET closed_scoring = '1', open_scoring = '1', multi_scoring = '1', solo_scoring = '4', assign_judges = 0, judge_comments = 0, student_judge_assignments = 0, heat_range_cat = 0, ballrooms = 1;
-  UPDATE dances SET "order" = "order"; INSERT INTO people (id, name, type, studio_id, created_at, updated_at) VALUES (900001, 'Judge, Test', 'Judge', 0, ${now});
-  INSERT INTO dances (id, name, "order", heat_length, semi_finals, created_at, updated_at) VALUES (900001, 'Test Waltz', 90001, NULL, 0, ${now}), (900002, 'Test Final', 90002, 2, 1, ${now});`);
-let id = 900000;
-const heat = (number, category, dance, entry) => { id++; sql(`INSERT INTO heats (id, number, category, dance_id, entry_id, created_at, updated_at) VALUES (${id}, ${number}, '${category}', ${dance}, ${entry}, ${now})`); return id; };
-const closed = four.map(e => heat(9001, "Closed", 900001, e));
-const solos = four.slice(0, 2).map(e => { const h = heat(9002, "Solo", 900001, e); sql(`INSERT INTO solos (heat_id, "order", created_at, updated_at) VALUES (${h}, ${h}, ${now})`); return h; });
-const final = four.map(e => heat(9003, "Multi", 900002, e));
+const run = mkdtempSync(tmpdir() + "/moon-river-"), file = run + "/event.sqlite3";
+const { sql, closed, solos, final } = testEvent(database, file);
 
 const root = "/showcase/2025/test", url = "http://127.0.0.1:5194" + root;
 const server = spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "inherit",

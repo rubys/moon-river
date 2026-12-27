@@ -79,5 +79,14 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
   asks for itself again with an empty body that it says is JSON, which was refused here (400). Nobody would
   have seen an error, only a page that didn't update. A test through the real Navigator now covers it.
 - Most of what all live events added was in the names of pictures and formations. All of it was showcase's.
+- **Scoring without a network** is where one set of code pays: no judging page was written twice. The browser runs
+  the same pages on a copy of the tables, and every page and saved score matched Rails the first time it was
+  compared, on the sample and then on all live events. What was left was the shell around it.
+- That comparison only shows that the answers are right. Timing it showed that finding what a judge had changed took
+  half a second on the largest event, at every tap, for want of an index. It takes 3 ms now.
+- Trying it in Safari's engine found two things Chromium didn't show: a page that a worker stands before isn't asked for a
+  password, and showcase's error log goes round without end when there's no network.
+- MoonBit writes 64-bit integers as strings in JSON it derives, which showcase would have refused. JSON that
+  another program reads is written by hand.
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
   readings of what Rails does.

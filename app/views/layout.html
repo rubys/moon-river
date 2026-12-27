@@ -18,5 +18,6 @@
     <main class="<%= page.main %> print:mx-0">
       <%= page.body %>
     </main>
+    <% if site.offline { %><%= offline_status(site) %><% } %>
   </body>
 </html>

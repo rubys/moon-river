@@ -17,7 +17,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
-| Offline scoring | the sync, on a stand-in page; joining it to the judging pages is next |
+| Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium and in Safari's engine. Not yet on a real iPad |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -27,10 +27,11 @@ Needs Ruby with showcase's gems, Node, Apache's `htpasswd` (macOS has it) and th
 1. MoonBit, in this folder and not your home directory: install the version in `.moon-version` with
    `HOME="$PWD/.toolchain/home"` set, so that `.toolchain/home/.moon/bin/moon` exists. `bin/moon` runs it.
 2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
+   To try Safari's engine as well: `npx --prefix test playwright install webkit`.
 3. showcase's stylesheets and scripts: `bin/assets DATABASE`, and again when they change there.
 
 ```sh
-bin/build
+bin/build && bin/build-offline
 RAILS_DB_VOLUME=~/git/showcase/db RAILS_APP_DB=2025-boston bin/moon-river --no-login
 ```
 
@@ -43,7 +44,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 
 ## Checking
 
-`bin/test` runs all of these but the last, in under a minute.
+`bin/test` runs all of these but the last, in about a minute and a half.
 
 | Check | What it says |
 |---|---|
@@ -53,7 +54,8 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
-| `node test/offline.mjs` | scoring with the network gone, silent, or losing answers |
+| `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
+| `node test/offline.mjs DATABASE` | a judge's browser with the network gone, silent, losing answers, or asking for a password (`BROWSER=webkit` for Safari's engine) |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 
 `bin/sample` picks the smallest live event with each feature that matters, an old schema, and two at
@@ -69,13 +71,26 @@ Everything works on copies. No event data is committed.
 - `app/`: showcase itself. `routes.mbt` is every route, `access.mbt` who may use them, `views/` the
   templates (`bin/templates` compiles them), `lower.mbt` a table made by `bin/oracle`.
 - `scoring/`: a judge's scores, and the sync between their browser and the server.
-- `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly and
-  the service worker.
+- `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly, the
+  service worker, and the script that shows how it's going.
 - `props/`: the sync's properties, run natively and in JavaScript.
-- `standin/`: a page to try the offline half on. Phase 2's judging pages replace it.
 
 Templates are ERB with MoonBit inside. Text is escaped unless its type is `Html`, and a template can't
 run a query: it only shows what it's given.
+
+## Scoring without a network
+
+A judge opens `/scores/ID/heats` once, on the device they'll use. Their browser downloads the tables judging
+reads and the pages' own files, and from then on answers that judge's heat list, heats and scores itself, with
+or without a network. It sends what they've done after each page and score, and every 15 seconds while there's
+something to send. A line at the bottom of the page says whether everything has been sent. **Stop**, on the
+heat list, puts it back as it was, unless something hasn't been sent.
+
+- The site must be `https` (or `localhost`): browsers allow this nowhere else.
+- The download and the upload are showcase's (`/offline/ID/data` and `/changes`), so Rails can check both.
+- Callbacks, starting a heat and everything else still need the network.
+- A final opened without a network uses the callbacks this browser last had from the other judges.
+- If a judge scores the same couple on two devices, the last to send is kept.
 
 ## Differences from showcase
 
@@ -123,6 +138,8 @@ Not changed:
 - The callbacks page lists each couple's judges in no set order. Here it's the same for every couple.
 - An event can't be saved while its counter picture is of a kind no longer accepted. Sydney's in 2023 is a
   Photoshop file, so starting a heat does nothing there. Here it works.
+- Pages post their errors to be logged, and a post that fails is an error. Without a network that goes round for
+  as long as the page is open. Here the judge's browser stops it.
 - Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
 
 ## Different on purpose
@@ -131,3 +148,5 @@ Not changed:
   it stays as they're ranked. No page asks for that.
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).
+- `/scores/ID/heats` sets the browser up and goes to the usual pages. In showcase it's a second set of pages.
+- Scores from a browser are told of as they change. The same mark given again isn't, and feedback taken back is.

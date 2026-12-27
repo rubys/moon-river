@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds the offline half as offline/web/offline.js, and the stand-in server its browser test uses.
+# Builds the browser's half into public/offline, where the server looks for it.
 set -e
 cd "$(dirname "$0")/.."
 bin/templates
 bin/moon build --target js --release offline
-cp _build/js/release/build/offline/offline.js offline/web/offline.js
-cp test/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm offline/web/
+mkdir -p public/offline
+sqlite=test/node_modules/@sqlite.org/sqlite-wasm/dist
+cp _build/js/release/build/offline/offline.js offline/web/worker.js offline/web/page.js $sqlite/sqlite3.wasm public/offline/
 # Its index.mjs only passes on a file whose name changes with each version.
-{ cat test/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3-bundler-friendly-*.mjs; } >offline/web/sqlite3-build.mjs
-printf 'export { t as default } from "./sqlite3-build.mjs";\n' >offline/web/sqlite3.mjs
-bin/moon build --target native --release standin/server
+cat $sqlite/sqlite3-bundler-friendly-*.mjs >public/offline/sqlite3-build.mjs
+printf 'export { t as default } from "./sqlite3-build.mjs";\n' >public/offline/sqlite3.mjs

@@ -136,12 +136,27 @@ fn Site::route(
       self.post_feedback(id_of(judge), request.params)
     ("POST", ["scores", judge, "update-rank"]) =>
       self.update_rank(id_of(judge), request.params)
+    ("GET", ["scores", judge, "heats"]) =>
+      self.offline_setup(page, id_of(judge)).answer(self)
+    // Not under the judge's own address, where their browser would come between: Safari then doesn't
+    // ask for a password.
+    ("GET", ["offline", judge, "sign-in" | "stop"]) =>
+      self.offline_setup(page, id_of(judge)).answer(self)
+    ("GET", ["offline", file]) => self.offline_file(file)
+    ("GET", ["offline", _, "data"]) => self.offline_data(request)
+    ("GET", ["offline", _, "setup"]) =>
+      {
+        response: @web.Response::json(Json(self.setup()).stringify()),
+        broadcasts: [],
+      }
+    ("POST", ["offline", judge, "changes"]) =>
+      self.offline_changes(judge, request)
     ("POST", ["scores", judge, "sort"]) =>
       self.judge_setting(id_of(judge), get("style"), judge => {
         ..judge,
         sort: get("sort"),
       })
-    ("POST", ["people", judge, "show_assignments"]) => {
+    ("POST", ["people" | "scores", judge, "show_assignments"]) => {
       guard get("show") is Some(show) else {
         raise @web.BadRequest("show is missing")
       }

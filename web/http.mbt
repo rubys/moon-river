@@ -7,6 +7,7 @@ pub struct Request {
   params : Params
   /// Names in lower case.
   headers : Map[String, String]
+  body : Bytes
 }
 
 ///|
@@ -37,7 +38,7 @@ pub fn Request::new(
     ("HEAD", _) => "GET"
     _ => meth
   }
-  { meth, path, params, headers, }
+  { meth, path, params, headers, body, }
 }
 
 ///|

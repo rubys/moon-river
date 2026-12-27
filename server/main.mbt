@@ -80,6 +80,8 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     read_only: env("SHOWCASE_READONLY") is Some(_),
     storage: env("RAILS_STORAGE"),
     auth,
+    started: @env.now().to_string(),
+    offline: false,
   }
   (site, volume)
 }
@@ -92,7 +94,9 @@ fn static_file(site : @app.Site, path : String) -> (String, String)? {
     .strip_prefix(site.assets)
     .map(s => s.to_owned())
     .unwrap_or(path)
+  // The browser's half is the app's to answer: it's for those signed in, and has headers of its own.
   guard rest.has_prefix("/") &&
+    !rest.has_prefix("/offline/") &&
     !rest.contains("..") &&
     rest
     .iter()

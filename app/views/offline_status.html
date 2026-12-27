@@ -1,0 +1,4 @@
+<%! offline_status(site : Site) %>
+<%# On pages the judge's own browser drew: whether what they've done has been sent. %>
+<div id="offline-status" data-root="<%= site.root %>" style="position: fixed; left: 5rem; right: 5rem; bottom: 0; z-index: 50; font-size: 0.75rem; text-align: center" role="status"></div>
+<script type="module" src="<%= site.root %>/offline/page.js"></script>

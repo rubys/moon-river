@@ -1,8 +1,11 @@
 #!/usr/bin/env ruby
 # Compares this app with showcase's Rails app, over copies of event databases.
 #
-#   bin/compare [--out DIR] [--workers N] AREA... -- DATABASE...
+#   bin/compare [--out DIR] [--workers N] [--browser] AREA... -- DATABASE...
 #   bin/compare studios -- $(bin/sample)
+#
+# --browser answers the judges' pages with the JavaScript build, from a downloaded copy, and sends
+# what they save (test/offline-server.mjs): what a judge's browser does, compared with Rails.
 #
 # An area is bin/areas/AREA.rb, which says what to ask of a database: reads, each on its own, and
 # writes, which build on each other. For each answer this compares the status, where it redirects,
@@ -22,12 +25,14 @@ here = File.expand_path('..', __dir__)
 SHOWCASE = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
 server = File.join(here, 'bin/moon-river')
 out = File.join(Dir.tmpdir, 'moon-river-compare')
+browser = false
 workers = 6
 args = ARGV.dup
 areas = []
 while (a = args.shift) && a != '--'
   case a
   when '--out' then out = File.expand_path(args.shift)
+  when '--browser' then browser = true
   when '--workers' then workers = Integer(args.shift)
   else areas << a
   end
@@ -115,7 +120,7 @@ end
 def data(text) = JSON.parse(text).then { |row| row.is_a?(Hash) ? row.to_h { |k, v| [k, k.end_with?('_at') ? v.to_s.gsub(/\d/, '0') : v] }.sort.map(&:inspect) : [row.inspect] }
 
 # Every table's rows; a row's times as what became of them.
-def tables(db, before)
+def tables(db, before, ids: true)
   read = lambda do |file, query|
     IO.popen(['sqlite3', '-readonly', '-json', file, query], &:read).then { |t| t.empty? ? [] : JSON.parse(t) }
   end
@@ -124,8 +129,10 @@ def tables(db, before)
     was = read.(before, "SELECT rowid AS row_, * FROM \"#{table}\"").to_h { |r| [r['row_'], r] }
     read.(db, "SELECT rowid AS row_, * FROM \"#{table}\" ORDER BY rowid").map do |row|
       row = row.to_h { |k, v| [k, %w[created_at updated_at].include?(k) ? (was[row['row_']] ? (was[row['row_']][k] == v ? 'kept' : 'changed') : 'new') : v] }
+      # A score made in a browser and cleared before it's sent uses up an id there, but not here.
+      row = row.except('row_', 'id') if !ids && table == 'scores'
       "#{table} #{JSON.generate(row)}"
-    end
+    end.then { |rows| ids ? rows : rows.sort }
   end
 end
 
@@ -169,15 +176,22 @@ check = lambda do |run|
     'TURBO_CABLE_BROADCAST_URL' => "http://127.0.0.1:#{sink.addr[1]}/_broadcast" }, server, '--no-login', '--deal-in-order',
     chdir: work, %i[out err] => File.join(work, "#{run[:name]}.mine.log"))
   100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
+  asked = port
+  if browser
+    asked = free_port
+    shell = spawn('node', File.join(here, 'test/offline-server.mjs'), asked.to_s, port.to_s, %i[out err] => File.join(work, "#{run[:name]}.browser.log"))
+    100.times { break if (TCPSocket.new('127.0.0.1', asked).close; true) rescue sleep(0.05) }
+  end
   problems = []
   begin
-    Net::HTTP.start('127.0.0.1', port, read_timeout: 30) do |http|
+    Net::HTTP.start('127.0.0.1', asked, read_timeout: 30) do |http|
       requests.zip(answers).each_with_index do |(q, rails), i|
         r = Net::HTTPGenericRequest.new(q['meth'], !q['body'].nil?, true, q['path'], 'Host' => 'showcase.test')
         r['Cookie'] = "moon_river_notice=#{URI.encode_uri_component(q['notice'])}" if q['notice']
         r['Content-Type'] = q['type'] if q['type']
         r.body = q['body'] if q['body']
         res = http.request(r)
+        res.body = res.body.sub(%r{<div id="offline-status".*?</script>}m, '').gsub(%r{/scores/(\d+)/show_assignments}, '/people/\1/show_assignments') if browser && res['content-type'].to_s.start_with?('text/html')
         notice = res['set-cookie'].to_s[/moon_river_notice=([^;]+)/, 1]
         note = ->(what, theirs, mine) { problems << [i, q, what, theirs, mine] }
         path = ->(url) { url&.sub(%r{\Ahttps?://[^/]+}, '') }
@@ -191,7 +205,8 @@ check = lambda do |run|
         # Rails sends one update a score; this app sends one for the lot, as they all replace the same thing.
         5.times { sleep 0.01 if sent.size < rails['broadcasts'].uniq.length } if q['keep']
         live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
-        note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live
+        # From a browser it's what changed that's told of: not the same mark given again, but feedback taken back, which arrives as cleared.
+        note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live && !(browser && (rails['broadcasts'].empty? || live.empty?) && q['path'].match?(%r{/(post(-feedback)?|update-rank)$}))
         next unless [200, 422].include?(rails['status'])
         next if rails['body'].empty? # it raised, and only its status is known
         next lock.synchronize { counts[:meant] += 1 } if q['differs']
@@ -199,6 +214,7 @@ check = lambda do |run|
         note.('content type', rails['type'], kind) if rails['type'] != kind
         if kind == 'application/json'
           theirs, mine = data(rails['body']), data(res.body.force_encoding('utf-8'))
+          [theirs, mine].each { |fields| fields.reject! { |f| f.start_with?('["id"') } } if browser
           note.('data', theirs, mine) if theirs != mine
           next
         end
@@ -211,10 +227,11 @@ check = lambda do |run|
   ensure
     Process.kill('TERM', pid) rescue nil
     Process.wait(pid) rescue nil
+    [Process.kill('TERM', shell), Process.wait(shell)] rescue nil
     sink.close
     listener.join(1)
   end
-  theirs, mine = tables(run[:rails], run[:before]), tables(run[:mine], run[:before])
+  theirs, mine = [run[:rails], run[:mine]].map { |db| tables(db, run[:before], ids: !browser) }
   problems << [requests.length, {}, 'tables', theirs, mine] if theirs != mine
   lock.synchronize do
     counts[:databases] += 1
@@ -240,7 +257,7 @@ end
 queue = Queue.new.tap { |q| runs.each { |r| q << r }; q.close }
 Array.new(workers) { Thread.new { while (r = queue.pop) do check.(r) end } }.each(&:join)
 statuses = counts.keys.grep(String).sort.map { |s| "#{counts[s]} #{s}" }.join(', ')
-puts "#{areas.join(' ')}: #{counts[:databases] - counts[:different]} of #{counts[:databases]} databases match; #{counts[:answers]} answers (#{statuses}), " \
+puts "#{areas.join(' ')}#{' in the browser' if browser}: #{counts[:databases] - counts[:different]} of #{counts[:databases]} databases match; #{counts[:answers]} answers (#{statuses}), " \
   "#{counts[:rows]} rows compared; #{counts[:meant]} pages differ on purpose; #{counts[:old]} old schema; #{counts[:failed]} Rails failed; #{(Time.now - started).round}s (Rails #{rails_took.round}s)"
 # Two apps that refuse everything alike would match: an area must see its writes accepted, too.
 wrote = counts[:accepted].positive? || runs.none? { |r| File.read(r[:requests]).include?('"meth":"POST"') }

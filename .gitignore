@@ -8,8 +8,6 @@ app/views_gen.mbt
 # From showcase or npm: see README.md, Set up
 public/
 head.html
-offline/web/offline.js
-offline/web/sqlite3*
 # Event data never belongs here
 *.sqlite3
 *.sqlite3-wal

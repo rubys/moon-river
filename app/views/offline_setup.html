@@ -1,0 +1,8 @@
+<%! offline_setup(site : Site, judge : @rows.Person) %>
+<%# public/offline/page.js does the work, and says how it goes. %>
+<div class="mx-auto w-full md:w-2/3" id="offline-setup" data-root="<%= site.root %>" data-judge="<%= judge.id %>">
+  <h1 class="font-bold text-4xl"><%= display_name(judge.name) %></h1>
+  <p class="mt-4 text-xl" id="offline-says">Getting this browser ready to score without a network…</p>
+  <p class="mt-4"><a class="btn-blue" href="<%= site.heatlist_path(judge.id, None) %>">Heats</a></p>
+  <script type="module" src="<%= site.root %>/offline/page.js"></script>
+</div>

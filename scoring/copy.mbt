@@ -1,6 +1,6 @@
 ///|
 let schema : Array[String] = [
-  "CREATE TABLE IF NOT EXISTS judges (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, person_id integer NOT NULL, sort varchar, show_assignments varchar DEFAULT 'first' NOT NULL, updated_at varchar)",
+  "CREATE TABLE IF NOT EXISTS judges (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, person_id integer NOT NULL, sort varchar, show_assignments varchar DEFAULT 'first' NOT NULL, created_at varchar, updated_at varchar)",
   "CREATE TABLE IF NOT EXISTS scores (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, judge_id integer NOT NULL, heat_id integer, slot integer, person_id integer, value varchar, good varchar, bad varchar, comments varchar, created_at varchar, updated_at varchar)",
 ]
 
@@ -12,77 +12,195 @@ pub fn Store::create_schema(self : Store) -> Unit raise @db.SqlError {
 }
 
 ///|
-#derive(ToJson, FromJson)
-pub(all) struct Snapshot {
-  judges : Array[Array[String?]]
-  scores : Array[Array[String?]]
-  sequence : Array[Array[String?]]
+/// Text as JSON.
+fn quoted(text : String) -> String {
+  Json::string(text).stringify()
 }
 
 ///|
-const JUDGE_COLS = "id, person_id, sort, show_assignments, updated_at"
+fn write_value(out : StringBuilder, v : @db.Value) -> Unit {
+  out.write_string(
+    match v {
+      Null => "null"
+      Integer(n) => n.to_string()
+      // 12.0 and not 12, as Rails writes it
+      Real(x) if x == x.floor() && x.abs() < 1.0e15 => "\{x.to_int64()}.0"
+      Real(x) => x.to_string()
+      Text(s) => quoted(s)
+    },
+  )
+}
 
 ///|
-const SCORE_COLS = "id, judge_id, heat_id, slot, person_id, value, good, bad, comments, created_at, updated_at"
+fn write_list(out : StringBuilder, items : Array[String]) -> Unit {
+  out..write_string("[")..write_string(items.join(",")).write_string("]")
+}
 
 ///|
-fn Store::as_text_rows(
-  self : Store,
-  sql : String,
-) -> Array[Array[String?]] raise @db.SqlError {
-  self
-  .query(sql, [])
-  .map(r => {
-    r.map(v => {
-      match v {
-        Null => None
-        Integer(n) => Some(n.to_string())
-        Real(x) => Some(x.to_string())
-        Text(s) => Some(s)
+/// The judge's copy, as JSON: each shared table's schema and rows, their indexes, and where their
+/// ids have got to, so that the copy numbers new rows as the server would.
+pub fn Store::snapshot(self : Store) -> String raise @db.SqlError {
+  self.exec("BEGIN", [])
+  defer (self.exec("COMMIT", []) catch { _ => () })
+  let wanted = Map::from_array(shared)
+  let kept = (kind : String) => {
+    self
+    .query(
+      "SELECT tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND type = ? ORDER BY rowid",
+      [Text(kind)],
+    )
+    .filter_map(r => {
+      match r {
+        [Text(table), Text(sql)] if wanted.contains(table) => Some((table, sql))
+        _ => None
       }
     })
-  })
+  }
+  let out = StringBuilder()
+  out.write_string("{\"tables\":[")
+  for i, t in kept("table") {
+    let (table, sql) = t
+    let columns = self
+      .query("SELECT name FROM pragma_table_info(?) ORDER BY cid", [Text(table)])
+      .filter_map(r => r[0].text())
+      .filter(c => wanted.get(table) is Some(names) && names.contains(c))
+    if i > 0 {
+      out.write_string(",")
+    }
+    out
+    ..write_string("{\"name\":")
+    ..write_string(quoted(table))
+    ..write_string(",\"schema\":")
+    ..write_string(quoted(sql))
+    .write_string(",\"columns\":")
+    write_list(out, columns.map(quoted))
+    out.write_string(",\"rows\":[")
+    let names = columns.map(c => "\"\{c}\"").join(", ")
+    for
+      n, row in self.query("SELECT \{names} FROM \"\{table}\" ORDER BY rowid", []) {
+      out.write_string(if n > 0 { ",[" } else { "[" })
+      for k, v in row {
+        if k > 0 {
+          out.write_string(",")
+        }
+        write_value(out, v)
+      }
+      out.write_string("]")
+    }
+    out.write_string("]}")
+  }
+  out.write_string("],\"indexes\":")
+  write_list(out, kept("index").map(t => quoted(t.1)))
+  out.write_string(",\"sequence\":")
+  write_list(
+    out,
+    self
+    .query("SELECT name, seq FROM sqlite_sequence ORDER BY name", [])
+    .filter_map(r => {
+      match r {
+        [Text(table), Integer(n)] if wanted.contains(table) =>
+          Some("[\{quoted(table)},\{n}]")
+        _ => None
+      }
+    }),
+  )
+  out.write_string("}")
+  out.to_string()
 }
 
 ///|
-/// The judge's copy, as JSON. Columns are named, so a new one stays here until it's added.
-pub fn Store::snapshot(self : Store) -> String raise @db.SqlError {
-  let s : Snapshot = {
-    judges: self.as_text_rows("SELECT \{JUDGE_COLS} FROM judges ORDER BY id"),
-    scores: self.as_text_rows("SELECT \{SCORE_COLS} FROM scores ORDER BY id"),
-    sequence: self.as_text_rows("SELECT name, seq FROM sqlite_sequence"),
-  }
-  Json(s).stringify()
+/// The server's copy isn't one.
+pub(all) suberror BadCopy {
+  BadCopy(String)
 }
+
+///|
+fn value_of(json : Json) -> @db.Value raise BadCopy {
+  match json {
+    Null => Null
+    String(s) => Text(s)
+    Number(x, ..) =>
+      if x == x.floor() && x.abs() < 1.0e15 {
+        Integer(x.to_int64())
+      } else {
+        Real(x)
+      }
+    _ => raise BadCopy("a value that isn't text, a number or null")
+  }
+}
+
+///|
+/// How many rows go in with one statement.
+const TOGETHER = 50
 
 ///|
 /// Loads a snapshot into an empty database, and keeps the judge's rows as they came.
 pub fn Store::load(self : Store, text : String, judge : Int64) -> Unit raise {
-  let s : Snapshot = @json.from_json(@json.parse(text))
-  self.create_schema()
-  // SQLite's column types turn the text of a number back into an integer.
-  let insert = (table, cols, rows : Array[Array[String?]]) => {
-    for r in rows {
-      let holes = Array::make(r.length(), "?").join(", ")
+  guard @json.parse(text)
+    is {
+      "tables": Array(tables),
+      "indexes": Array(indexes),
+      "sequence": Array(sequence),
+      ..
+    } else {
+    raise BadCopy("the tables are missing")
+  }
+  self.exec("BEGIN", [])
+  errdefer (self.exec("ROLLBACK", []) catch { _ => () })
+  for table in tables {
+    guard table
+      is {
+        "name": String(name),
+        "schema": String(schema),
+        "columns": Array(columns),
+        "rows": Array(rows),
+        ..
+      } else {
+      raise BadCopy("a table isn't whole")
+    }
+    self.exec(schema, [])
+    let names = columns.map(c => {
+      guard c is String(c) else { raise BadCopy("a column without a name") }
+      "\"\{c}\""
+    })
+    let holes = "(\{Array::make(names.length(), "?").join(", ")})"
+    let into = "INSERT INTO \"\{name}\" (\{names.join(", ")}) VALUES "
+    for part in rows.chunks(TOGETHER) {
+      let values = []
+      for row in part {
+        guard row is Array(row) && row.length() == names.length() else {
+          raise BadCopy("a row of \{name} isn't whole")
+        }
+        for v in row {
+          values.push(value_of(v))
+        }
+      }
       self.exec(
-        "INSERT INTO \{table} (\{cols}) VALUES (\{holes})",
-        r.map(@db.opt_text),
+        "\{into}\{Array::make(part.length(), holes).join(", ")}",
+        values,
       )
     }
   }
-  insert("judges", JUDGE_COLS, s.judges)
-  insert("scores", SCORE_COLS, s.scores)
+  for sql in indexes {
+    if sql is String(sql) {
+      self.exec(sql, [])
+    }
+  }
   self.exec("DELETE FROM sqlite_sequence", [])
-  for r in s.sequence {
-    self.exec(
-      "INSERT INTO sqlite_sequence (name, seq) VALUES (?, CAST(? AS integer))",
-      r.map(@db.opt_text),
-    )
+  for r in sequence {
+    if r is Array([String(name), Number(n, ..)]) {
+      self.exec("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [
+        Text(name),
+        Integer(n.to_int64()),
+      ])
+    }
   }
   self.exec(
     "CREATE TABLE offline_base_scores AS SELECT id, updated_at, heat_id, slot, person_id, value, good, bad, comments FROM scores WHERE judge_id = \{judge}",
     [],
   )
+  // Without it, finding what changed compares every score with every other.
+  self.exec("CREATE UNIQUE INDEX offline_base_id ON offline_base_scores (id)", [])
   self.exec(
     "CREATE TABLE offline_base_judge AS SELECT id, sort, show_assignments FROM judges WHERE person_id = \{judge}",
     [],
@@ -100,11 +218,123 @@ pub fn Store::load(self : Store, text : String, judge : Int64) -> Unit raise {
     "CREATE TABLE offline_sent_judge AS SELECT sort, show_assignments FROM offline_base_judge",
     [],
   )
+  self.exec("COMMIT", [])
 }
 
 ///|
 pub fn read_changes(text : String) -> OfflineChanges raise {
-  @json.from_json(@json.parse(text))
+  changes_of(@json.parse(text))
+}
+
+///|
+/// Changes as showcase writes them. Either list, or the settings, can be left out.
+pub fn changes_of(body : Json) -> OfflineChanges raise {
+  let fields = (json : Json) => {
+    guard json is Object(fields) else { raise BadCopy("a change isn't whole") }
+    fields
+  }
+  let whole = fields(body)
+  let list = (name : String) => {
+    match whole.get(name) {
+      Some(Array(list)) => list
+      _ => []
+    }
+  }
+  let text = (of : Map[String, Json], name : String) => {
+    if of.get(name) is Some(String(s)) {
+      Some(s)
+    } else {
+      None
+    }
+  }
+  let number = (of : Map[String, Json], name : String) => {
+    if of.get(name) is Some(Number(n, ..)) {
+      Some(n.to_int64())
+    } else {
+      None
+    }
+  }
+  {
+    scores: list("scores").map(json => {
+      let c = fields(json)
+      {
+        id: number(c, "id"),
+        local_id: number(c, "local_id"),
+        base_updated_at: text(c, "base_updated_at"),
+        heat_id: number(c, "heat_id"),
+        slot: number(c, "slot"),
+        person_id: number(c, "person_id"),
+        value: text(c, "value"),
+        good: text(c, "good"),
+        bad: text(c, "bad"),
+        comments: text(c, "comments"),
+      }
+    }),
+    cleared: list("cleared").map(json => {
+      let c = fields(json)
+      guard number(c, "id") is Some(id) else {
+        raise BadCopy("a cleared score without an id")
+      }
+      { id, base_updated_at: text(c, "base_updated_at"), }
+    }),
+    settings: match whole.get("settings") {
+      Some(Object(s)) =>
+        Some({
+          sort: text(s, "sort"),
+          show_assignments: text(s, "show_assignments"),
+        })
+      _ => None
+    },
+  }
+}
+
+///|
+/// As showcase reads them.
+pub impl ToJson for OfflineChanges with fn to_json(self) {
+  let text = (s : String?) => {
+    s.map(s => Json::string(s)).unwrap_or(Json::null())
+  }
+  let number = (n : Int64?) => {
+    n.map(n => Json::number(n.to_double())).unwrap_or(Json::null())
+  }
+  {
+    "scores": Json::array(
+      self.scores.map(c => {
+        let json : Json = {
+          "id": number(c.id),
+          "local_id": number(c.local_id),
+          "base_updated_at": text(c.base_updated_at),
+          "heat_id": number(c.heat_id),
+          "slot": number(c.slot),
+          "person_id": number(c.person_id),
+          "value": text(c.value),
+          "good": text(c.good),
+          "bad": text(c.bad),
+          "comments": text(c.comments),
+        }
+        json
+      }),
+    ),
+    "cleared": Json::array(
+      self.cleared.map(c => {
+        let json : Json = {
+          "id": number(Some(c.id)),
+          "base_updated_at": text(c.base_updated_at),
+        }
+        json
+      }),
+    ),
+    "settings": match self.settings {
+      None => Json::null()
+      Some(s) => {
+        let json : Json = {
+          "sort": text(s.sort),
+          "show_assignments": text(s.show_assignments),
+        }
+        json
+      }
+    },
+  }
 }
 
 ///|
@@ -256,14 +486,6 @@ pub fn Store::take_over(
   )
   if settings is Some(s) &&
     settings != old.judge_settings("offline_sent_judge", "") {
-    self.exec(
-      "UPDATE judges SET sort = ?, show_assignments = ?, updated_at = ? WHERE person_id = ?",
-      [
-        @db.opt_text(s.sort),
-        @db.opt_text(s.show_assignments),
-        Text((self.db.now)()),
-        @db.int(judge),
-      ],
-    )
+    self.set_judge(judge, s)
   }
 }

@@ -119,7 +119,9 @@ fn Site::sort_scores_path(self : Site, judge : Int64) -> String {
 
 ///|
 fn Site::show_assignments_path(self : Site, judge : Int64) -> String {
-  "\{self.root}/people/\{judge}/show_assignments"
+  // A judge's browser answers only what's under their own address.
+  let whose = if self.offline { "scores" } else { "people" }
+  "\{self.root}/\{whose}/\{judge}/show_assignments"
 }
 
 ///|

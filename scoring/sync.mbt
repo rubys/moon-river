@@ -43,7 +43,7 @@ pub(all) struct ScoreValues {
 ///|
 /// A score of the judge's as they left it: one from the server, by `id`, or a new one, which
 /// carries the id it has in the judge's copy as `local_id`.
-#derive(Eq, Debug, ToJson, FromJson)
+#derive(Eq, Debug)
 pub(all) struct ScoreChange {
   id : Int64?
   local_id : Int64?
@@ -58,21 +58,21 @@ pub(all) struct ScoreChange {
 }
 
 ///|
-#derive(Eq, Debug, ToJson, FromJson)
+#derive(Eq, Debug)
 pub(all) struct ClearedScore {
   id : Int64
   base_updated_at : String?
 }
 
 ///|
-#derive(Eq, Debug, ToJson, FromJson)
+#derive(Eq, Debug)
 pub(all) struct JudgeSettings {
   sort : String?
   show_assignments : String?
 }
 
 ///|
-#derive(Eq, Debug, ToJson, FromJson)
+#derive(Eq, Debug)
 pub(all) struct OfflineChanges {
   scores : Array[ScoreChange]
   cleared : Array[ClearedScore]
@@ -98,6 +98,8 @@ pub(all) struct Conflict {
 pub(all) struct Applied {
   count : Int32
   conflicts : Array[Conflict]
+  /// Whether a score with anything in it was saved or cleared, which open pages are told of.
+  told : Bool
 }
 
 ///|
@@ -292,11 +294,41 @@ pub fn Store::offline_changes(
 }
 
 ///|
+/// How many things a judge has changed, as they'd count them: a score cleared and given again is one.
+pub fn Store::unsent(self : Store, judge : Int64) -> Int32 raise @db.SqlError {
+  let c = self.offline_changes(judge)
+  let mut count = c.scores.length()
+  for gone in c.cleared {
+    let key = self
+      .query(
+        "SELECT heat_id, slot, person_id FROM offline_base_scores WHERE id = ?",
+        [@db.int(gone.id)],
+      )
+      .get(0)
+    let again = c.scores
+      .iter()
+      .any(s => {
+        key is Some([heat, slot, person]) &&
+        (s.heat_id, s.slot, s.person_id) ==
+        (heat.int(), slot.int(), person.int())
+      })
+    if !again {
+      count += 1
+    }
+  }
+  if c.settings is Some(_) {
+    count += 1
+  }
+  count
+}
+
+///|
 pub fn Store::apply_cleared(
   self : Store,
   judge : Int64,
   cleared : Array[ClearedScore],
   conflicts : Array[Conflict],
+  told : Ref[Bool],
 ) -> Int32 raise @db.SqlError {
   let mut count = 0
   for c in cleared {
@@ -311,6 +343,7 @@ pub fn Store::apply_cleared(
       conflicts.push({ id: c.id, reason: Changed, })
     }
     self.destroy_score(c.id)
+    told.val = told.val || h.values.said()
     count += 1
   }
   count
@@ -322,6 +355,7 @@ pub fn Store::apply_scores(
   judge : Int64,
   scores : Array[ScoreChange],
   conflicts : Array[Conflict],
+  told : Ref[Bool],
 ) -> Int32 raise @db.SqlError {
   let mut count = 0
   for c in scores {
@@ -359,6 +393,7 @@ pub fn Store::apply_scores(
             conflicts.push({ id: h.id, reason: Changed, })
           }
           self.save_score(h.id, key, values)
+          told.val = told.val || values.said()
           count += 1
         } else {
           self.give(h, values)
@@ -372,6 +407,7 @@ pub fn Store::apply_scores(
         }
         let keep = if c.local_id is Some(n) && n > seq { Some(n) } else { None }
         self.create_score(keep, judge, key, values)
+        told.val = told.val || values.said()
         count += 1
       }
     }
@@ -391,32 +427,53 @@ pub fn Store::apply_offline_changes(
   self.exec("BEGIN IMMEDIATE", [])
   errdefer (self.exec("ROLLBACK", []) catch { _ => () })
   let conflicts = []
+  let told = Ref(false)
   let mut count = 0
   if clears_first {
-    count += self.apply_cleared(judge, changes.cleared, conflicts)
+    count += self.apply_cleared(judge, changes.cleared, conflicts, told)
   }
-  count += self.apply_scores(judge, changes.scores, conflicts)
+  count += self.apply_scores(judge, changes.scores, conflicts, told)
   if !clears_first {
-    count += self.apply_cleared(judge, changes.cleared, conflicts)
+    count += self.apply_cleared(judge, changes.cleared, conflicts, told)
   }
   if changes.settings is Some(st) {
-    let show = st.show_assignments.unwrap_or("first")
-    self.exec(
-      "UPDATE judges SET sort = ?1, show_assignments = ?2, updated_at = ?3 WHERE person_id = ?4 AND (sort IS NOT ?1 OR show_assignments IS NOT ?2)",
-      [
-        @db.opt_text(st.sort),
-        @db.Text(show),
-        @db.Text((self.db.now)()),
-        @db.int(judge),
-      ],
-    )
+    self.set_judge(judge, st)
   }
   self.exec("COMMIT", [])
-  { count, conflicts, }
+  { count, conflicts, told: told.val, }
 }
 
 ///|
 /// Whether there's anything in a score, or it only says whose the couple is.
 pub fn ScoreValues::said(self : ScoreValues) -> Bool {
   [self.value, self.good, self.bad, self.comments].any(v => v is Some(_))
+}
+
+///|
+/// Gives a judge's settings, making them if there are none, and leaves them alone if they're the same.
+fn Store::set_judge(
+  self : Store,
+  judge : Int64,
+  s : JudgeSettings,
+) -> Unit raise @db.SqlError {
+  let show = s.show_assignments.unwrap_or("first")
+  let now = @db.Text((self.db.now)())
+  match
+    self.query(
+      "SELECT id, sort, show_assignments FROM judges WHERE person_id = ? ORDER BY id LIMIT 1",
+      [@db.int(judge)],
+    ) {
+    [[id, sort, shown], ..] =>
+      if sort.text() != s.sort || shown.text() != Some(show) {
+        self.exec(
+          "UPDATE judges SET sort = ?, show_assignments = ?, updated_at = ? WHERE id = ?",
+          [@db.opt_text(s.sort), Text(show), now, id],
+        )
+      }
+    _ =>
+      self.exec(
+        "INSERT INTO judges (person_id, sort, show_assignments, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        [@db.int(judge), @db.opt_text(s.sort), Text(show), now, now],
+      )
+  }
 }
