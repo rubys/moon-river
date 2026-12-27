@@ -154,11 +154,14 @@ fn Site::entry_studio(self : Site, entry : @rows.Entry) -> Int64? raise {
 /// The studios whose people can dance with a studio's: its own first, then those it's paired with.
 fn Site::with_pairs(self : Site, studio : Int64?) -> Array[Int64] raise {
   guard studio is Some(id) else { return [] }
-  let pairs = self.db.query(
-    "SELECT studio1_id FROM studio_pairs WHERE studio2_id = ?1 UNION SELECT studio2_id FROM studio_pairs WHERE studio1_id = ?1",
-    [Integer(id)],
-  )
-  [id, ..pairs.filter_map(r => r[0].int())]
+  let pairs = self.db
+    .query(
+      "SELECT studio1_id, 1 AS side, id FROM studio_pairs WHERE studio2_id = ?1 UNION ALL SELECT studio2_id, 2, id FROM studio_pairs WHERE studio1_id = ?1 ORDER BY side, id",
+      [Integer(id)],
+    )
+    .filter_map(r => r[0].int())
+  let once = Map::from_iter(pairs.iter().map(p => (p, ())))
+  [id, ..once.keys()]
 }
 
 ///|
@@ -174,7 +177,8 @@ fn people_menu(people : Array[@rows.Person]) -> Array[(String, String)] {
 
 ///|
 /// The form for `person`. `entry`: one that's there already, with its heats. `studio`: whose people
-/// they can dance with, if not their own studio's.
+/// they can dance with, if not their own studio's. `solo`: for a solo's form, which asks who's in it
+/// the same way, but has levels of its own and no list of dances.
 fn Site::entry_form(
   self : Site,
   person : @rows.Person,
@@ -183,6 +187,7 @@ fn Site::entry_form(
   errors : Array[@web.FieldError],
   counts? : Map[(String, Int64), Int32],
   next? : String,
+  solo~ : Bool = false,
 ) -> EntryForm raise {
   let event = self.event()
   let studios = self.with_pairs(studio)
@@ -250,13 +255,14 @@ fn Site::entry_form(
   })
   let levels = match event.solo_level_id {
     Some(first) =>
-      self.menu("SELECT id, name FROM levels WHERE id < ? ORDER BY id", [
-        Integer(first),
-      ])
+      self.menu(
+        "SELECT id, name FROM levels WHERE id \{if solo { ">=" } else { "<" }} ? ORDER BY id",
+        [Integer(first)],
+      )
     None => self.menu("SELECT id, name FROM levels ORDER BY id", [])
   }
   let start = {
-    form: { model: "entry", errors, },
+    form: { model: if solo { "solo" } else { "entry" }, errors, },
     event,
     id: None,
     person,
@@ -267,7 +273,7 @@ fn Site::entry_form(
     },
     boths,
     partners: menu,
-    partner: if alone {
+    partner: if alone && !solo {
       Some(0)
     } else {
       None
@@ -281,7 +287,11 @@ fn Site::entry_form(
     top_level: self.db.value("SELECT max(id) FROM levels", []).int(),
     studios: [],
     studio: None,
-    agenda: self.dance_menus(event, is_professional(person)),
+    agenda: if solo {
+      []
+    } else {
+      self.dance_menus(event, is_professional(person))
+    },
     columns: self.db.value("SELECT max(col) FROM dances", []).int().unwrap_or(4),
     counts: counts.unwrap_or(Map([])),
     heats: Unscheduled,
@@ -339,16 +349,23 @@ fn Site::entry_edit_form(
   primary : @rows.Person?,
   next : String?,
   errors~ : Array[@web.FieldError] = [],
+  solo~ : Bool = false,
 ) -> EntryForm raise {
   let entry : @rows.Entry = find(self.db, id)
   let person = self.entered_as(entry, primary)
   let heats = self.heats_in(id)
+  let studio = if solo {
+    self.solo_studio(entry)
+  } else {
+    self.entry_studio(entry)
+  }
   let form = self.entry_form(
     person,
     Some((entry, heats)),
-    self.entry_studio(entry),
+    studio,
     errors,
     next?,
+    solo~,
   )
   let event = form.event
   let partner : @rows.Person = find(self.db, form.partner.unwrap_or(0))
@@ -401,7 +418,8 @@ fn Site::entry_edit_form(
       None => form.levels
     },
   }
-  if is_professional(person) && is_professional(partner) {
+  // A solo's form doesn't ask who's billed.
+  if solo || (is_professional(person) && is_professional(partner)) {
     return form
   }
   // Also the one it has now, so that a mistake can be put right.

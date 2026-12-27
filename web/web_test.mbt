@@ -157,3 +157,38 @@ test "a body cut short is refused" {
     is None,
   )
 }
+
+///|
+test "MD5 of its own examples, and across a block" {
+  let hex = (s : String) => {
+    @web.md5(@utf8.encode(s)).iter().map(b => b.to_hex()).join("")
+  }
+  assert_eq(hex(""), "d41d8cd98f00b204e9800998ecf8427e")
+  assert_eq(hex("abc"), "900150983cd24fb0d6963f7d28e17f72")
+  assert_eq(hex("1234567890".repeat(8)), "57edf4a22be3c955ac49da2e2107b67a")
+  // One byte short of where the length needs another block, and there.
+  assert_eq(hex("a".repeat(55)), "ef1772b6dff9a122358552954ad0df65")
+  assert_eq(hex("a".repeat(56)), "3b0c8ac703f828b04c6c197006d17218")
+}
+
+///|
+test "parts of a file" {
+  let part = (header, size) => {
+    try @web.byte_range(header, size) catch {
+      _ => "none"
+    } noraise {
+      Some((a, b)) => "\{a}-\{b}"
+      None => "whole"
+    }
+  }
+  assert_eq(part(None, 10L), "whole")
+  assert_eq(part(Some("bytes=0-1"), 10L), "0-1")
+  assert_eq(part(Some("bytes=4-"), 10L), "4-9")
+  assert_eq(part(Some("bytes=4-99"), 10L), "4-9")
+  assert_eq(part(Some("bytes=-3"), 10L), "7-9")
+  assert_eq(part(Some("bytes=-99"), 10L), "0-9")
+  assert_eq(part(Some("bytes=10-"), 10L), "none")
+  assert_eq(part(Some("bytes=5-4"), 10L), "none")
+  assert_eq(part(Some("bytes=0-1,4-5"), 10L), "whole")
+  assert_eq(part(Some("lines=0-1"), 10L), "whole")
+}

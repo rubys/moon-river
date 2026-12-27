@@ -1,0 +1,43 @@
+<%! solos_page(site : Site, page : Page, list : SolosList) %>
+<div class="w-full">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Drag and drop within a category to control the order of heats.
+  <li><strong>Sort by level</strong> button: Orders solos by participant level within each category.
+  <li><strong>Max Gap</strong> button: Optimizes the schedule to maximize time between appearances for all performers (useful for costume changes).
+  </ul>
+  </div>
+
+  <div class="flex justify-between items-center">
+    <h1 class="mx-auto font-bold text-4xl">Solos</h1>
+  </div>
+
+  <div class="min-w-full">
+  <table class="mt-4 table-auto mx-auto">
+  <thead>
+    <th width="5">
+    <th class="row-head">Dance
+    <th class="row-head">Lead
+    <th class="row-head">Follow
+    <th class="row-head">Level
+    <th class="row-head">Category
+    <th class="row-head">Studio
+  </thead>
+  <% for group in list.groups { %>
+    <tr>
+      <td class="text-2xl pt-4" colspan="7"><%= group.name %>
+    </tr>
+    <%= solos_group(site, list, group) %>
+  <% } %>
+  </table>
+</div>
+
+<div class="mt-4 grid grid-cols-2 justify-items-center">
+  <%= site.up_button("Sort by level", site.solos_path(what="sort_level"), "post", class="inline btn-blue", disabled=false) %>
+  <%= site.up_button("Max Gap", site.solos_path(what="sort_gap"), "post", class="inline btn-blue", disabled=false) %>
+</div>
+
+</div>

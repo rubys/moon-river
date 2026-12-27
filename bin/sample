@@ -11,12 +11,10 @@
 # turn. One database whose schema predates showcase's is included, which Rails refuses.
 # `--why` prints what each database was chosen for, on stderr. `--all` prints every live database.
 #
-# SHOWCASE names the showcase checkout (default ~/git/showcase). Live databases are the events
-# named in its db/index.sqlite3.
+# Live databases are the events named in index.sqlite3, in EVENTS (default ~/git/showcase/db).
 
 require 'date'
 
-showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
 extra = 2
 seed = Date.today.jd
 why = false
@@ -37,7 +35,7 @@ def sql(db, query)
   $?.success? ? out.lines.map { |l| l.chomp.split("\t", -1) } : nil
 end
 
-db_dir = File.join(showcase, 'db')
+db_dir = File.expand_path(ENV.fetch('EVENTS', '~/git/showcase/db'))
 live = sql(File.join(db_dir, 'index.sqlite3'), <<~SQL).map do |year, location, key|
   SELECT showcases.year, locations.key, showcases.key FROM showcases
   JOIN locations ON locations.id = showcases.location_id
@@ -113,6 +111,13 @@ FEATURES = {
   'cards without back numbers' => '(SELECT NOT backnums FROM events) AND (SELECT count(*) FROM heats WHERE number > 0)',
   'feedback to put right' => "(SELECT count(*) > count(DISTINCT nullif(trim(abbr), '')) FROM feedbacks)",
   'a multi-dance of chosen dances' => "(SELECT count(*) FROM multis WHERE slot IS NOT NULL)",
+  # Solos.
+  'songs for solos' => "(SELECT count(*) FROM active_storage_attachments WHERE name = 'song_file')",
+  'levels for solos only' => '(SELECT solo_level_id IS NOT NULL FROM events)',
+  'solos in the same place' => '(SELECT count(*) FROM (SELECT 1 FROM solos GROUP BY "order" HAVING count(*) > 1))',
+  'solos to be scheduled among those that are' => "(SELECT count(*) > 1 FROM heats WHERE category = 'Solo' AND number > 0) AND (SELECT count(*) FROM heats WHERE category = 'Solo' AND number = 0)",
+  'a category of solos with a break' => "(SELECT count(*) FROM categories WHERE split <> '' AND id IN (SELECT solo_category_id FROM dances))",
+  'solos to a multi-dance' => "(SELECT count(*) FROM heats h JOIN dances d ON d.id = dance_id WHERE category = 'Solo' AND heat_length IS NOT NULL)",
   # Studios.
   'paired studios' => '(SELECT count(*) FROM studio_pairs)',
   'a studio with its own prices' => '(SELECT count(*) FROM studios WHERE heat_cost IS NOT NULL)',

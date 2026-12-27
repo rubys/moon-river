@@ -1,0 +1,26 @@
+<%! solo_show(site : Site, page : Page, solo : @rows.Solo) %>
+<div class="mx-auto md:w-2/3 w-full flex">
+  <div class="mx-auto">
+    <%= notice(page) %>
+
+    <div id="solo_<%= solo.id %>">
+      <p class="my-5">
+        <strong class="block font-medium mb-1">Heat:</strong>
+        <%= solo.heat_id %>
+      </p>
+
+      <p class="my-5">
+        <strong class="block font-medium mb-1">Combo dance:</strong>
+        <%= number_text_of(solo.combo_dance_id) %>
+      </p>
+
+      <p class="my-5">
+        <strong class="block font-medium mb-1">Order:</strong>
+        <%= number_text_of(solo.order) %>
+      </p>
+    </div>
+
+    <a class="mt-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.solo_path(solo.id) %>/edit">Edit this solo</a>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.solos_path() %>">Back to Solos</a>
+  </div>
+</div>

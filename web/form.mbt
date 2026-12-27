@@ -118,11 +118,13 @@ pub fn Form::text_field(
   field : String,
   value : String?,
   placeholder? : String,
+  pattern? : String,
 ) -> Html {
   self.marked(
     field,
     tag("input", [
       ("placeholder", placeholder),
+      ("pattern", pattern),
       ("class", Some(FIELD)),
       ("type", Some("text")),
       ("value", value),

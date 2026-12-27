@@ -1,0 +1,6 @@
+<%! solo_dances(site : Site, c : Couple, dances : Map[Int64, @rows.Dance]) %>
+<% let link = (id : Int64) => @web.element("a", [("href", Some(site.edit_dance_path(id)))], @web.escaped(dances.get(id).map(d => d.name).unwrap_or(""))) %>
+<%= link(c.heat.dance_id) %>
+<% if c.solo.bind(s => s.combo_dance_id) is Some(combo) { %>
+/ <%= link(combo) %>
+<% } %>

@@ -1,0 +1,22 @@
+<%! solos_group(site : Site, list : SolosList, group : SoloGroup) %>
+<tbody data-controller="drop" data-drop-action="<%= site.solos_path(what="drop") %>" id="<%= group.dom_id() %>">
+  <% let shown = group.solos.filter(c => c.number() >= 0) %>
+  <% for i, c in shown { %>
+    <% let id = c.solo.map(s => s.id).unwrap_or(0) %>
+    <tr class="hover:bg-yellow-200" draggable="true" id="solo_<%= id %>" data-drag-id="<%= id %>">
+      <td>
+      <td class="row"><%= solo_dances(site, c, list.dances) %>
+      <td class="row"><%= solo_side(site, c.side(0)) %>
+      <td class="row"><%= solo_side(site, c.side(1)) %>
+      <td class="row"><%= c.solo_level() %>
+      <td class="row text-center"><%= c.category(list.event) %>
+      <% let (studio, name, title) = list.studio(c) %>
+      <td class="row"><%= @web.element("a", [("title", title), ("href", Some(site.studio_path(studio)))], @web.escaped(name)) %>
+    </tr>
+    <% if group.break_after == Some(i.to_int64() + 1) { %>
+      <tr class="separator-row">
+        <td colspan="7" style="height: 8px; background: linear-gradient(to right, #cbd5e1 0%, #475569 50%, #cbd5e1 100%); border-top: 2px solid #475569; border-bottom: 2px solid #475569;"></td>
+      </tr>
+    <% } %>
+  <% } %>
+</tbody>

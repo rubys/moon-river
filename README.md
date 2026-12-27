@@ -57,6 +57,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |
 | `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
+| `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
@@ -126,13 +127,22 @@ Meant, and allowed for in the comparison:
   answers 500.
 - A page to go back to after saving an entry has to be on this site.
 - The form for a new entry without anyone named is answered 400.
+- The form for a new solo without anyone named is answered 400, and a solo's own page has no button to remove it: in Rails that button never
+  works, as it doesn't say whose page to go to.
+- A solo that can't be saved shows its form again with what's wrong. Rails answers 422 with a page that doesn't say.
+- A new solo is refused before anything is saved, and a song's type is the one the browser gave. Rails looks inside the file.
+- **Max Gap** tries fewer changes on a list of over 230 solos, so that nobody waits. It's random, so its answers aren't compared with Rails:
+  a browser test checks what has to be true of them.
+- Solos can be dragged past one whose entry isn't valid (three live events have such old entries). Rails answers 422 and nothing moves.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
 
 - A student's page has no link to their recordings: it has a token that only Rails can make. (Phase 5.)
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
-- A film behind the counter is sent whole. Safari asks for parts and won't play it. (Phase 5, with songs.)
+- Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
+  on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
+- The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
 
@@ -163,8 +173,23 @@ Fixed in showcase, and the same here:
 - In an event with only open heats, saving an entry scratched any closed ones from before that was chosen, even if nothing was changed, and added
   open ones that weren't scheduled. The same went for only closed. Two live events have such heats.
 
+Fixed here, and in a copy of showcase, but not in showcase yet (`showcase-patches/solos/`, one bug to a patch, with tests). Until it is, compare solos with
+that copy (`SHOWCASE=...`):
+
+- Saving a solo's form unchanged gave two students the first instructor in the list. It could also change a partner, the level, the age where ages
+  aren't kept, or the dance, or fail. Of 7,006 solos in the live events, 1,049 were changed by it, and 19 couldn't be saved. Changing the level lost who's billed.
+- In an event with routines, the same made a routine of an ordinary solo, and moved those of professionals, or in no category, to another.
+- Dragging a solo, or sorting by level or gap, gave heat numbers to solos without one and put scratched ones back. Max Gap also moved solos across a break.
+- A category chosen in a form that was opened from a heat did nothing, and the menu for it could go away after choosing another dance.
+- Where Nobody is a student (two live events), opening a solo's form from a list showed Nobody in place of the student, and saving it made that so.
+- A studio's list of solos showed the others in a formation above the table, and saving from it didn't come back.
+
 Not changed:
 
+- A studio's list of solos leaves out a formation whose first two are nobody, though its dancers are the studio's. The same here.
+- Saving a solo that shares its place in the order with another puts it last. Sixty live solos do. The same here.
+- Saving puts a few old solos right, here too: two students without an instructor are given the first (three solos), and one who can't lead is
+  no longer the lead.
 - Saving the form for someone whose package includes an option takes away their seat at that option's table, even if nothing was changed.
   The box is disabled, so the form doesn't send it, and that's read as none. The same here.
 - Answers given while adding someone aren't saved, only those given while editing. A new instructor marked independent

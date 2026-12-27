@@ -126,3 +126,13 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - `bin/unchanged` over every live event (47,000 forms, two minutes) then found what neither the sample nor the comparison had: heats scratched
   in two events, and a form of this app's own, where Rails answers 500, that would have emptied an entry. An error is better than a page that
   does harm. Its first run listed only 60 lines, which hid that. Count what's left out, and say so.
+- **Solos** started from the other end: before any of it was written, a script saved every live solo untouched in Rails, on copies. It took
+  14 seconds and found that 1,049 of 7,006 changed. The port was then written not to. 19 of 35 sample events matched at the first
+  comparison, and most of the rest differed where they were meant to. With the same fixes in a copy of showcase, all of them matched after two rounds.
+- The entry form's rules (keep what's there, even if it's no longer offered) came along for nothing, as a solo's form is made of it. In showcase the two
+  forms share a template but not those rules, so the fixes for entries didn't reach solos.
+- A test that passes without the fix proves nothing. Of 17 new ones for showcase, 3 did at first. Run them against the code from before.
+- The untouched save is still the better check: it found five solos whose dance changed in both apps, with every page and row the same.
+- All of the sample matched, and 41 of 545 live events then didn't. Two causes were here (a category listed twice, and one chosen too soon) and two in
+  the fixes for showcase, so what's changed in the oracle needs checking as much as the port does. One was a bug nobody had seen, that puts Nobody in place of a
+  student. The comparison of entries had met it, and skipped it as a page that Rails can't draw.

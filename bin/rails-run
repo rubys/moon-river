@@ -26,6 +26,8 @@ require File.join(bin, 'stable-sort')
 Array.prepend(Module.new { def shuffle(*) = dup })
 require File.join(bin, 'schema-check')
 require File.join(bin, 'broadcasts')
+# A song's address is signed, with keys to the cloud that aren't here.
+ActiveStorage::Blob.prepend(Module.new { def url(*) = 'SONG' })
 Rails.application.eager_load!
 Rails.application.reload_routes_unless_loaded
 ActiveRecord::Base.connection_handler.clear_all_connections!

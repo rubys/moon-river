@@ -2,7 +2,7 @@
 # Opens every form for a record that's there already and saves it as a browser would, with nothing
 # changed. Nothing in the event should be different afterwards, but for times.
 #
-#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, people, studios
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, people, studios
 #
 # Works on copies. Build the server first: bin/build.
 require 'json'
@@ -22,6 +22,10 @@ SQL
 KINDS = {
   'entries' => [->(id, lead) { "/entries/#{id}/edit?primary=#{lead}" }, '#entry-form',
     "SELECT id, CASE WHEN (SELECT type FROM people WHERE id = lead_id) = 'Student' THEN lead_id ELSE follow_id END FROM entries WHERE (lead_id <> 0 OR follow_id <> 0) AND NOT (#{PUT_RIGHT})"],
+  # Two solos in the same place in the order: the one that's saved goes last. (Those with more people have a form of their own.)
+  'solos' => [->(id, lead) { "/solos/#{id}/edit?primary=#{lead}" }, '#solo-form',
+    "SELECT s.id, CASE WHEN (SELECT type FROM people WHERE id = lead_id) = 'Student' THEN lead_id ELSE follow_id END FROM solos s JOIN heats ON heats.id = heat_id JOIN entries ON entries.id = entry_id
+     WHERE s.id NOT IN (SELECT solo_id FROM formations) AND NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\")"],
   'people' => [->(id, _) { "/people/#{id}/edit" }, '#person-form', "SELECT id, 0 FROM people WHERE id <> 0 AND studio_id IS NOT NULL"],
   'studios' => [->(id, _) { "/studios/#{id}/edit" }, 'form.contents', 'SELECT id, 0 FROM studios WHERE id <> 0']
 }.freeze
@@ -33,9 +37,10 @@ abort 'usage: bin/unchanged [--workers N] KIND... -- DATABASES' if kinds.empty? 
 server = File.join(__dir__, 'moon-river')
 
 def rows(db, query) = IO.popen(['sqlite3', '-readonly', '-json', db, query], err: File::NULL, &:read).then { |t| t.empty? ? [] : JSON.parse(t) }
+# (No song is the same as a blank one.)
 def everything(db)
   rows(db, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").flat_map do |t|
-    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at')] }
+    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at').tap { |x| %w[song artist].each { |c| x[c] = x[c].to_s if x.key?(c) } }] }
   end.to_h
 end
 
@@ -78,7 +83,7 @@ Dir.mktmpdir('unchanged') do |work|
               rows(db, which).map(&:values).each do |id, other|
                 page = http.get(path.(id, other), 'Host' => 'showcase.test')
                 (lock.synchronize { bad << "#{name}: #{path.(id, other)} is #{page.code}" }; next) if page.code != '200'
-                form_ = Nokogiri::HTML5(page.body, max_errors: 0).at(form)
+                form_ = Nokogiri::HTML5(page.body.force_encoding('utf-8'), max_errors: 0).at(form)
                 said = http.post(form_['action'], URI.encode_www_form(sent(form_)), 'Host' => 'showcase.test', 'Content-Type' => 'application/x-www-form-urlencoded')
                 lock.synchronize { said.code == '302' ? saved += 1 : refused += 1 }
               end

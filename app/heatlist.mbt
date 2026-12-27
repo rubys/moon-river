@@ -208,6 +208,7 @@ fn Site::heatlist_qrcode(
       ],
       body: code.svg(),
       file: None,
+      keep: [],
     },
     broadcasts: [],
   }

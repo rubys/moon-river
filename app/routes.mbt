@@ -176,6 +176,25 @@ fn Site::route(
     ("PATCH" | "PUT", ["entries", id]) =>
       self.entry_update(page, id_of(id), request.params)
     ("DELETE", ["entries", id]) => self.entry_destroy(id_of(id), get("primary"))
+    ("GET", ["solos"]) => self.solos_page(page).answer(self)
+    ("POST", ["solos"]) => self.solo_create(page, request.params)
+    ("POST", ["solos", "drop"]) => self.solo_drop(request)
+    ("POST", ["solos", "sort_level"]) => self.solos_by_level()
+    ("POST", ["solos", "sort_gap"]) => self.solos_by_gap()
+    ("GET", ["solos", "new"]) =>
+      self.solo_new(page, get("primary"), !blank(get("routine"))).answer(self)
+    ("GET", ["solos", id]) => self.solo_show(page, id_of(id)).answer(self)
+    ("GET", ["solos", id, "song"]) => self.solo_song(id_of(id))
+    ("GET", ["solos", id, "edit"]) =>
+      self
+      .solo_edit(page, id_of(id), get("primary"), get("heat"), get("return_to"))
+      .answer(self)
+    ("PATCH" | "PUT", ["solos", id]) =>
+      self.solo_update(page, id_of(id), request.params)
+    ("DELETE", ["solos", id]) => self.solo_destroy(id_of(id), get("primary"))
+    ("POST", ["dances", "agenda"]) => self.dance_agenda(request.params)
+    ("GET", ["studios", id, "solos"]) =>
+      self.studio_solos(page, id_of(id)).answer(self)
     ("GET", ["people"]) => self.people_index(page, request.params).answer(self)
     ("GET", ["people", "students"]) =>
       self.people_of(page, "Student", get("sort")).answer(self)

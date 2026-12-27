@@ -62,12 +62,13 @@ fn Site::instructor_errors(
 
 ///|
 /// `find_or_create_entry`: the entry for the people, age and level in the form. `age`: what it was, for
-/// an event that doesn't keep ages.
+/// an event that doesn't keep ages. `teacher`: a formation's instructor, who's first in its list.
 fn Site::chosen(
   self : Site,
   form : @web.Fields,
   event : @rows.Event,
   age? : Int64,
+  teacher? : Int64,
 ) -> Chosen raise {
   let person = self.primary(form.text("primary").unwrap_or("0"))
   let partner = self.primary(form.text("partner").unwrap_or("0"))
@@ -86,7 +87,7 @@ fn Site::chosen(
     } else {
       "instructor"
     }
-    form.int(field).unwrap_or(None)
+    form.int(field).unwrap_or(teacher)
   }
   let there = (table, field) => {
     let id = form.int(field).unwrap_or(None)

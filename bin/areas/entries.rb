@@ -26,7 +26,7 @@ someone.each do |id|
   ends.(id).each { |person| get "/entries/#{id}/edit?primary=#{person}" unless person == '0' && nobody == 'Student' }
 end
 # Without saying for whom, Rails first adds Nobody to an event that should have them and doesn't.
-someone.first(3).each { |id| get "/entries/#{id}/edit" } unless nobody == 'Student' || event[4] == '1' && nobody.nil?
+someone.first(3).each { |id| get "/entries/#{id}/edit" } unless event[4] == '1' && nobody.nil?
 get "/entries/#{entries.first}/edit?primary=#{ends.(entries.first)[0]}&next=/entries/couples" if entries.any?
 get "/entries/#{entries.first}/edit?primary=99999999" if entries.any?
 get '/entries/99999999/edit?primary=1'

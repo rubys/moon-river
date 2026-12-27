@@ -1,0 +1,4 @@
+<%! solo_side(site : Site, people : Array[@rows.Person]) %>
+<% for i, person in people { %>
+<% if i > 0 { %><br><% } %><a href="<%= site.person_path(person.id) %>#heats"><%= display_name(person.name) %></a>
+<% } %>

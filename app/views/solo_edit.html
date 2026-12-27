@@ -1,0 +1,5 @@
+<%! solo_edit(site : Site, f : SoloForm) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="text-center font-bold text-4xl"><%= display_name(f.who.person.name) %></h1>
+  <%= solo_form(site, f) %>
+</div>

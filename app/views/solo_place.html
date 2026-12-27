@@ -1,0 +1,19 @@
+<%! solo_place(place : PlaceMenu) %>
+<% let field = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
+<div id="category-override">
+  <% match place { %>
+  <% Fixed => () %>
+  <% Dances(menu, dance) => { %>
+  <div class="my-5">
+    <label for="solo_dance_id">Category</label>
+    <%= @web.select_tag("solo[dance_id]", menu, number_text_of(dance), class=field) %>
+  </div>
+  <% } %>
+  <% Categories(menu, own) => { %>
+  <div class="my-5 z">
+    <label for="solo_category_override_id">Category</label>
+    <%= @web.select_tag("solo[category_override_id]", menu, number_text_of(own), class=field) %>
+  </div>
+  <% } %>
+  <% } %>
+</div>

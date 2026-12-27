@@ -1,0 +1,15 @@
+<%! solo_new(site : Site, f : SoloForm) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <li>Solos have two people on the floor.  If you want to add additional people, create a
+        <a class="btn-blue px-2 py-1 m-0" href="<%= site.new_for_path("formations", f.who.person.id) %>">Formation</a> instead.
+      <li>Solos can have two dances listed.  If they are in different categories (e.g. smooth, rhythm), the first is used for placement in the agenda.
+      <li>Song, Artist, and Song file are provided to the DJ.
+    </ul>
+  </div>
+
+  <h1 class="text-center font-bold text-4xl"><%= display_name(f.who.person.name) %></h1>
+  <%= solo_form(site, f) %>
+</div>

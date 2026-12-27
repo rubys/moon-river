@@ -289,3 +289,29 @@ fn Site::categories_path(self : Site) -> String {
 fn Site::dances_path(self : Site) -> String {
   "\{self.root}/dances"
 }
+
+///|
+/// The page of every solo, or something to do with them all: `drop`, `sort_level` or `sort_gap`.
+fn Site::solos_path(self : Site, what? : String) -> String {
+  "\{self.root}/solos\{what.map(w => "/\{w}").unwrap_or("")}"
+}
+
+///|
+fn Site::solo_path(self : Site, id : Int64) -> String {
+  "\{self.root}/solos/\{id}"
+}
+
+///|
+fn Site::solo_song_path(self : Site, id : Int64) -> String {
+  "\{self.root}/solos/\{id}/song"
+}
+
+///|
+fn Site::edit_dance_path(self : Site, id : Int64) -> String {
+  "\{self.root}/dances/\{id}/edit"
+}
+
+///|
+fn Site::dance_agenda_path(self : Site) -> String {
+  "\{self.root}/dances/agenda"
+}

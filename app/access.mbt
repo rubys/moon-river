@@ -13,8 +13,8 @@ priv enum Rule {
   Anyone
   /// People listed for this event.
   Staff
-  /// Those, and studio owners the event trusts this far: with a studio, its own owner.
-  Owners(Int64?, trust~ : Int64)
+  /// Those, and studio owners the event trusts this far: with studios, the owner of any of them.
+  Owners(Array[Int64]?, trust~ : Int64)
 }
 
 ///|
@@ -23,7 +23,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
   // For what's about one person, their studio's owner.
   let of = (id, trust) => {
     let person : @rows.Person = find(self.db, id_of(id))
-    Owners(person.studio_id, trust~)
+    Owners(person.studio_id.map(id => [id]), trust~)
   }
   match (meth, parts) {
     (
@@ -36,7 +36,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     ) => Anyone
     ("GET", ["studios"]) => Owners(None, trust=25)
     ("GET", ["studios", "new"]) => Staff
-    ("GET", ["studios", id]) => Owners(Some(id_of(id)), trust=25)
+    ("GET", ["studios", id] | ["studios", id, "solos"]) =>
+      Owners(Some([id_of(id)]), trust=25)
     ("GET", ["people", "new"]) | ("POST", ["people"] | ["people", "type"]) =>
       Owners(None, trust=50)
     // The other lists.
@@ -61,8 +62,17 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     ("GET", ["entries", id, "edit"])
     | ("PATCH" | "PUT" | "DELETE", ["entries", id]) => {
       let entry : @rows.Entry = find(self.db, id_of(id))
-      Owners(self.entry_studio(entry), trust=50)
+      Owners(self.entry_studio(entry).map(id => [id]), trust=50)
     }
+    ("GET", ["solos", "new"]) | ("POST", ["solos"]) => Owners(None, trust=50)
+    ("GET", ["solos", "djlist"]) => Staff
+    ("GET", ["solos", _]) => Owners(None, trust=25)
+    // Anyone in it may be from another studio.
+    ("GET", ["solos", id, "edit" | "song"])
+    | ("PATCH" | "PUT", ["solos", id]) =>
+      Owners(Some(self.solo_studios(id_of(id))), trust=25)
+    ("DELETE", ["solos", id]) =>
+      Owners(Some(self.solo_studios(id_of(id))), trust=50)
     _ => Staff
   }
 }
@@ -140,13 +150,16 @@ fn Site::allow(self : Site, rule : Rule, access : Access) -> Unit raise {
   }
   let trust = auth.trust()
   // A studio's own owner; without a studio, the owner of any that's here.
-  let site_owner = studio => {
+  let site_owner = (studios : Array[Int64]?) => {
     let owned = auth.owned(user)
     owned.contains("index") ||
-    (match studio {
-      Some(id) => {
-        let studio : @rows.Studio = find(self.db, id)
-        owned.contains(studio.name)
+    (match studios {
+      Some(ids) => {
+        let names = ids.map(id => {
+          let studio : @rows.Studio = find(self.db, id)
+          studio.name
+        })
+        names.iter().any(name => owned.contains(name))
       }
       None =>
         self.db
@@ -156,8 +169,8 @@ fn Site::allow(self : Site, rule : Rule, access : Access) -> Unit raise {
     })
   }
   match rule {
-    Owners(studio, trust=needed) if trust >= needed =>
-      if !site_owner(studio) {
+    Owners(studios, trust=needed) if trust >= needed =>
+      if !site_owner(studios) {
         raise Forbidden(ask=false)
       }
     Owners(_, ..) => {

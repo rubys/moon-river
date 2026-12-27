@@ -19,6 +19,13 @@ let random : @random.Rand = @random.Rand::chacha8(
 )
 
 ///|
+/// A file's name in storage, as Active Storage makes them.
+fn new_key() -> String {
+  let letters = "0123456789abcdefghijklmnopqrstuvwxyz".to_array()
+  String::from_array(Array::makei(28, _ => letters[random.int(limit=36)]))
+}
+
+///|
 /// The event to serve, from the environment Navigator gives Rails.
 async fn site(login~ : Bool) -> (@app.Site, String) {
   let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
@@ -79,6 +86,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     },
     read_only: env("SHOWCASE_READONLY") is Some(_),
     storage: env("RAILS_STORAGE"),
+    new_key,
     auth,
     started: @env.now().to_string(),
     offline: false,
@@ -181,6 +189,69 @@ fn method_name(m : @http.RequestMethod) -> String {
 }
 
 ///|
+/// Writes the files that came with a request. As in Rails, what's in the database is saved by then.
+async fn keep(answer : @app.Answer) -> @app.Answer {
+  for file in answer.response.keep {
+    let (path, data) = file
+    if path.rev_find("/") is Some(i) {
+      @fs.mkdir(path[:i], recursive=true, allow_exist=true)
+    }
+    @fs.write_file(path, data) catch {
+      e if @async.is_being_cancelled() => raise e
+      e => {
+        println("\{path} not written: \{e}")
+        return {
+          ..answer,
+          response: @web.Response::text(
+            "Everything but the file was saved. The file couldn't be kept.",
+            status=500,
+          ),
+        }
+      }
+    }
+  }
+  answer
+}
+
+///|
+/// Sends a file, or the part of it that was asked for.
+async fn send_file(
+  conn : @http.ServerConnection,
+  head : Bool,
+  file : String,
+  asked : String?,
+  headers : Map[@http.CaseInsensitiveString, String],
+) -> Unit {
+  let f = @fs.open(file, mode=ReadOnly)
+  defer f.close()
+  let size = f.size()
+  headers["Accept-Ranges"] = "bytes"
+  let part = @web.byte_range(asked, size) catch {
+    _ => {
+      headers["Content-Range"] = "bytes */\{size}"
+      conn.send_response(416, "", extra_headers=headers)
+      return
+    }
+  }
+  guard part is Some((from, to)) else {
+    conn.send_response(200, "", extra_headers=headers)
+    if !head {
+      conn.write_reader(f)
+    }
+    return
+  }
+  headers["Content-Range"] = "bytes \{from}-\{to}/\{size}"
+  conn.send_response(206, "", extra_headers=headers)
+  let mut at = from
+  while !head && at <= to {
+    let left = to - at + 1
+    let most = if left < 65536 { left.to_int() } else { 65536 }
+    conn.write(f.read_exactly_at(most, position=at))
+    at += most.to_int64()
+  }
+}
+
+///|
 async fn main {
   let args = @env.args()
   if args.contains("--help") {
@@ -223,19 +294,17 @@ async fn main {
     } else {
       answer
     }
+    let answer = keep(answer)
     let out : Map[@http.CaseInsensitiveString, String] = Map([])
     for h in answer.response.headers {
       out[h.0] = h.1
     }
-    conn.send_response(answer.response.status, "", extra_headers=out)
-    if !(request.meth is Head) {
-      match answer.response.file {
-        Some(file) => {
-          let f = @fs.open(file, mode=ReadOnly)
-          defer f.close()
-          conn.write_reader(f)
-        }
-        None => conn.write_string(answer.response.body)
+    if answer.response.file is Some(file) {
+      send_file(conn, request.meth is Head, file, headers.get("range"), out)
+    } else {
+      conn.send_response(answer.response.status, "", extra_headers=out)
+      if !(request.meth is Head) {
+        conn.write_string(answer.response.body)
       }
     }
     conn.end_response()

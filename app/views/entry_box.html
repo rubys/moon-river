@@ -13,7 +13,7 @@
   <%= form.select("partner", f.partners, None, blank=None, class="hidden \{menu}", title="partner", disabled=true, data=[("entry-box-target", "partner")]) %>
   <%= form.select("instructor", f.instructors, None, blank=None, class="hidden \{menu}", title="instructor", disabled=true, data=[("entry-box-target", "instructor")]) %>
   <% } else { %>
-  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None { Some("") } else { None }, class=menu, title="partner", data=[("entry-box-target", "partner"), ("action", "change->entry-box#reveal")]) %>
+  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None && form.model == "entry" { Some("") } else { None }, class=menu, title="partner", data=[("entry-box-target", "partner"), ("action", "change->entry-box#reveal")]) %>
   <%= form.select("instructor_id", f.instructors, text(f.instructor), blank=None, class=menu, title="instructor", data=[("entry-box-target", "instructor")]) %>
   <% } %>
 

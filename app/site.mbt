@@ -21,6 +21,8 @@ pub(all) struct Site {
   storage : String?
   /// A random order for so many couples: each one's place, once.
   deal : (Int32) -> Array[Int32]
+  /// A name for an uploaded file that no other has.
+  new_key : () -> String
   auth : Auth?
   /// When this program started, which tells its copies of the event from an earlier one's.
   started : String
