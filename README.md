@@ -215,7 +215,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Heats, fixed in a copy of showcase and not in showcase yet:
+Heats, fixed in showcase (bedeea1e to 94de1f25):
 
 - A couple scheduled late, where judges are assigned couples, got no judge if others in the heat had one, so nobody was asked to score them. In other heats, the judge with the
   fewest was meant to be picked, and it was one at random.
