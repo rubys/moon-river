@@ -11,6 +11,7 @@ priv struct SoloForm {
   combos : Array[(String, String)]
   combo : Int64?
   place : PlaceMenu
+  floor : Floor
   song : String?
   artist : String?
   /// The song's own file, if it has one: its type.
@@ -20,6 +21,14 @@ priv struct SoloForm {
   studio : Int64?
   /// Where to go when it's saved, if not to the person.
   next : String?
+}
+
+///|
+/// Whether a formation's instructors dance too, or are only given credit.
+priv enum Floor {
+  NotAsked
+  /// None: some do.
+  Asked(Bool?)
 }
 
 ///|
@@ -254,6 +263,7 @@ fn Site::solo_new(
     song: None,
     artist: None,
     file: None,
+    floor: NotAsked,
     routine: routine && !routines.is_empty(),
     studio: None,
     next: None,
@@ -303,6 +313,7 @@ fn Site::solo_edit(
     combos,
     combo: solo.combo_dance_id,
     place,
+    floor: NotAsked,
     song: solo.song,
     artist: solo.artist,
     file: self.song_file(id).map(f => f.content_type.unwrap_or("audio/mpeg")),

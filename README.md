@@ -57,6 +57,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |
 | `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
 | `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
+| `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
@@ -134,6 +135,10 @@ Meant, and allowed for in the comparison:
 - **Max Gap** tries fewer changes on a list of over 230 solos, so that nobody waits. It's random, so its answers aren't compared with Rails:
   a browser test checks what has to be true of them.
 - Solos can be dragged past one whose entry isn't valid (three live events have such old entries). Rails answers 422 and nothing moves.
+- A studio's own formation goes back to the studio when it's saved or scratched, not to the page of Nobody. (The patches do that too.)
+- An event without a Nobody is given one when a studio's formation is saved. Rails does it when the form is opened.
+- A formation with someone who isn't there isn't saved at all. Rails answers 404 with half of it saved.
+- The list of formations and a formation's own page aren't here. Nothing links to them, and Rails can't draw the page.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
@@ -172,6 +177,15 @@ Fixed in showcase, and the same here:
 - Tab or Space on a box in the entry form put the key's name in place of its tick, which was saved as no heats.
 - In an event with only open heats, saving an entry scratched any closed ones from before that was chosen, even if nothing was changed, and added
   open ones that weren't scheduled. The same went for only closed. Two live events have such heats.
+
+Formations, fixed here, and in a copy of showcase, but not in showcase yet (`showcase-patches/formations/`, one bug to a patch, with tests). Until it is, compare
+formations with that copy (`SHOWCASE=...`):
+
+- Opening a formation from the page of a student in it who isn't one of the couple, or a studio's own from the agenda, put them in place of the leader or follower,
+  and the form's script chose somebody else for the place they had. Saving that untouched changed 185 of the 429 live formations.
+- Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
+- Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
+- With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
 Solos, fixed in showcase (922bd892 to f336d8c8):
 

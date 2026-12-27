@@ -65,6 +65,13 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       Owners(self.entry_studio(entry).map(id => [id]), trust=50)
     }
     ("GET", ["solos", "new"]) | ("POST", ["solos"]) => Owners(None, trust=50)
+    ("GET", ["formations", "new"]) => Owners(None, trust=50)
+    ("GET", ["formations", id, "edit"]) => {
+      let solo : @rows.Solo = find(self.db, id_of(id))
+      let heat : @rows.Heat = find(self.db, solo.heat_id)
+      let studio = self.entry_studio(find(self.db, heat.entry_id))
+      Owners(studio.map(id => [id]), trust=50)
+    }
     ("GET", ["solos", "djlist"]) => Staff
     ("GET", ["solos", _]) => Owners(None, trust=25)
     // Anyone in it may be from another studio.

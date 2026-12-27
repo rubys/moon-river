@@ -2,7 +2,7 @@
 # Opens every form for a record that's there already and saves it as a browser would, with nothing
 # changed. Nothing in the event should be different afterwards, but for times.
 #
-#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, people, studios
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, formations, dancers, people, studios
 #
 # Works on copies. Build the server first: bin/build.
 require 'json'
@@ -17,7 +17,7 @@ PUT_RIGHT = <<~SQL.tr("\n", ' ')
   EXISTS (SELECT 1 FROM people l, people f WHERE l.id = lead_id AND f.id = follow_id
     AND (l.role = 'Follower' OR f.role = 'Leader' OR (l.type = 'Student' AND f.type = 'Student' AND instructor_id IS NULL)
       OR ((l.type = 'Professional' OR f.type = 'Professional') AND instructor_id IS NOT NULL)))
-  OR EXISTS (SELECT 1 FROM entries o WHERE o.id <> entries.id AND o.lead_id = entries.lead_id AND o.follow_id = entries.follow_id AND o.level_id = entries.level_id AND o.age_id = entries.age_id)
+  OR EXISTS (SELECT 1 FROM entries o WHERE o.id <> entries.id AND o.lead_id = entries.lead_id AND o.follow_id = entries.follow_id AND o.level_id = entries.level_id AND o.age_id = entries.age_id AND o.instructor_id IS entries.instructor_id)
 SQL
 KINDS = {
   'entries' => [->(id, lead) { "/entries/#{id}/edit?primary=#{lead}" }, '#entry-form',
@@ -26,6 +26,14 @@ KINDS = {
   'solos' => [->(id, lead) { "/solos/#{id}/edit?primary=#{lead}" }, '#solo-form',
     "SELECT s.id, CASE WHEN (SELECT type FROM people WHERE id = lead_id) = 'Student' THEN lead_id ELSE follow_id END FROM solos s JOIN heats ON heats.id = heat_id JOIN entries ON entries.id = entry_id
      WHERE s.id NOT IN (SELECT solo_id FROM formations) AND NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\")"],
+  # As the lists open it: for nobody in particular.
+  'formations' => [->(id, _) { "/formations/#{id}/edit" }, '#solo-form',
+    "SELECT s.id, 0 FROM solos s JOIN heats ON heats.id = heat_id JOIN entries ON entries.id = entry_id
+     WHERE s.id IN (SELECT solo_id FROM formations) AND NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\")"],
+  # And from the page of someone in it who isn't one of the couple.
+  'dancers' => [->(id, dancer) { "/formations/#{id}/edit?primary=#{dancer}" }, '#solo-form',
+    "SELECT s.id, max(p.id) FROM solos s JOIN heats ON heats.id = heat_id JOIN entries ON entries.id = entry_id JOIN formations f ON f.solo_id = s.id JOIN people p ON p.id = f.person_id AND p.type = 'Student' AND p.id NOT IN (lead_id, follow_id)
+     WHERE NOT (#{PUT_RIGHT}) AND NOT EXISTS (SELECT 1 FROM solos o WHERE o.id <> s.id AND o.\"order\" IS s.\"order\") GROUP BY s.id"],
   'people' => [->(id, _) { "/people/#{id}/edit" }, '#person-form', "SELECT id, 0 FROM people WHERE id <> 0 AND studio_id IS NOT NULL"],
   'studios' => [->(id, _) { "/studios/#{id}/edit" }, 'form.contents', 'SELECT id, 0 FROM studios WHERE id <> 0']
 }.freeze
@@ -62,7 +70,8 @@ queue = Queue.new
 databases.each { |d| queue << d }
 queue.close
 lock = Mutex.new
-saved = refused = 0
+saved = 0
+refused = []
 bad = []
 Dir.mktmpdir('unchanged') do |work|
   Array.new(workers) do |n|
@@ -85,7 +94,7 @@ Dir.mktmpdir('unchanged') do |work|
                 (lock.synchronize { bad << "#{name}: #{path.(id, other)} is #{page.code}" }; next) if page.code != '200'
                 form_ = Nokogiri::HTML5(page.body.force_encoding('utf-8'), max_errors: 0).at(form)
                 said = http.post(form_['action'], URI.encode_www_form(sent(form_)), 'Host' => 'showcase.test', 'Content-Type' => 'application/x-www-form-urlencoded')
-                lock.synchronize { said.code == '302' ? saved += 1 : refused += 1 }
+                lock.synchronize { said.code == '302' ? saved += 1 : refused << "#{name}: #{path.(id, other)} is refused: #{Nokogiri::HTML5(said.body.force_encoding('utf-8')).css('#error_explanation li').map { |li| li.text.strip }.join(', ')} (#{said.code})" }
               end
             end
           end
@@ -105,7 +114,7 @@ Dir.mktmpdir('unchanged') do |work|
   end.each(&:join)
 end
 show = ENV.fetch('SHOW', 60).to_i
-puts bad.sort.first(show)
+puts refused.sort.first(show), bad.sort.first(show)
 puts "... and #{bad.length - show} more, in: #{bad.map { |b| b[/\A[^:]+/] }.tally.map { |name, n| "#{name} (#{n})" }.join(', ')}" if bad.length > show
-puts "#{kinds.join(' ')}: #{saved} saved as they were, #{refused} refused; #{bad.length} changes nobody made"
+puts "#{kinds.join(' ')}: #{saved} saved as they were, #{refused.length} refused; #{bad.length} changes nobody made"
 exit bad.empty? && saved.positive?

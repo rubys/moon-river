@@ -221,7 +221,7 @@ pub fn Form::radio_button(
   field : String,
   value : String,
   checked~ : Bool,
-  class~ : String,
+  class? : String,
 ) -> Html {
   // Its id ends with its value: spaces and dots as _, and only what's a letter in some language,
   // a digit, - or _ besides.
@@ -234,7 +234,7 @@ pub fn Form::radio_button(
   )
   tag("input", [
     flag("checked", checked),
-    ("class", Some(class)),
+    ("class", class),
     ("type", Some("radio")),
     ("value", Some(value)),
     ("name", self.name(field)),

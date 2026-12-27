@@ -1,6 +1,7 @@
 <%! solo_form(site : Site, f : SoloForm) %>
 <% let form = f.who.form %>
-<% let what = if f.routine { "routine" } else { "solo" } %>
+<% let what = if f.who.team is Some(_) { "formation" } else if f.routine { "routine" } else { "solo" } %>
+<% let named = if f.who.team is Some(_) { "Formation" } else if f.routine { "Routine" } else { "Solo" } %>
 <div>
 <%= form.open(action=f.id.map(id => site.solo_path(id)).unwrap_or(site.solos_path()), id="solo-form", patch=f.id is Some(_), multipart=true, data=[("turbo", Some(if f.next is None { "true" } else { "false" }))]) %>
   <%= form.error_list("solo") %>
@@ -47,6 +48,16 @@
     <% } %>
     <%= form.file_field("song_file") %>
   </div>
+
+  <% if f.floor is Asked(floor) { %>
+  <div class="my-5">
+    <%= form.label("on_floor", text="Instructors") %>
+    <ul class="ml-6">
+    <li class="my-2"><%= form.radio_button("on_floor", "1", checked=floor == Some(true)) %> On the dance floor with students
+    <li class="my-2"><%= form.radio_button("on_floor", "0", checked=floor == Some(false)) %> Credit only
+    </ul>
+  </div>
+  <% } %>
 </div>
 </form>
 
@@ -55,7 +66,7 @@
 <% } %>
 
 <div class="mx-auto flex">
-  <input type="submit" class="btn-blue" form="solo-form" value="<%= if f.id is Some(_) { "Update" } else { "Create" } %> <%= if f.routine { "Routine" } else { "Solo" } %>">
+  <input type="submit" class="btn-blue" form="solo-form" value="<%= if f.id is Some(_) { "Update" } else { "Create" } %> <%= named %>">
   <% if f.id is Some(id) { %>
   <% let primary = [("primary", f.who.person.id.to_string())] %>
   <% let button = (text : String, confirm : String?) => site.up_button("\{text} this \{what}", site.solo_path(id), "delete", class="btn-grey", disabled=false, confirm?, params=primary) %>

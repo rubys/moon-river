@@ -3,8 +3,37 @@
 fn formation_of(form : @web.Fields) -> Array[Int64] {
   let named = form.under("formation")
   let keys = named.keys()
-  keys.sort_by((a, b) => a.lexical_compare(b))
+  let place = key => @web.cast_int(key).unwrap_or(0)
+  keys.stable_sort_by((a, b) => place(a).compare(place(b)))
   keys.map(key => named.int(key).unwrap_or(None).unwrap_or(0))
+}
+
+///|
+/// What a formation can be entered with that has the id 0: nobody, and the level and age for all of them.
+/// They're added when they're first used.
+fn Site::everyone(self : Site, entry : @rows.Entry) -> Unit raise {
+  let missing = table => {
+    self.db.count("SELECT count(*) FROM \{table} WHERE id = 0", []) == 0
+  }
+  let now = @db.Text((self.db.now)())
+  if (entry.lead_id == 0 || entry.follow_id == 0) && missing("people") {
+    self.db.exec(
+      "INSERT INTO people (id, name, type, role, studio_id, created_at, updated_at) VALUES (0, 'Nobody', 'Placeholder', 'both', 0, ?1, ?1)",
+      [now],
+    )
+  }
+  if entry.level_id == 0 && missing("levels") {
+    self.db.exec(
+      "INSERT INTO levels (id, name, created_at, updated_at) VALUES (0, 'All Levels', ?1, ?1)",
+      [now],
+    )
+  }
+  if entry.age_id == 0 && missing("ages") {
+    self.db.exec(
+      "INSERT INTO ages (id, category, description, created_at, updated_at) VALUES (0, '*', 'All Ages', ?1, ?1)",
+      [now],
+    )
+  }
 }
 
 ///|
@@ -134,6 +163,33 @@ fn formation_text(formation : Bool) -> String {
 }
 
 ///|
+/// Where to go once it's saved: nobody has no page, so a studio's own formation goes to the studio.
+fn Site::after_solo(
+  self : Site,
+  person : @rows.Person,
+  dancers : Array[Int64],
+) -> String raise {
+  if person.id == 0 && dancers.get(0) is Some(id) {
+    let dancer : @rows.Person = find(self.db, id)
+    if dancer.studio_id is Some(studio) {
+      return self.studio_path(studio)
+    }
+  }
+  self.person_path(person.id)
+}
+
+///|
+/// Who's in a formation besides the couple.
+fn Site::dancers(self : Site, solo : Int64) -> Array[Int64] raise {
+  let rows : Array[@rows.Formation] = @rows.select(
+    self.db,
+    "WHERE solo_id = ? ORDER BY id",
+    [Integer(solo)],
+  )
+  rows.map(f => f.person_id)
+}
+
+///|
 fn Site::solo_create(
   self : Site,
   page : Page,
@@ -143,8 +199,28 @@ fn Site::solo_create(
   let event = self.event()
   let judged = self.any_scores()
   let formation = formation_of(form)
-  let chosen = self.chosen(form, event, teacher?=formation.get(0))
+  let chosen = self.chosen(form, event, teacher?=formation.get(0), all=true)
   let { person, entry, errors, .. } = chosen
+  if !errors.is_empty() && !formation.is_empty() {
+    let studio = if person.id == 0 {
+      self.db
+      .value("SELECT studio_id FROM people WHERE id = ?", [
+        Integer(formation[0]),
+      ])
+      .int()
+    } else {
+      None
+    }
+    return self
+      .formation_new(
+        page,
+        Some(person.id.to_string()),
+        studio.map(id => id.to_string()),
+        errors~,
+        typed=form,
+      )
+      .answer(self, status=422)
+  }
   if !errors.is_empty() {
     let routine = form.text("category_override_id") is Some(_)
     return self
@@ -156,6 +232,7 @@ fn Site::solo_create(
     form.int("dance_id").unwrap_or(None).unwrap_or(-1),
   )
   let (target, keep) = self.db.transaction(() => {
+    self.everyone(entry)
     let entry_id = if entry.id == 0 {
       @rows.insert(self.db, entry)
     } else {
@@ -187,14 +264,10 @@ fn Site::solo_create(
       usual,
     )
     let id = @rows.insert(self.db, solo)
-    let mut target = self.person_path(person.id)
-    for i, dancer in formation {
-      let dancer = self.add_dancer(id, dancer, form)
-      if i == 0 && person.id == 0 && dancer.studio_id is Some(studio) {
-        target = self.studio_path(studio)
-      }
+    for dancer in formation {
+      ignore(self.add_dancer(id, dancer, form))
     }
-    (target, self.attach_song(id, form))
+    (self.after_solo(person, formation), self.attach_song(id, form))
   })
   let answer = self.redirect(
     target,
@@ -229,8 +302,22 @@ fn Site::solo_update(
     event,
     age=was.age_id,
     teacher?=formation.get(0),
+    all=true,
   )
   let { person, entry, errors, .. } = chosen
+  if !errors.is_empty() && !formation.is_empty() {
+    return self
+      .formation_edit(
+        page,
+        id,
+        Some(person.id.to_string()),
+        params.get("heat"),
+        params.get("return-to"),
+        errors~,
+        typed=form,
+      )
+      .answer(self, status=422)
+  }
   if !errors.is_empty() {
     return self
       .solo_edit(
@@ -249,6 +336,7 @@ fn Site::solo_update(
     form.int("dance_id").unwrap_or(Some(heat.dance_id)).unwrap_or(-1),
   )
   let keep = self.db.transaction(() => {
+    self.everyone(entry)
     let entry_id = if entry.id == 0 {
       // The same two people are billed as they were.
       let same = entry.lead_id == was.lead_id &&
@@ -329,7 +417,7 @@ fn Site::solo_update(
     params
     .get("return-to")
     .bind(own_page)
-    .unwrap_or(self.person_path(person.id)),
+    .unwrap_or(self.after_solo(person, self.dancers(id))),
     notice="\{formation_text(!formation.is_empty())} was successfully updated.",
   )
   {
@@ -354,11 +442,7 @@ fn Site::solo_destroy(
   let heat : @rows.Heat = find(self.db, solo.heat_id)
   let event = self.event()
   let judged = self.any_scores()
-  let formation = self.db.count(
-      "SELECT count(*) FROM formations WHERE solo_id = ?",
-      [Integer(id)],
-    ) >
-    0
+  let dancers = self.dancers(id)
   let n = number_of_heat(heat)
   let (what, done) = if n != 0 {
     ignore(@rows.update(self.db, heat, { ..heat, number: Some(-n), }))
@@ -386,9 +470,9 @@ fn Site::solo_destroy(
   }
   {
     ..self.redirect(
-      self.person_path(person.id),
+      self.after_solo(person, dancers),
       status=303,
-      notice="\{formation_text(formation)} was successfully \{what}.",
+      notice="\{formation_text(!dancers.is_empty())} was successfully \{what}.",
     ),
     broadcasts: self.heats_changed(event, done, judged),
   }

@@ -63,15 +63,23 @@ fn Site::instructor_errors(
 ///|
 /// `find_or_create_entry`: the entry for the people, age and level in the form. `age`: what it was, for
 /// an event that doesn't keep ages. `teacher`: a formation's instructor, who's first in its list.
+/// `all`: it can be at all levels or ages, 0, even if there's no such level or age yet.
 fn Site::chosen(
   self : Site,
   form : @web.Fields,
   event : @rows.Event,
   age? : Int64,
   teacher? : Int64,
+  all~ : Bool = false,
 ) -> Chosen raise {
-  let person = self.primary(form.text("primary").unwrap_or("0"))
-  let partner = self.primary(form.text("partner").unwrap_or("0"))
+  let who = field => {
+    match form.text(field).unwrap_or("0") {
+      "0" if all => self.nobody()
+      id => self.primary(id)
+    }
+  }
+  let person = who("primary")
+  let partner = who("partner")
   let (lead, follow) = if person.role == Some("Follower") ||
     partner.role == Some("Leader") ||
     form.text("role") == Some("Follower") {
@@ -91,6 +99,9 @@ fn Site::chosen(
   }
   let there = (table, field) => {
     let id = form.int(field).unwrap_or(None)
+    if all && id == Some(0) {
+      return id
+    }
     self.db
     .value("SELECT id FROM \{table} WHERE id = ?", [@db.opt_int(id)])
     .int()

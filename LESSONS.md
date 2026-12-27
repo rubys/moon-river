@@ -136,3 +136,8 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - All of the sample matched, and 41 of 545 live events then didn't. Two causes were here (a category listed twice, and one chosen too soon) and two in
   the fixes for showcase, so what's changed in the oracle needs checking as much as the port does. One was a bug nobody had seen, that puts Nobody in place of a
   student. The comparison of entries had met it, and skipped it as a page that Rails can't draw.
+- **Formations** are a solo's form with more people, 250 lines here. The untouched save in Rails, done first, said that 31 of 429 change, which was true and missed the
+  worst bug in the port so far. It opened each form without saying for whom, as some lists do. The browser test clicked Edit on a dancer's page, and that one form
+  came back with another couple. Asked the same way, Rails changed 185. **Open a form in every way that something links to it**: look for the links, don't assume them.
+- The page's own script changes forms too. All 429 were opened in Chromium, comparing what would be sent before and after it ran (13 seconds). One differed, and
+  only the script did it.

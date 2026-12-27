@@ -112,6 +112,11 @@ FEATURES = {
   'feedback to put right' => "(SELECT count(*) > count(DISTINCT nullif(trim(abbr), '')) FROM feedbacks)",
   'a multi-dance of chosen dances' => "(SELECT count(*) FROM multis WHERE slot IS NOT NULL)",
   # Solos.
+  "a studio's own formation" => '(SELECT count(*) FROM solos s JOIN heats h ON h.id = heat_id JOIN entries e ON e.id = entry_id WHERE lead_id = 0 AND follow_id = 0)',
+  'instructors for credit only' => '(SELECT count(*) FROM formations WHERE NOT on_floor)',
+  'some on the floor and some not' => "(SELECT count(*) FROM (SELECT 1 FROM formations f JOIN people p ON p.id = person_id WHERE p.type = 'Professional' GROUP BY solo_id HAVING count(DISTINCT on_floor) > 1))",
+  'formations of ten or more' => '(SELECT count(*) FROM (SELECT 1 FROM formations GROUP BY solo_id HAVING count(*) > 9))',
+  "professionals' formations" => "(SELECT count(*) FROM formations f JOIN solos s ON s.id = solo_id JOIN heats h ON h.id = heat_id JOIN entries e ON e.id = entry_id JOIN people l ON l.id = lead_id JOIN people w ON w.id = follow_id WHERE l.type = 'Professional' AND w.type = 'Professional')",
   'songs for solos' => "(SELECT count(*) FROM active_storage_attachments WHERE name = 'song_file')",
   'levels for solos only' => '(SELECT solo_level_id IS NOT NULL FROM events)',
   'solos in the same place' => '(SELECT count(*) FROM (SELECT 1 FROM solos GROUP BY "order" HAVING count(*) > 1))',

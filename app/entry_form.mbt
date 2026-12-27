@@ -29,6 +29,10 @@ priv struct EntryForm {
   /// How many of each dance, by category and dance.
   counts : Map[(String, Int64), Int32]
   heats : HeatsNow
+  /// The students there are to dance with.
+  students : Array[@rows.Person]
+  /// The others, if it's for a formation.
+  team : Team?
   /// Where to go when it's saved, if not to the person.
   next : String?
 }
@@ -178,7 +182,8 @@ fn people_menu(people : Array[@rows.Person]) -> Array[(String, String)] {
 ///|
 /// The form for `person`. `entry`: one that's there already, with its heats. `studio`: whose people
 /// they can dance with, if not their own studio's. `solo`: for a solo's form, which asks who's in it
-/// the same way, but has levels of its own and no list of dances.
+/// the same way, but has levels of its own and no list of dances. `formation`: also for more than two,
+/// where anyone may be asked, whichever part they dance.
 fn Site::entry_form(
   self : Site,
   person : @rows.Person,
@@ -188,6 +193,7 @@ fn Site::entry_form(
   counts? : Map[(String, Int64), Int32],
   next? : String,
   solo~ : Bool = false,
+  formation~ : Bool = false,
 ) -> EntryForm raise {
   let event = self.event()
   let studios = self.with_pairs(studio)
@@ -207,6 +213,7 @@ fn Site::entry_form(
         Some(if follows { "Follower" } else { "Leader" }),
       )
   }
+  let roles = if formation { "('Leader', 'Follower', 'Both')" } else { roles }
   let of = (kind, where_) => {
     let found : Array[@rows.Person] = @rows.select(
       self.db,
@@ -216,14 +223,19 @@ fn Site::entry_form(
     found
   }
   let professionals = of("Professional", "studio_id IN (\{all})")
-  let others = if is_professional(person) {
-    let known = by(professionals, p => p.id)
-    of("Professional", "1").filter(p => !known.contains(p.id))
+  let students = if is_professional(person) {
+    []
   } else {
     [
       ..of("Student", "studio_id IN (\{own})"),
       ..of("Student", "studio_id IN (\{paired})"),
     ]
+  }
+  let others = if is_professional(person) {
+    let known = by(professionals, p => p.id)
+    of("Professional", "1").filter(p => !known.contains(p.id))
+  } else {
+    students
   }
   // Someone with the same surname first.
   let everyone = [..professionals, ..others]
@@ -261,6 +273,13 @@ fn Site::entry_form(
       )
     None => self.menu("SELECT id, name FROM levels ORDER BY id", [])
   }
+  let everyone = (menu : Array[(String, String)], all) => {
+    if formation {
+      [..menu, ("0", all)]
+    } else {
+      menu
+    }
+  }
   let start = {
     form: { model: if solo { "solo" } else { "entry" }, errors, },
     event,
@@ -280,9 +299,12 @@ fn Site::entry_form(
     },
     instructors: people_menu(teachers),
     instructor: None,
-    ages: self.menu("SELECT id, description FROM ages ORDER BY id", []),
+    ages: everyone(
+      self.menu("SELECT id, description FROM ages ORDER BY id", []),
+      "All Ages",
+    ),
     age: person.age_id,
-    levels,
+    levels: everyone(levels, "All Levels"),
     level: person.level_id,
     top_level: self.db.value("SELECT max(id) FROM levels", []).int(),
     studios: [],
@@ -295,6 +317,8 @@ fn Site::entry_form(
     columns: self.db.value("SELECT max(col) FROM dances", []).int().unwrap_or(4),
     counts: counts.unwrap_or(Map([])),
     heats: Unscheduled,
+    students,
+    team: None,
     next,
   }
   match entry {
@@ -331,7 +355,10 @@ fn Site::entered_as(
 ) -> @rows.Person raise {
   // Nobody may be a student too, but it isn't theirs.
   let dances = (person : @rows.Person) => is_student(person) && person.id != 0
-  if primary is Some(person) && dances(person) {
+  // Someone else in a formation isn't either: they'd take the place of one of the couple.
+  if primary is Some(person) &&
+    dances(person) &&
+    (person.id == entry.lead_id || person.id == entry.follow_id) {
     return person
   }
   let follow : @rows.Person = find(self.db, entry.follow_id)
@@ -350,11 +377,12 @@ fn Site::entry_edit_form(
   next : String?,
   errors~ : Array[@web.FieldError] = [],
   solo~ : Bool = false,
+  formation~ : Bool = false,
 ) -> EntryForm raise {
   let entry : @rows.Entry = find(self.db, id)
   let person = self.entered_as(entry, primary)
   let heats = self.heats_in(id)
-  let studio = if solo {
+  let studio = if solo && !formation {
     self.solo_studio(entry)
   } else {
     self.entry_studio(entry)
@@ -366,7 +394,12 @@ fn Site::entry_edit_form(
     errors,
     next?,
     solo~,
+    formation~,
   )
+  // A studio's own formation doesn't ask who the first two are.
+  if formation && person.id == 0 {
+    return form
+  }
   let event = form.event
   let partner : @rows.Person = find(self.db, form.partner.unwrap_or(0))
   let add = (menu : Array[(String, String)]) => {

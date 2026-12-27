@@ -2,19 +2,39 @@
 <% let form = f.form %>
 <% let menu = "mx-auto block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-64" %>
 <% let text = n => number_text_of(n) %>
-<% let nobody = f.id is Some(_) && f.person.id == 0 %>
-<div data-controller="entry-box" style="min-height: 2rem">
+<% let nobody = f.person.id == 0 && (f.id is Some(_) || f.team is Some(_)) %>
+<% let box = if f.team is Some(_) { "formation" } else { "entry-box" } %>
+<% let target = name => ("\{box}-target", name) %>
+<div data-controller="<%= box %>" style="min-height: 2rem">
+  <% if f.team is Some(team) { %>
+  <div class="absolute top-0 right-0 flex flex-col">
+  <a class="btn-blue ml-auto cursor-pointer w-full" data-list="<%= team.professionals %>">Add instructor</a>
+  <% if team.students is Some(students) { %>
+  <a class="btn-blue ml-auto cursor-pointer w-full" data-list="<%= students %>">Add student</a>
+  <% } %>
+  </div>
+  <% } %>
   <% if f.role is Some(role) { %>
-  <%= form.select("role", same(["Leader", "Follower"]), Some(role), blank=None, class=menu, title="role", data=[("entry-box-target", "role"), ("boths", f.boths)]) %>
+  <%= form.select("role", same(["Leader", "Follower"]), Some(role), blank=None, class=menu, title="role", data=[target("role"), ("boths", f.boths)]) %>
   <% } %>
 
-  <%= form.hidden("primary", f.person.id.to_string(), data=[("entry-box-target", "primary")]) %>
+  <%= form.hidden("primary", f.person.id.to_string(), data=[target("primary")]) %>
   <% if nobody { %>
-  <%= form.select("partner", f.partners, None, blank=None, class="hidden \{menu}", title="partner", disabled=true, data=[("entry-box-target", "partner")]) %>
-  <%= form.select("instructor", f.instructors, None, blank=None, class="hidden \{menu}", title="instructor", disabled=true, data=[("entry-box-target", "instructor")]) %>
+  <%= form.select("partner", f.partners, None, blank=None, class="hidden \{menu}", title="partner", disabled=true, data=[target("partner")]) %>
+  <% if f.team is None || f.team is Some({ dancers: [], .. }) { %>
+  <%= form.select("instructor", f.instructors, None, blank=None, class="hidden \{menu}", title="instructor", disabled=true, data=[target("instructor")]) %>
+  <% } %>
   <% } else { %>
-  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None && form.model == "entry" { Some("") } else { None }, class=menu, title="partner", data=[("entry-box-target", "partner"), ("action", "change->entry-box#reveal")]) %>
-  <%= form.select("instructor_id", f.instructors, text(f.instructor), blank=None, class=menu, title="instructor", data=[("entry-box-target", "instructor")]) %>
+  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None && form.model == "entry" { Some("") } else { None }, class=menu, title="partner", data=[target("partner"), ("action", "change->entry-box#reveal")]) %>
+  <% if f.team is None { %>
+  <%= form.select("instructor_id", f.instructors, text(f.instructor), blank=None, class=menu, title="instructor", data=[target("instructor")]) %>
+  <% } %>
+  <% } %>
+
+  <% if f.team is Some(team) { %>
+  <% for i, dancer in team.dancers { %>
+  <%= form.select("formation][\{i + 1}", dancer.menu, text(dancer.id), blank=None, class=menu, title=dancer.title, data=[target("instructor")]) %>
+  <% } %>
   <% } %>
 
   <% if is_student(f.person) { %>

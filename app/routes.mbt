@@ -183,6 +183,18 @@ fn Site::route(
     ("POST", ["solos", "sort_gap"]) => self.solos_by_gap()
     ("GET", ["solos", "new"]) =>
       self.solo_new(page, get("primary"), !blank(get("routine"))).answer(self)
+    ("GET", ["formations", "new"]) =>
+      self.formation_new(page, get("primary"), get("studio")).answer(self)
+    ("GET", ["formations", id, "edit"]) =>
+      self
+      .formation_edit(
+        page,
+        id_of(id),
+        get("primary"),
+        get("heat"),
+        get("return_to"),
+      )
+      .answer(self)
     ("GET", ["solos", id]) => self.solo_show(page, id_of(id)).answer(self)
     ("GET", ["solos", id, "song"]) => self.solo_song(id_of(id))
     ("GET", ["solos", id, "edit"]) =>
