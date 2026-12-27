@@ -161,3 +161,6 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   a sample event that had matched. Rerun the sample after every fix, not only what the fix was for. The others were events whose year was mistyped, or that Rails says it locked and didn't.
 - A mistyped year made pages of 740,000 lines in Rails, and comparing those took most of the run's 18 minutes. When a check gets slow, find out why: it may be something users wait for too.
 - The comparison ran in the Mac's time zone and differed by an hour on the night the clocks change. It now runs in UTC, as Fly does.
+- Comparing with showcase itself, once the fixes were in it, found what no full run could: a new copy of showcase lacks `db/deployed-showcases.yml`, which isn't in git, and
+  without it Rails takes every event for American. So the full runs against copies hadn't tried any other language, and a French Canadian agenda had the wrong clock.
+  `bin/compare` now refuses such a copy. **An oracle that falls back quietly can agree with you for the wrong reason.** Check that it's set up as the real one is.

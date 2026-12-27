@@ -201,7 +201,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Categories and the agenda, **not in showcase yet**: the fixes are in `showcase-patches/categories`, and the comparison is with a copy that has them.
+Categories and the agenda, fixed in showcase (61f4a095 to d3e753c2):
 
 - Saving a category unchanged could take its heats out of it (325 heats in 27 categories of 12 live events) or into another (895 heats in two events).
 - "Remove this category", on the page for a later part of one, removed whichever category has the part's number. All 114 parts in the live events would do it.

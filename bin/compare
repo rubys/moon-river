@@ -26,6 +26,8 @@ require 'nokogiri'
 here = File.expand_path('..', __dir__)
 SHOWCASE = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
 server = File.join(here, 'bin/moon-river')
+# Where each event is, and so its language. It isn't in git, and without it Rails takes them all for American and says nothing.
+abort "#{SHOWCASE} has no db/deployed-showcases.yml: copy it from ~/git/showcase" unless File.exist?(File.join(SHOWCASE, "db/deployed-showcases.yml"))
 out = File.join(Dir.tmpdir, 'moon-river-compare')
 browser = false
 workers = 6

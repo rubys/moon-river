@@ -688,7 +688,7 @@ fn Site::clock(self : Site, at : Moment) -> String {
   let minutes = at % DAY / 60
   let (hour, minute) = (minutes / 60, minutes % 60)
   let two = (n : Int64) => n.to_string().pad_start(2, '0')
-  if self.locale.has_prefix("en") {
+  if self.locale.has_prefix("en") || self.locale.has_prefix("fr_CA") {
     let half = if hour < 12 { "am" } else { "pm" }
     "\{(hour + 11) % 12 + 1}:\{two(minute)} \{half}"
   } else {
