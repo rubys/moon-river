@@ -212,9 +212,9 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Payments, fixed in a copy of showcase and not yet in showcase itself (`showcase-patches/payments`):
+Payments, fixed in showcase (954e70c1):
 
-- An invoice for someone who also pays for others took all of the payments off on each person's page. One live invoice does: it says -$600.00 twice, and what's left is -$150.00.
+- An invoice for someone who also pays for others took all of the payments off on each person's page. One live invoice does: it said -$600.00 twice, and what's left is -$150.00.
 
 Prices, fixed in showcase (cf482702 to 275a6e49):
 

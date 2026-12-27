@@ -105,7 +105,7 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 **Verdict: go on.** People, entries, solos, formations, multi-dances, dances, the agenda, prices and payments can all be entered and changed here, and every live event that can be
 compared matches showcase, once showcase had the fixes below. Not shown: these pages in use at a real event, or making the heats, which is the next phase.
 
-- **It found 62 things to fix in showcase**, 61 of them fixed there now. Many lost something without saying so, by saving a form that nobody had changed. That's the
+- **It found 62 things to fix in showcase**, all of them fixed there now. Many lost something without saying so, by saving a form that nobody had changed. That's the
   strongest result so far, and it came from the checks more than from the language: comparing, saving untouched, changing every field, and choosing at random.
 - The compiler's part was to make a change safe: a new column, argument or case was followed everywhere before anything ran. It never found a wrong reading of Rails.
 - **The logic is still far longer**: about 9,700 lines without blanks and comments, where Rails has 4,100 in the same controllers and models, some of them for pages that aren't here yet.
