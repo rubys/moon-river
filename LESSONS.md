@@ -170,4 +170,4 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   Areas now have a scope of their own. Fix the tool the second time, not the fourth.
 - An exact comparison finds what no test looks for: a label tied to a button that doesn't exist, in Rails, showed up as one letter's case.
 - What's charged was read beside the forms that set it. An invoice uses an age's price for heats for its solos and multi-dances too, and the prices entered for those are never used.
-  That changes what people pay, so it's for the people who run events to decide, not a port.
+  That changes what people pay, so it was asked about, not just fixed. Then every live event's invoices were compared before and after: only the three that had such heats changed.

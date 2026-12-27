@@ -208,8 +208,10 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Prices, fixed in a copy of showcase and not yet in showcase itself (`showcase-patches/billables`):
+Prices, fixed in showcase (cf482702 to 275a6e49):
 
+- Invoices charged an age's price for heats for its solos and multi-dances too, and ignored the prices entered for those. Three past events have such
+  heats, and their invoices would now come to 33, 20 and 100 more. No other live event's invoices changed.
 - Setting the size of an option's tables, on the page of its tables, took the option out of every package. Sixteen live events have options that are in packages (45 of them); none of
   those has tables yet.
 - The lists of who doesn't have a package or option left out everyone with no package at all: 2,661 people over the 162 packages this is so for, in 59 live events.
