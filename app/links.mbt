@@ -27,7 +27,8 @@ fn Site::up_link(
 }
 
 ///|
-/// showcase's `up_link` for a button that acts, such as Remove.
+/// showcase's `up_link` for a button that acts, such as Remove. It says on the form (`confirm`) or on
+/// the button (`asks`) what to ask first.
 fn Site::up_button(
   self : Site,
   text : String,
@@ -36,6 +37,7 @@ fn Site::up_button(
   class~ : String,
   disabled~ : Bool,
   confirm? : String,
+  asks? : String,
   params~ : Array[(String, String)] = [],
 ) -> @web.Html {
   let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
@@ -48,10 +50,11 @@ fn Site::up_button(
       disabled=true,
       title="database is in read-only mode",
       confirm?,
+      asks?,
       params~,
     )
   } else {
-    button_to(text, path, meth, class~, disabled~, confirm?, params~)
+    button_to(text, path, meth, class~, disabled~, confirm?, asks?, params~)
   }
 }
 
@@ -65,6 +68,7 @@ fn button_to(
   disabled~ : Bool,
   title? : String,
   confirm? : String,
+  asks? : String,
   params~ : Array[(String, String)] = [],
 ) -> @web.Html {
   let out = @web.Out::new()
@@ -85,6 +89,7 @@ fn button_to(
       [
         ("class", Some(class)),
         ("title", title),
+        ("data-turbo-confirm", asks),
         @web.flag("disabled", disabled),
         ("type", Some("submit")),
       ],

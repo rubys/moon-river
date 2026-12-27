@@ -1,0 +1,29 @@
+<%! heats_couple(site : Site, shown : ShownSection, heat : HeatShown, c : Couple) %>
+<% let tally = heat.tally() %>
+<% let off = c.number() < 0 %>
+<tr id="heat_<%= c.heat.id %>" class="group <%= if off { "line-through opacity-50" } else { "hover:bg-yellow-200" } %>"<% if shown.couples_move && !off { %> draggable="true" data-drag-id="<%= c.heat.id %>"<% } %>>
+  <td></td>
+  <% if heat.number != 0 { %>
+  <td class="row"></td>
+  <% } else { %>
+  <td class="row"><%= c.heat.category %></td>
+  <td class="row"><%= shown.dance_name(c.heat.dance_id) %><%= if c.heat.category == Some("Solo") { c.combo(shown.agenda) } else { "" } %></td>
+  <% } %>
+  <% if shown.backs { %>
+  <td class="row"><% if c.heat.category != Some("Solo") { %><% if c.lead.back is Some(back) { %><%= back %><% } else { %><a title="back number" href="<%= site.backs_path() %>">TBD</a><% } %><% } %></td>
+  <% } %>
+  <% for partner in shown.partners(c) { %>
+  <%= heats_person(site, c, partner.0, partner.1, tally.get(partner.0.id).unwrap_or(0)) %>
+  <% } %>
+  <td class="row"><%= c.level_name() %></td>
+  <td class="row text-center"><%= c.category(shown.event) %></td>
+  <% let (studio, name) = shown.studio(c) %>
+  <td class="row"><a href="<%= site.studio_path(studio) %>"><%= name %></a></td>
+  <td>
+  <form method="get" action="<%= shown.edit_path(site, c) %>">
+  <input type="hidden" name="primary" value="<%= c.subject.id %>">
+  <input type="hidden" name="return_to" value="<%= site.section_path(shown.section.slug(), "heat_\{c.heat.id}") %>">
+  <button type="submit" class='group-hover:inline hidden x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
+  </form>
+  </td>
+</tr>

@@ -13,7 +13,8 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 |---|---|
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
-| Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser, but for making the heats (Redo) |
+| Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
+| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, and scheduling late ones | ported, compared with Rails and tried in a browser. The form for a heat, limits, and the lists to print, not yet |
 | Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
@@ -63,6 +64,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, and locking |
+| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, and cleaning up |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
@@ -173,7 +175,7 @@ Not done yet:
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
   on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
-- **Redo**, which makes the heats, and saving the settings on the agenda's page are sent to showcase. (Phase 4.)
+- Saving the settings on the agenda's page, and Redo on that page, are sent to showcase. So are the form for a heat, limits, and the pages to print. (Phase 4 and 5.)
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
@@ -212,6 +214,20 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+Heats, fixed in a copy of showcase and not in showcase yet:
+
+- A couple scheduled late, where judges are assigned couples, got no judge if others in the heat had one, so nobody was asked to score them. In other heats, the judge with the
+  fewest was meant to be picked, and it was one at random.
+- Heats whose entry wouldn't be accepted now stayed behind when renumbering, in with others (three live events), and scratching one said that it had and didn't.
+- Moving a solo didn't change its order, so the next Redo put it back (152 live events).
+- The Schedule button put solos in with other solos (in 63 of the live events tried), and people in with those they avoid.
+- After renumbering, heats went by the name of another part of their category in heat sheets and scores (37 of the 85 live events with parts; two still do). When the last part had no heats
+  left, none of the parts counted.
+- Sections of a locked agenda that are continued, in no category, or a level's couldn't be changed (50, 68 and 5 live events have them).
+- After a move, the page lost back numbers and ages, repeated multi-dances, and had more Clean and Undo buttons each time.
+- Links to a heat or category, and the way back after editing or locking one, led to a page with no heats on it.
+- Heat 2.5 was shown at heat 2's time, times went by the first dance of a heat that has a longer one too (two live events), and moving a whole heat didn't tell the counter.
 
 Payments, fixed in showcase (954e70c1):
 

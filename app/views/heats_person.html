@@ -1,0 +1,8 @@
+<%! heats_person(site : Site, c : Couple, person : @rows.Person, side : Int32, times : Int32) %>
+<td class="row <%= if person.id > 0 && times > 1 { "text-white bg-red-600" } else { "" } %>">
+<% if person.id != 0 { %><a href="<%= site.person_path(person.id) %>#heats"><%= display_name(person.name) %></a><% } %>
+<% for i, other in c.beside(person, side) { %>
+<% if i > 0 || person.id != 0 { %><br><% } %><a href="<%= site.person_path(other.id) %>#heats"><%= display_name(other.name) %></a>
+<% } %>
+<% if side == 0 && times > 1 { %><span class="text-white bg-red-600"></span><% } %>
+</td>

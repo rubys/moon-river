@@ -1,0 +1,13 @@
+<%! heats_buttons(site : Site, has : HeatsButtons) %>
+<span id="renumber">
+  <% if has.clean { %>
+  <%= site.up_button("Clean", "\{site.heats_path()}/clean", "post", class="btn-orange print:hidden", disabled=false, asks="Remove all scratched heats?") %>
+  <% } %>
+  <% if has.renumber { %>
+  <% let asks = if has.locked { Some("Are you sure?") } else { None } %>
+  <%= site.up_button("Renumber", "\{site.heats_path()}/renumber", "post", class="btn-blue print:hidden", disabled=false, asks?) %>
+  <% } %>
+  <% if has.undo { %>
+  <%= site.up_button("Undo", "\{site.heats_path()}/undo", "post", class="btn-pale-orange print:hidden", disabled=false) %>
+  <% } %>
+</span>

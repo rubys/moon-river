@@ -56,6 +56,9 @@ pub(all) struct Broadcast {
 
 ///|
 pub fn Broadcast::markup(self : Broadcast) -> String {
+  if self.action == "remove" {
+    return "<turbo-stream action=\"remove\" target=\"\{self.target}\"></turbo-stream>\n"
+  }
   "<turbo-stream action=\"\{self.action}\" target=\"\{self.target}\">\n  <template>\n    \{self.content.text()}\n  </template>\n</turbo-stream>\n"
 }
 

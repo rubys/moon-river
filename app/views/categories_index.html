@@ -49,7 +49,7 @@ another heat is still possible, even when the agenda is locked.</li>
     <% if !times.unscheduled.is_empty() { %>
     <tbody>
     <tr>
-      <td class="row text-red-600"><a href="<%= site.heats_path() %>#cat-unscheduled">Unscheduled</a></td>
+      <td class="row text-red-600"><a href="<%= site.section_path("unscheduled", "cat-unscheduled") %>">Unscheduled</a></td>
       <td class="row text-right"><%= entries_in(times.unscheduled) %></td>
       <td class="row text-right"><%= once(times.unscheduled).length() %></td>
     </tr>
@@ -70,7 +70,7 @@ another heat is still possible, even when the agenda is locked.</li>
     <% if !times.uncategorized.is_empty() { %>
     <tbody>
     <tr>
-      <td class="row text-red-600"><a data-turbo="false" href="<%= site.heats_path() %>#cat-uncategorized">Uncategorized</a></td>
+      <td class="row text-red-600"><a data-turbo="false" href="<%= site.section_path("uncategorized", "cat-uncategorized") %>">Uncategorized</a></td>
       <td class="row text-right"><%= entries_in(times.uncategorized) %></td>
       <td class="row text-right"><%= once(times.uncategorized).length() %></td>
     </tr>

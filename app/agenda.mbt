@@ -111,8 +111,8 @@ fn Agenda::place(self : Agenda, heat : Placed) -> Part? {
     return Some(first)
   }
   let parts = self.parts.get(id).unwrap_or([])
-  guard parts is [{ start_heat: Some(_), .. }, ..] else { return Some(first) }
   let mut at = first
+  // A part without heats doesn't start anywhere.
   for x in parts {
     if x.start_heat is Some(start) && heat.number >= start.to_double() {
       at = {

@@ -1054,33 +1054,9 @@ fn Site::lock_category(self : Site, id : Int64) -> Answer raise {
       @rows.update(self.db, was, { ..was, locked: Some(locked), })
     }),
   )
-  let anchor = was.name
-    .to_lower()
-    .iter()
-    .map(c => {
-      match c {
-        ' ' => "-"
-        '&'
-        | '('
-        | ')'
-        | '/'
-        | ','
-        | '\''
-        | '!'
-        | '+'
-        | ':'
-        | '?'
-        | '='
-        | '*'
-        | '$'
-        | ';'
-        | '@' => c.to_string()
-        _ => @web.percent(c.to_string())
-      }
-    })
-    .join("")
+  let slug = section_slug(was.name)
   self.redirect(
-    "\{self.heats_path()}#cat-\{anchor}",
+    self.section_path(slug, "cat-\{slug}"),
     notice="Category \{was.name} \{if locked { "" } else { "un" }}locked.",
   )
 }

@@ -1,0 +1,78 @@
+<%! heats_heat(site : Site, shown : ShownSection, heat : HeatShown) %>
+<% let couples = heat.couples() %>
+<% let dance = heat.dance() %>
+<% let listed = heat.number == 0 && dance is Some(_) %>
+<table class="break-inside-avoid text-sm mt-4 table-fixed">
+  <colgroup>
+    <col width="<%= if listed { "1%" } else { "5%" } %>">
+    <col width="2%">
+    <% if shown.backs { %>
+    <col width="5%">
+    <% } %>
+    <col width="20%">
+    <col width="20%">
+    <col width="15%">
+    <col width="10%">
+    <col width="10%">
+  </colgroup>
+  <thead>
+    <td></td>
+    <% if listed { %>
+    <th></th>
+    <th></th>
+    <% } else { %>
+    <th width="5"></th>
+    <% } %>
+    <% if shown.backs { %>
+    <th></th>
+    <% } %>
+    <th></th>
+    <th></th>
+    <th></th>
+    <th></th>
+    <th></th>
+  </thead>
+  <tbody id="heat-<%= heat.id() %>"<% if shown.heats_move { %> draggable="true" data-drag-id="-<%= heat.id() %>"<% } %>>
+  <% if heat.number != 0 && couples is [first, ..] { %>
+  <% let off = couples.all(c => c.number() < 0) %>
+  <tr<% if off { %> class="line-through opacity-50"<% } else if shown.heats_move { %> class="hover:bg-yellow-200"<% } %>>
+    <td></td>
+    <td colspan="9" class="text-xl pt-4">Heat <span class="heat-humber"><%= heat.id() %></span>:
+      <%= shown.kind(first) %>
+      <% if dance is Some(dance) { %>
+      <a href="<%= site.dance_path(dance) %>/heats"><%= shown.dance_name(dance) %></a>
+      <% if first.heat.category == Some("Solo") && first.solo.bind(s => s.combo_dance_id) is Some(combo) { %>
+      / <a href="<%= site.dance_path(combo) %>/heats"><%= shown.dance_name(combo) %></a>
+      <% } %>
+      <% } else { %>
+      <%= shown.section.key %>
+      <% } %>
+      <% if heat.at is Some(at) { %>
+      <span class="text-base text-slate-400">- <%= site.clock(at) %></span>
+      <% } %>
+    </td>
+  </tr>
+  <% } %>
+  <% for row in shown.rows(heat) { %>
+  <% match row { %>
+  <% Room(name) => { %>
+  <tr>
+    <td></td>
+    <td></td>
+    <td colspan="8" class="text-xs pt-2">Ballroom  <%= name %></td>
+  </tr>
+  <% } %>
+  <% Dances(name) => { %>
+  <tr>
+    <td></td>
+    <td></td>
+    <td colspan="8" class="text-s pt-2"><%= name %></td>
+  </tr>
+  <% } %>
+  <% Dancing(c) => { %>
+  <%= heats_couple(site, shown, heat, c) %>
+  <% } %>
+  <% } %>
+  <% } %>
+  </tbody>
+</table>

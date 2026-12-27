@@ -206,3 +206,14 @@ copies of every live event.
 - Random settings (another order, limits, locks, parts, people who come late) found what the events' own didn't: Redo stopped halfway in two events when an old entry wouldn't be
   accepted today.
 - A comparison can't see a mistake that both apps make, so the rules are also a test of their own, over 2,000 random schedules. **When what you compare with has been wrong, check the rules too.**
+
+**The agenda's heats** (the page, and moving, renumbering, undoing, scratching and scheduling late) were asked about in Rails before any of it was written, on copies of every live event.
+
+- **After every action, compare what's shown with what a reload shows.** Four of the bugs were in that difference: columns gone, dances repeated, buttons multiplied, or the wrong section sent.
+- One count got worse with a fix, and that was worth an hour: heats matched the agenda's parts in more events, but in one event no longer at all. The cause was older, and in another file.
+- A test that failed one time in three showed the oldest bug here. The judge with the fewest couples was looked up in a way that finds none, so since 2024 it had been anyone. Two judges
+  make that right half of the time. **Don't rerun a test that fails now and then until you know why.**
+- The browser test found what neither the comparison nor the probe could, as both apps had it: a fix that made a move change the solos' order, and an Undo that didn't. **When a fix makes an action change more,
+  look for what takes the action back.**
+- A live update was counted with the wrong request once in a run of everything, as the comparison gave it only 50 ms to come. It looked like a bug in the app. **What waits a fixed time
+  should wait for what's expected, and give up late.**

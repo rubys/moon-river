@@ -23,7 +23,7 @@
     <% for c in p.heats { %>
     <% let solo = c.is_solo() %>
     <tr class="group<% if !c.active() { %> line-through opacity-50<% } %>">
-      <td class="row"><a href="<%= site.root %>/heats#heat-<%= number_text(c.number()) %>"><%= number_text(c.number().abs()) %></a></td>
+      <td class="row"><a href="<%= site.heats_path() %>?heat=<%= number_text(c.number().abs()) %>#heat-<%= number_text(c.number().abs()) %>"><%= number_text(c.number().abs()) %></a></td>
       <td class="row"><%= c.heat.category %></td>
       <td class="row"><%= p.agenda.dances.get(c.heat.dance_id).map(d => d.name) %><%= if solo { c.combo(p.agenda) } else { "" } %></td>
       <% if leads { %>

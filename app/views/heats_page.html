@@ -1,0 +1,138 @@
+<%! heats_page(site : Site, page : Page, list : HeatsPage) %>
+<% let locked = list.event.locked %>
+<style>
+tbody {
+    page-break-inside: avoid;
+    page-break-before: avoid;
+    page-break-after: avoid;
+}
+tbody::after {
+  content: '';
+  display: block;
+  margin-bottom: 1.5em;
+  page-break-before: auto;
+  page-break-after: auto;
+}
+</style>
+
+<div class="mx-auto w-full print:w-full">
+  <%= notice(page) %>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>After any changes to a category or heats, you can click the <span class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium">Redo</span> button to regenerate the agenda.</li>
+<li>Categories affect where each dance appears in the agenda, and are defined on the <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.categories_path() %>">Agenda</a> page.</li>
+<li>The order of Solos within a category is determined by the order in which the Solos appear on the
+<a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="<%= site.solos_path() %>">Solos</a> page.</li>
+<li>The <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.root %>/event/settings?tab=Heats">Settings</a> page contains some options that allow you to control heat sizes.</li>
+<li>If you set the time between start of heats in the settings and add a start time to at least one agenda item,
+a scheduled heat time will be added to each heat.</li>
+<li>A summary of how many couples are on the floor for each heat is at the <a href="#stats">bottom</a> of this page.</li>
+<li>Once the event has "gone to print", clicking the lock icon will lock the agenda preventing large scale changes such as redo. Small changes such as scratching heats, replacing a person in a heat, and even moving an individual entry to another heat is still possible, even when the agenda is locked.</li>
+<li>Locking the agenda also captures the heat numbers; if you unlock the agenda and make changes you will see an <span class="x-2 rounded-lg py-1 px-2 text-white bg-blue-400 font-medium">undo</span> button appear that will alow you to revert to the last locked state.</li>
+<li>If there are scratched heats (heats marked for removal), you can click the <span class="x-2 rounded-lg py-1 px-2 text-white bg-orange-600 font-medium">Clean</span> button to permanently remove them without affecting the rest of the schedule.</li>
+</ul>
+</div>
+
+<div class="flex justify-between items-center">
+<div class="float-left">
+<a data-turbo-method="post" href="<%= site.categories_path() %>/toggle_lock?return_to=<%= @web.percent(site.heats_path()) %>"><img height="60" width="60" src="<%= site.padlock(locked) %>"></a>
+</div>
+  <h1 class="text-center font-bold text-4xl">Agenda</h1>
+  <div>
+  <a class="btn-green print:hidden" href="<%= site.solos_path() %>">Solos</a>
+  <%= site.up_button("Redo", "\{site.heats_path()}/redo", "post", class="btn-blue print:hidden", disabled=locked) %>
+  <%= heats_buttons(site, list.buttons) %>
+  </div>
+</div>
+
+  <table class="table-fixed ml-6 mb-8">
+    <tr>
+      <th class="row-head">Category</th>
+      <th colspan="2" class="row-head">Heats</th>
+      <% if !list.times.oneday { %>
+      <th class="row-head">Day</th>
+      <% } %>
+      <% if list.times.timed { %>
+      <th class="row-head" colspan="2">Time</th>
+      <% } %>
+    </tr>
+    <% for section in list.sections { %>
+      <% let chosen = list.asked == Some(section.slug()) %>
+      <% let apart = section.key is ("Uncategorized" | "Unscheduled") %>
+      <tr class="<%= if chosen { "bg-blue-100" } else { "" } %>">
+        <td class="row <%= if apart { "text-red-600 font-bold" } else if chosen { "font-bold" } else { "" } %>"><a data-turbo="false" href="<%= site.section_path(section.slug(), section.dom_id()) %>"><%= section.name %></a></td>
+        <% if section.key == "Unscheduled" { %>
+        <td colspan="2" class="text-right">(<%= list.unscheduled %> <%= if list.unscheduled == 1 { "entry" } else { "entries" } %>)</td>
+        <% } else { %>
+        <% for slot in [section.heats.get(0), section.heats.last()] { %>
+        <% let number = slot.map(s => number_text(s.number)).unwrap_or("") %>
+        <td class="row text-right"><a href="#heat-<%= number %>"><%= number %></a></td>
+        <% } %>
+        <% } %>
+        <% for text in list.when(site, section) { %>
+        <td class="row"><%= text %></td>
+        <% } %>
+      </tr>
+    <% } %>
+  </table>
+
+<% if !list.issues.is_empty() { %>
+<div class="ml-6 mb-8">
+<h2 class="text-red-600 font-bold text-2xl">Issues:</h2>
+<ul class="list-disc list-inside ml-4">
+<% for issue in list.issues { %>
+<li>
+  <a data-turbo="false" href="<%= list.heat_link(site, issue.number) %>">Heat <%= number_text(issue.number) %></a>:
+  <a href="<%= site.person_path(issue.person) %>"><%= issue.name %></a>
+  <%= match issue.times { 0 => "is not available"; 2 => "is on the floor twice"; n => "is on the floor \{n} times" } %>
+</li>
+<% } %>
+</ul>
+</div>
+<% } %>
+
+  <% if list.shown is Some(shown) { %>
+    <%= heats_section(site, shown) %>
+  <% } else if !list.sections.any(s => Some(s.slug()) == list.asked) { %>
+    <p class="ml-6 text-gray-600 italic print:hidden">Click on a category above to see the heats for that category.</p>
+  <% } %>
+
+  <div>
+  <h1 id="stats" class="mt-12 mx-auto font-bold text-4xl print:hidden">Summary</h1>
+  <div class="min-w-full print:hidden">
+    <table class="mt-4 table-fixed mx-auto">
+      <thead>
+        <th class="row-head">Couples</th>
+        <th class="row-head">Heats</th>
+      </thead>
+      <% for size in list.sizes { %>
+      <% let heats = list.sized(size) %>
+      <% if !heats.is_empty() { %>
+      <tr>
+        <td class="row text-right pr-4"><%= size.0 %></td>
+        <td>
+        <% for number in heats { %>
+        <a data-turbo="false" href="<%= list.heat_link(site, number) %>"><%= number_text(number) %></a>
+        <% } %>
+        </td>
+      </tr>
+      <% } %>
+      <% } %>
+      <% if !list.solos.is_empty() { %>
+      <tr>
+        <td class="text-right row pr-4">Solos</td>
+        <td>
+        <% for number in list.solos { %>
+        <% if number >= 0 { %>
+        <a data-turbo="false" href="<%= list.heat_link(site, number) %>"><%= number_text(number) %></a>
+        <% } %>
+        <% } %>
+        </td>
+      </tr>
+      <% } %>
+    </table>
+  </div>
+  </div>
+</div>

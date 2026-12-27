@@ -100,12 +100,14 @@ multis = [%w[GET /multis/new], %w[GET /entries?dance=99999999], ['GET', "/multis
 # (Those that would change something are asked for one that isn't there, as what's done here isn't undone.)
 dance = run.(db, 'SELECT id FROM dances WHERE heat_length IS NULL AND "order" >= 0 ORDER BY id LIMIT 1').dig(0, 0) || 1
 dances = [%w[GET /dances], %w[GET /dances/new], ['GET', "/dances/#{dance}/edit"], ['GET', "/dances/#{dance}/heats"], %w[GET /dances/form], %w[GET /dances/trophies], %w[POST /dances/drop?source=99999999], %w[DELETE /dances/99999999]]
+# (Scratching a heat restores it when asked again.)
+heats = [%w[GET /heats], %w[POST /heats/drop?source=99999999&target=99999998], %w[POST /heats/clean], *entered.map { |id| ['DELETE', "/heats/#{run.(db, "SELECT max(id) FROM heats WHERE entry_id = #{id}").dig(0, 0)}"] }]
 category = run.(db, 'SELECT id FROM categories ORDER BY id LIMIT 1').dig(0, 0) || 1
 categories = [%w[GET /categories], %w[GET /categories/new], ['GET', "/categories/#{category}/edit"], %w[POST /categories/drop?source=99999999&target=99999998], %w[DELETE /categories/99999999], %w[POST /categories/99999999/toggle_lock]]
 paid = [['GET', "/people/#{person}/payments"], ['GET', "/people/#{person}/payments/new"], ['POST', "/people/#{person}/payments"], ['GET', "/people/#{person}/payments/99999999/edit"], ['DELETE', "/people/#{person}/payments/99999999"]]
 item = run.(db, 'SELECT id FROM billables ORDER BY id LIMIT 1').dig(0, 0) || 1
 billables = [%w[GET /billables], %w[GET /billables/new?type=option], ['GET', "/billables/#{item}/edit"], ['GET', "/billables/#{item}/people"], ['GET', "/billables/#{item}/missing"], ['GET', '/event/settings?tab=Prices'], %w[POST /billables/drop?source=99999999], %w[DELETE /billables/99999999]]
-routes = [*paid, *billables, *categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+routes = [*heats, *paid, *billables, *categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

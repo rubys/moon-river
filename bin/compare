@@ -227,7 +227,8 @@ check = lambda do |run|
         said = notice && URI.decode_uri_component(notice)
         note.('notice', rails['notice'], said) if rails['notice'] != said
         # Rails sends one update a score; this app sends one for the lot, as they all replace the same thing.
-        5.times { sleep 0.01 if sent.size < rails['broadcasts'].uniq.length } if q['keep']
+        # They're sent after the answer, and on a busy machine that can take a while.
+        200.times { sent.size < rails['broadcasts'].uniq.length ? sleep(0.01) : break } if q['keep']
         live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
         # From a browser it's what changed that's told of: not the same mark given again, but feedback taken back, which arrives as cleared.
         # Rails also tells of changes that it then puts back, as the rest was refused.

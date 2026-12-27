@@ -367,6 +367,12 @@ fn Site::heats_path(self : Site) -> String {
 }
 
 ///|
+/// A section of the agenda, at something in it.
+fn Site::section_path(self : Site, slug : String, at : String) -> String {
+  "\{self.heats_path()}?cat=\{slug}#\{at}"
+}
+
+///|
 fn Site::category_path(self : Site, id : Int64) -> String {
   "\{self.root}/categories/\{id}/edit"
 }

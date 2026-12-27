@@ -1,0 +1,45 @@
+<%! heats_section(site : Site, shown : ShownSection) %>
+<% let section = shown.section %>
+<% let key = section.key %>
+<% let locked = shown.event.locked %>
+<div id="<%= section.dom_id() %>"<% if shown.heats_move { %> data-controller="heat-order drop" data-renumber-action="<%= site.heats_path() %>/renumber?id=<%= section.dom_id() %>" data-drop-action="<%= site.heats_path() %>/drop"<% } %>>
+  <div class="mt-8 flex justify-between items-center group">
+    <% if key is ("Uncategorized" | "Unscheduled") { %>
+    <h1 class="row text-red-600 text-4xl"><%= key %></h1>
+    <% if key == "Uncategorized" { %>
+    </div>
+    <div>
+    <h2 class="row">These dances are not on the <a class="underline" href="<%= site.categories_path() %>">agenda</a>.</h2>
+    <% } %>
+    <% if key == "Unscheduled" && shown.categories && !shown.numbered { %>
+    </div>
+    <div>
+    <p class="mx-8 mt-4 px-8">
+    Click the <span class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium">Redo</span> button above to add these heats to the agenda.
+    </p>
+    <% } %>
+    <% } else { %>
+    <h1 class="font-bold text-4xl">
+      <%= key %>
+      <% if section.item is Some(item) && item.extension is None && !shown.solos { %>
+      <form class="group-hover:inline <%= if section.locked { "inline" } else { "hidden" } %>" method="post" action="<%= site.categories_path() %>/<%= item.category.id %>/toggle_lock"><button type="submit"><img class="ml-4 mb-1" height="33" width="33" src="<%= site.padlock(section.locked) %>"></button></form>
+      <% } %>
+    </h1>
+    <% } %>
+  </div>
+
+  <div class="min-w-full">
+    <% for heat in shown.heats { %>
+    <%= heats_heat(site, shown, heat) %>
+    <% } %>
+    <% if locked && key == "Unscheduled" && shown.numbered { %>
+    <% let late = heats_text(entries_in(section.heats).to_int()) %>
+    <%= site.up_button("Schedule", "\{site.heats_path()}/schedule", "post", class="mx-8 btn-blue", disabled=false) %>
+    <p class="mx-8 px-8">
+    This button will attempt to add the unscheduled <%= late %> to existing heats without changing anything else.
+    If this can't be done without exceeding maximum heat sizes, putting the same dancer on the floor twice, or
+    other reason, the heat will remain unscheduled.
+    </p>
+    <% } %>
+  </div>
+</div>

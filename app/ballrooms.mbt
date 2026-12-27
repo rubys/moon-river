@@ -69,16 +69,27 @@ fn[T] Array::stable_sort_by(self : Array[T], order : (T, T) -> Int32) -> Unit {
 }
 
 ///|
-/// Where the couples of a heat dance when the ballrooms rotate, which takes the agenda up to that
-/// heat: `generate_agenda`. Heats are taken in blocks, each ending where the order of dances starts
-/// over. In a block everyone has a home ballroom, kept from the block before where it can be, and
-/// each heat's couples are placed by their dancers' homes.
+/// Where the couples of a heat dance when the ballrooms rotate.
 fn Site::rotated(
   self : Site,
   event : @rows.Event,
   agenda : Agenda,
   number : Double,
 ) -> Floors[Couple] raise {
+  self.placed_in(event, agenda, Map([(number, ())])).get(number).unwrap_or([])
+}
+
+///|
+/// Where the couples of some heats dance, by number. When the ballrooms rotate, that takes the agenda
+/// up to those heats: `generate_agenda`. Heats are taken in blocks, each ending where the order of
+/// dances starts over. In a block everyone has a home ballroom, kept from the block before where it
+/// can be, and each heat's couples are placed by their dancers' homes.
+fn Site::placed_in(
+  self : Site,
+  event : @rows.Event,
+  agenda : Agenda,
+  wanted : Map[Double, Unit],
+) -> Map[Double, Floors[Couple]] raise {
   let (all, everyone) = couples(self.db, "number <> 0", [])
   let heats : Map[Double, Array[Couple]] = Map([])
   for c in all {
@@ -93,8 +104,8 @@ fn Site::rotated(
     home: Map([]),
     block: 0L,
     waiting: [],
-    placed: None,
-    number,
+    placed: Map([]),
+    wanted,
   }
   let mut last_dance : Int64? = None
   // Open and closed heats of a dance in one category stay in it whichever they are.
@@ -107,8 +118,8 @@ fn Site::rotated(
     _ => None
   }
   for n in numbers {
-    if rotation.placed is Some(placed) {
-      return placed
+    if rotation.placed.length() == wanted.length() {
+      break
     }
     let couples = heats.get(n).unwrap_or([])
     couples.stable_sort_by((a, b) => {
@@ -138,8 +149,10 @@ fn Site::rotated(
     guard rotating(setting) is Some(rooms) else {
       rotation.flush()
       last_dance = None
-      if n == number {
-        return floors(setting, couples, c => c, c => c.heat.ballroom)
+      if wanted.contains(n) {
+        rotation.placed[n] = floors(setting, couples, c => c, c => {
+          c.heat.ballroom
+        })
       }
       continue
     }
@@ -167,7 +180,7 @@ fn Site::rotated(
     }
   }
   rotation.flush()
-  rotation.placed.unwrap_or([])
+  rotation.placed
 }
 
 ///|
@@ -194,9 +207,9 @@ priv struct Rotation {
   home : Map[Int64, String]
   mut block : Int64
   waiting : Array[Waiting]
-  /// The heat this is for, and where its couples ended up once they have.
-  number : Double
-  mut placed : Floors[Couple]?
+  /// The heats this is for, and where their couples ended up once they have.
+  wanted : Map[Double, Unit]
+  placed : Map[Double, Floors[Couple]]
 }
 
 ///|
@@ -217,8 +230,8 @@ fn Rotation::flush(self : Rotation) -> Unit {
   let rooms = letters(first.rooms)
   let homes = self.homes(rooms)
   for heat in self.waiting {
-    if heat.number == self.number && self.placed is None {
-      self.placed = Some(self.place(heat, homes, rooms))
+    if self.wanted.contains(heat.number) && !self.placed.contains(heat.number) {
+      self.placed[heat.number] = self.place(heat, homes, rooms)
     }
   }
   for person, room in homes {

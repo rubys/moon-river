@@ -197,6 +197,8 @@ priv struct Slot {
   first : Placed
   dance : @rows.Dance
   /// How many there are, scratched ones included.
+  /// The one that takes longest, if there are several.
+  longest : @rows.Dance
   entries : Int64
   /// Whether any isn't scratched.
   on : Bool
@@ -333,6 +335,12 @@ fn split_sizes(split : String) -> Array[Int64] {
 }
 
 ///|
+/// How long a dance takes, to compare: how many dances it has, and whether there are semi-finals.
+fn dance_time(dance : @rows.Dance) -> (Int64, Bool) {
+  (dance.heat_length.unwrap_or(0), dance.semi_finals)
+}
+
+///|
 /// Every heat there is, by number.
 fn slots(db : @db.Db, agenda : Agenda) -> Array[Slot] raise {
   let list : Array[Slot] = []
@@ -346,7 +354,17 @@ fn slots(db : @db.Db, agenda : Agenda) -> Array[Slot] raise {
     let last = list.length() - 1
     if last >= 0 && list[last].number == number.abs() {
       let slot = list[last]
-      list[last] = { ..slot, entries: slot.entries + 1, on: slot.on || on, }
+      // Competitions danced together may not have the same number of dances.
+      let longest = match r[2].int().bind(id => agenda.dances.get(id)) {
+        Some(dance) if dance_time(dance) > dance_time(slot.longest) => dance
+        _ => slot.longest
+      }
+      list[last] = {
+        ..slot,
+        longest,
+        entries: slot.entries + 1,
+        on: slot.on || on,
+      }
       continue
     }
     let dance = r[2].int().unwrap_or(0)
@@ -361,6 +379,7 @@ fn slots(db : @db.Db, agenda : Agenda) -> Array[Slot] raise {
         own: r[4].int(),
       },
       dance: of,
+      longest: of,
       entries: 1,
       on,
     })
@@ -666,9 +685,9 @@ fn times(
       if !heat_starts.contains(slot.number) {
         heat_starts[slot.number] = at
       }
-      if slot.dance.heat_length is Some(n) {
+      if slot.longest.heat_length is Some(n) {
         // Semi-finals take as long again.
-        let rounds = if slot.dance.semi_finals && slot.entries > 8 {
+        let rounds = if slot.longest.semi_finals && slot.entries > 8 {
           2L
         } else {
           1

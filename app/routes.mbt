@@ -234,7 +234,16 @@ fn Site::route(
     ("PATCH" | "PUT", ["dances", id]) =>
       self.dance_update(page, id_of(id), request.params.expect("dance"))
     ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
+    ("GET", ["heats"]) =>
+      self.heats_index(page, get("cat"), get("heat")).answer(self)
     ("POST", ["heats", "redo"]) => self.redo()
+    ("POST", ["heats", "undo"]) => self.heats_undo()
+    ("POST", ["heats", "clean"]) => self.heats_clean()
+    ("POST", ["heats", "renumber"]) => self.heats_renumber(request)
+    ("POST", ["heats", "drop"]) => self.heat_drop(request)
+    ("POST", ["heats", "schedule"]) => self.schedule_late()
+    ("DELETE", ["heats", id]) =>
+      self.heat_destroy(id_of(id), get("return-to"), get("primary"))
     ("GET", ["categories"]) =>
       self.categories_index(page, settings=!blank(get("settings"))).answer(self)
     ("GET", ["categories", "new"]) => self.category_new(page).answer(self)
