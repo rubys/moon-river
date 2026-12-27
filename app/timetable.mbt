@@ -221,6 +221,8 @@ priv struct Timetable {
   /// By a section's key, if the event has a date and times.
   starts : Map[String, Moment]
   finishes : Map[String, Moment]
+  /// By a heat's number.
+  heat_starts : Map[Double, Moment]
   /// Whether anything has a time.
   timed : Bool
   oneday : Bool
@@ -518,8 +520,9 @@ fn Site::timetable(self : Site) -> Timetable raise {
     }
   }
   sections = with_breaks(sections, items)
+  let heat_starts : Map[Double, Moment] = Map([])
   let (starts, finishes) = match self.first_start(event, items) {
-    Some(start) => times(event, sections, start)
+    Some(start) => times(event, sections, start, heat_starts)
     None => (Map([]), Map([]))
   }
   let days = Map::from_iter(last_named(items).iter().map(i => (i.day, ()))).length()
@@ -530,6 +533,7 @@ fn Site::timetable(self : Site) -> Timetable raise {
     uncategorized,
     starts,
     finishes,
+    heat_starts,
     timed: !starts.is_empty() && sections.any(s => !s.heats.is_empty()),
     oneday: blank(event.date) ||
     (
@@ -632,11 +636,12 @@ fn Site::first_start(
 }
 
 ///|
-/// When each section starts and finishes. An item's own day and time are the earliest it starts.
+/// When each section starts and finishes, and notes when each heat does. An item's own day and time are the earliest it starts.
 fn times(
   event : @rows.Event,
   sections : Array[Section],
   start : Moment,
+  heat_starts : Map[Double, Moment],
 ) -> (Map[String, Moment], Map[String, Moment]) {
   let starts = Map([])
   let finishes = Map([])
@@ -658,6 +663,9 @@ fn times(
     starts[section.key] = at
     let began = at
     for slot in once(section.heats) {
+      if !heat_starts.contains(slot.number) {
+        heat_starts[slot.number] = at
+      }
       if slot.dance.heat_length is Some(n) {
         // Semi-finals take as long again.
         let rounds = if slot.dance.semi_finals && slot.entries > 8 {

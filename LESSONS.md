@@ -184,3 +184,25 @@ compared matches showcase, once showcase had the fixes below. Not shown: these p
   That changes what people pay, so it was asked about, not just fixed. Then every live event's invoices were compared before and after: only the three that had such heats changed.
 - **Payments** are the smallest area, 200 lines, and Rails' form had nothing wrong with it: all 213 live payments save unchanged. The bug was one step on, on the invoice that uses them.
   **Follow what's saved to where it's read.** Prices had taught the same.
+
+## Phase 4: scheduling (started December 2026)
+
+**Redo** makes the heats of a whole event, and there's no form or page to compare: what counts is the schedule. So it started with questions about Rails, asked of
+copies of every live event.
+
+- **Is the answer the same twice?** In three of the five orders of heats, yes. The other two shuffle, or give a random rank. The comparison has both apps shuffle in one fixed way, which
+  moves things rather than leaving them as they are, so all five are compared heat by heat.
+- **What must always hold?** Nobody in two heats at once, nobody lost, nobody with someone they avoid, heats within their size, locked categories left as they are. Outside
+  the locked categories, nobody was ever in two heats at once. The rest of the rules each had a way to fail, and that found most of the ten bugs fixed in showcase:
+  whether two people who avoid each other were kept apart depended on who came first; a locked category's later parts, and its multi-dances, were made anew; and a heat could
+  be over its size in three ways, one of which only some shuffles show. **With anything random, check many runs, not one.**
+- **Does the order of what's equal matter?** Sorting every tie the other way changed the schedule in nine events, and a Mac and Linux break ties differently.
+- One list held the ids of dances and was looked up by their order numbers. It mattered in one event in all these years. With the right numbers, or without the list, the others
+  come out the same, so it's gone.
+- Rails works out who's in which ballroom, and means to save it, but never does: by then the heats it checks already have one. Every page works it out again,
+  so nothing's wrong that anyone could see. Here it isn't saved either.
+- The port matched at the first comparison: the sample, and then all 545 live events. Every rule had been read, questioned and tried by then.
+  So the comparison was tried against showcase without the fixes, to see it fail.
+- Random settings (another order, limits, locks, parts, people who come late) found what the events' own didn't: Redo stopped halfway in two events when an old entry wouldn't be
+  accepted today.
+- A comparison can't see a mistake that both apps make, so the rules are also a test of their own, over 2,000 random schedules. **When what you compare with has been wrong, check the rules too.**

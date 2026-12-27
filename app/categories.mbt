@@ -536,10 +536,23 @@ fn Site::make_parts(
     return false
   }
   let names = [was.name, ..parts.map(p => part_name(was, p))]
-  let mut left = self.timetable().sections
+  let left = self.timetable().sections
     .filter(s => names.contains(base_name(s.key)))
     .fold(init=0L, (n, s) => n + s.heats.length().to_int64())
+  self.fit_parts(was.id, parts, split, left).length() > parts.length()
+}
+
+///|
+/// Makes or removes a category's later parts, so that it has those that this many heats fill.
+fn Site::fit_parts(
+  self : Site,
+  category : Int64,
+  parts : Array[@rows.CatExtension],
+  split : String,
+  heats : Int64,
+) -> Array[@rows.CatExtension] raise {
   let sizes = split_sizes(split)
+  let mut left = heats
   let mut needed = 0
   while !sizes.is_empty() {
     let size = sizes.remove(0)
@@ -561,16 +574,17 @@ fn Site::make_parts(
       ),
     )
   }
+  let fitted = parts.iter().take(needed).to_array()
   for n in parts.length()..<needed {
     let part : @rows.CatExtension = {
       ..@rows.Row::blank(),
-      category_id: was.id,
+      category_id: category,
       order: Some(self.last_item() + 1),
       part: Some(n.to_int64() + 2),
     }
-    ignore(@rows.insert(self.db, part))
+    fitted.push({ ..part, id: @rows.insert(self.db, part), })
   }
-  needed > parts.length()
+  fitted
 }
 
 ///|

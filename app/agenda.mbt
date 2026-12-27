@@ -84,8 +84,8 @@ fn category_of(dance : @rows.Dance, heat : Placed) -> Int64? {
 }
 
 ///|
-/// `Heat#dance_category`: where in the agenda a heat is.
-fn Agenda::place(self : Agenda, heat : Placed) -> Part? {
+/// `Heat#base_dance_category`: the category a heat is in, whichever part of it.
+fn Agenda::category(self : Agenda, heat : Placed) -> @rows.Category? {
   guard self.dances.get(heat.dance) is Some(dance) else { return None }
   let known = id => id is Some(id) && self.categories.contains(id)
   let mut id = category_of(dance, heat)
@@ -98,9 +98,14 @@ fn Agenda::place(self : Agenda, heat : Placed) -> Part? {
       id = category_of(whole, heat)
     }
   }
-  guard id is Some(id) && self.categories.get(id) is Some(category) else {
-    return None
-  }
+  id.bind(id => self.categories.get(id))
+}
+
+///|
+/// `Heat#dance_category`: where in the agenda a heat is.
+fn Agenda::place(self : Agenda, heat : Placed) -> Part? {
+  guard self.category(heat) is Some(category) else { return None }
+  let id = category.id
   let first : Part = { category: id, extension: None, name: category.name, }
   if @web.is_blank(category.split.unwrap_or("")) {
     return Some(first)

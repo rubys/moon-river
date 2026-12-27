@@ -80,7 +80,11 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     cable: env("RAILS_CABLE_PATH"),
     region,
     deal: if @env.args().contains("--deal-in-order") {
-      n => Array::makei(n, i => i)
+      // Every other one, and then the rest, as bin/rails-run has Rails do it.
+      n => {
+        let half = (n + 1) / 2
+        Array::makei(n, i => if i < half { i * 2 } else { (i - half) * 2 + 1 })
+      }
     } else {
       shuffled
     },

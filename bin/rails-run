@@ -23,12 +23,17 @@ Rails.logger.level = :fatal
 # This app refuses forms from other sites by where they came from, and has no token in its pages.
 ActionController::Base.allow_forgery_protection = false
 require File.join(bin, 'stable-sort')
-Array.prepend(Module.new { def shuffle(*) = dup })
+# Shuffles as this app does with --deal-in-order: every other one, and then the rest.
+Array.prepend(Module.new do
+  def shuffle(*) = partition.with_index { |_, i| i.even? }.flatten(1)
+  def shuffle!(*) = replace(shuffle)
+end)
 require File.join(bin, 'schema-check')
 require File.join(bin, 'broadcasts')
 # A song's address is signed, with keys to the cloud that aren't here.
 ActiveStorage::Blob.prepend(Module.new { def url(*) = 'SONG' })
 Rails.application.eager_load!
+HeatScheduler.define_method(:rand) { |*| 0 }
 Rails.application.reload_routes_unless_loaded
 ActiveRecord::Base.connection_handler.clear_all_connections!
 

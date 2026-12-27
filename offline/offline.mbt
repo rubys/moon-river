@@ -103,7 +103,7 @@ extern "js" fn iso_now() -> String = "() => new Date().toISOString().replace('T'
 extern "js" fn order(n : Int32) -> FixedArray[Int32] =
   #|(n) => {
   #|  const places = Array.from({ length: n }, (_, i) => i);
-  #|  if (globalThis.dealInOrder) return places;
+  #|  if (globalThis.dealInOrder) return places.filter((_, i) => i % 2 == 0).concat(places.filter((_, i) => i % 2));
   #|  for (let i = n - 1; i > 0; i--) {
   #|    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
   #|    [places[i], places[j]] = [places[j], places[i]];

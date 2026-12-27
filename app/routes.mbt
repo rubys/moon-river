@@ -234,6 +234,7 @@ fn Site::route(
     ("PATCH" | "PUT", ["dances", id]) =>
       self.dance_update(page, id_of(id), request.params.expect("dance"))
     ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
+    ("POST", ["heats", "redo"]) => self.redo()
     ("GET", ["categories"]) =>
       self.categories_index(page, settings=!blank(get("settings"))).answer(self)
     ("GET", ["categories", "new"]) => self.category_new(page).answer(self)

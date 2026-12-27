@@ -577,6 +577,24 @@ fn resplit_of(params : @web.Params) -> Resplit? {
 }
 
 ///|
+/// Puts every couple of a competition in the part they belong to.
+fn Site::sort_out(self : Site, name : String) -> Unit raise {
+  let parts = self.parts_of(name)
+  if parts.is_empty() {
+    return
+  }
+  for c in self.contestants(name) {
+    if parts.iter().find_first(p => c.belongs(p)) is Some(part) &&
+      part.dance_id != c.heat.dance_id {
+      self.db.exec("UPDATE heats SET dance_id = ? WHERE id = ?", [
+        Integer(part.dance_id),
+        Integer(c.heat.id),
+      ])
+    }
+  }
+}
+
+///|
 /// Splits a competition, or changes how it's split. Every couple is in one part afterwards, or nothing
 /// is changed.
 fn Site::split_multi(self : Site, params : @web.Params) -> Answer raise {
@@ -612,17 +630,9 @@ fn Site::split_multi(self : Site, params : @web.Params) -> Answer raise {
         ignore(@rows.update(self.db, part, { ..part, name, }))
       (None, _) => ()
     }
+    self.sort_out(dance.name)
     let parts = self.parts_of(dance.name)
     let all = self.contestants(dance.name)
-    for c in all {
-      if parts.iter().find_first(p => c.belongs(p)) is Some(part) &&
-        part.dance_id != c.heat.dance_id {
-        self.db.exec("UPDATE heats SET dance_id = ? WHERE id = ?", [
-          Integer(part.dance_id),
-          Integer(c.heat.id),
-        ])
-      }
-    }
     let after = misplaced(all, parts).filter(c => !before.contains(c.heat.id))
     if !after.is_empty() {
       let couples = Map::from_iter(after.iter().map(c => (c.entry.id, ())))

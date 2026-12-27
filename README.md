@@ -113,6 +113,7 @@ heat list, puts it back as it was, unless something hasn't been sent.
 
 Meant, and allowed for in the comparison:
 
+- Redo that swaps a heat for availability and then swaps it back leaves it as it was. Rails says it was updated.
 - After a save that fails, the edit page lists a pair that was added with it. Rails shows the list from before.
 - Removing a studio sends one live update for all its scores, where Rails sends one for each. They all replace the same thing.
 - The studio list can be drawn without Event Staff (studio 0). Rails answers 500.
