@@ -1,0 +1,69 @@
+<%! person_about(site : Site, p : PersonPage) %>
+<% let person = p.person %>
+<div id="person_<%= person.id %>">
+  <h1 class="font-bold text-4xl pb-5"><%= display_name(person.name) %></h1>
+
+  <table>
+    <tbody>
+      <% if person.studio_id is Some(studio) { %>
+      <tr>
+        <td class="row">Studio</td>
+        <td class="row-main"><a href="<%= site.studio_path(studio) %>"><%= p.studio_of(person) %></a></td>
+      </tr>
+      <% } %>
+
+      <tr>
+        <td class="row">Type</td>
+        <td class="row-main"><%= person.type_ %></td>
+      </tr>
+
+      <% if p.kind() == "Student" { %>
+      <tr>
+        <td class="row">Level</td>
+        <td class="row-main"><%= p.level %></td>
+      </tr>
+
+      <% if p.event.track_ages { %>
+      <tr>
+        <td class="row">Age</td>
+        <td class="row-main">
+          <%= p.age.bind(a => a.category) %>
+          (<%= p.age.bind(a => a.description) %>)
+        </td>
+      </tr>
+      <% } %>
+      <% } %>
+
+      <% if p.dances_here() { %>
+      <tr>
+        <td class="row">Role</td>
+        <td class="row-main"><%= person.role %></td>
+      </tr>
+      <% } %>
+
+      <% if person.role is Some("Leader" | "Both") { %>
+      <tr>
+        <td class="row">Back #</td>
+        <td class="row-main"><%= person.back %></td>
+      </tr>
+      <% } %>
+
+      <% if person.invoice_to_id.bind(id => p.people.get(id)) is Some(payer) { %>
+      <tr>
+        <td class="row">Invoice to</td>
+        <td class="row-main"><%= person_link(site, payer) %></td>
+      </tr>
+      <% } else if !p.responsible.is_empty() { %>
+      <tr>
+        <td class="row">Responsible for</td>
+        <td class="row-main">
+        <% for i, dependent in p.responsible { %>
+        <%= if i != 0 { ", " } else { "" } %>
+        <%= person_link(site, dependent) %>
+        <% } %>
+        </td>
+      </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>

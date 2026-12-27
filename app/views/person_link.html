@@ -1,0 +1,2 @@
+<%! person_link(site : Site, person : @rows.Person) %>
+<a href="<%= site.person_path(person.id) %>"><%= display_name(person.name) %></a>

@@ -1,0 +1,57 @@
+<%! person_heats(site : Site, p : PersonPage) %>
+<% let leads = p.person.role != Some("Leader") %>
+<% let follows = p.person.role != Some("Follower") %>
+<table>
+  <caption class="text-left font-bold pt-8 text-3xl pb-5" id="heats">Heats</caption>
+
+  <thead>
+    <tr>
+      <td class="row-head">Heat</td>
+      <td class="row-head">Type</td>
+      <td class="row-head">Dance</td>
+      <% if leads { %>
+      <td class="row-head">Lead</td>
+      <% } %>
+      <% if follows { %>
+      <td class="row-head">Follow</td>
+      <% } %>
+      <td class="row-head">Level</td>
+      <td class="row-head">Category</td>
+    </tr>
+  </thead>
+  <tbody>
+    <% for c in p.heats { %>
+    <% let solo = c.is_solo() %>
+    <tr class="group<% if !c.active() { %> line-through opacity-50<% } %>">
+      <td class="row"><a href="<%= site.root %>/heats#heat-<%= number_text(c.number()) %>"><%= number_text(c.number().abs()) %></a></td>
+      <td class="row"><%= c.heat.category %></td>
+      <td class="row"><%= p.agenda.dances.get(c.heat.dance_id).map(d => d.name) %><%= if solo { c.combo(p.agenda) } else { "" } %></td>
+      <% if leads { %>
+      <td class="row"><% if c.lead.id != 0 { %><%= person_link(site, c.lead) %><% } %>
+      <% for other in p.beside(c, leading=true) { %>
+      <br><a href="<%= site.person_path(other.id) %>#heats"><%= display_name(other.name) %></a>
+      <% } %>
+      </td>
+      <% } %>
+      <% if follows { %>
+      <td class="row"><% if c.follow.id != 0 { %><%= person_link(site, c.follow) %><% } %>
+      <% for other in p.beside(c, leading=false) { %>
+      <br><a href="<%= site.person_path(other.id) %>#heats"><%= display_name(other.name) %></a>
+      <% } %>
+      </td>
+      <% } %>
+      <td class="row"><%= c.level_name() %></td>
+      <td class="row text-center"><%= c.category(p.event) %></td>
+      <td>
+      <form method="get" action="<%= if solo { site.edit_solo_path(c) } else { "\{site.root}/heats/\{c.heat.id}/edit" } %>">
+      <% if solo { %>
+      <input type="hidden" name="heat" value="<%= number_text(c.number().abs()) %>">
+      <% } %>
+      <input type="hidden" name="primary" value="<%= p.person.id %>">
+      <button type="submit" class='group-hover:inline hidden px-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
+      </form>
+      </td>
+    </tr>
+    <% } %>
+  </tbody>
+</table>

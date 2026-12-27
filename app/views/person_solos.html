@@ -1,0 +1,52 @@
+<%! person_solos(site : Site, p : PersonPage, kind : String, solos : Array[Couple]) %>
+<% let instructed = solos.iter().any(c => !p.solo_instructors(c, Some(p.person)).is_empty()) %>
+<table id="<%= kind.to_lower() %>s">
+<caption class="text-left font-bold pt-8 text-3xl pb-5"><%= kind %>s</caption>
+
+<thead>
+  <th>dance</th>
+  <th>partner</th>
+  <% if instructed { %>
+  <th>instructor</th>
+  <% } %>
+  <th>level</th>
+  <% if p.event.track_ages { %>
+  <th>age</th>
+  <% } %>
+</thead>
+
+<tbody>
+  <% for c in solos { %>
+      <tr class="group<% if !c.active() { %> line-through opacity-50<% } %>">
+        <td class="row"><%= p.agenda.dances.get(c.heat.dance_id).map(d => d.name) %><%= c.combo(p.agenda) %></td>
+
+        <td class="row">
+        <% for i, partner in p.solo_partners(c) { %>
+        <% if i != 0 { %><br><% } %>
+        <%= person_link(site, partner) %>
+        <% } %>
+        </td>
+
+        <% if instructed { %>
+        <td class="row">
+        <% for i, instructor in p.solo_instructors(c, Some(p.person)) { %>
+        <% if i != 0 { %><br><% } %>
+        <%= person_link(site, instructor) %>
+        <% } %>
+        </td>
+        <% } %>
+
+        <td class="row"><%= c.level_name() %></td>
+        <% if p.event.track_ages { %>
+        <td class="row"><%= c.age %></td>
+        <% } %>
+        <td>
+        <form method="get" action="<%= site.edit_solo_path(c) %>">
+        <input type="hidden" name="primary" value="<%= p.person.id %>">
+        <button type="submit" class='group-hover:inline hidden px-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
+        </form>
+        </td>
+      </tr>
+  <% } %>
+</tbody>
+</table>

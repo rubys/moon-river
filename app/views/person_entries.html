@@ -1,0 +1,69 @@
+<%! person_entries(site : Site, p : PersonPage) %>
+<% let instructed = p.instructed() %>
+<% let apart = p.billed_apart() %>
+<% let ages = p.event.track_ages %>
+<% let solos = !p.solos.is_empty() %>
+<table>
+  <caption class="text-left font-bold pt-8 text-3xl pb-5">Entries</caption>
+
+  <thead>
+    <th class="pr-4">heats</th>
+    <% if solos { %>
+    <th class="pr-4">solos</th>
+    <% } %>
+    <th class="pr-4">partner</th>
+    <% if instructed { %>
+    <th class="pr-4">instructor</th>
+    <% } %>
+    <th class="pr-4">level</th>
+    <% if ages { %>
+    <th class="pr-4">age</th>
+    <% } %>
+    <% if apart { %>
+    <th class="pr-4">invoice studio</th>
+    <% } %>
+  </thead>
+
+  <tbody>
+    <% for with_ in p.entries { %>
+      <% for row in with_.1 { %>
+        <% if row.heats + row.solos == 0 { %>
+        <tr class="group line-through opacity-50">
+        <% } else if row.strict { %>
+        <tr class="group bg-gray-200" title="Excluded due to strict scoring">
+        <% } else { %>
+        <tr class="group">
+        <% } %>
+          <td class="row text-right"><%= row.heats %>
+          <% if solos { %>
+          <td class="row text-right"><%= row.solos %>
+          <% } %>
+          <td class="row"><%= person_link(site, with_.0) %>
+          <% if instructed { %>
+          <td class="row"><%= row.instructor.map(i => person_link(site, i)) %></td>
+          <% } %>
+          <td class="row"><%= row.level %></td>
+          <% if ages { %>
+          <td class="row"><%= row.age %></td>
+          <% } %>
+          <% if apart { %>
+          <td class="row"><%= row.invoice %></td>
+          <% } %>
+          <td>
+          <form method="get" action="<%= site.root %>/entries/<%= row.entry.id %>/edit">
+          <input type="hidden" name="primary" value="<%= p.person.id %>">
+          <button type="submit" class='group-hover:inline hidden px-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
+          </form>
+          </td>
+        </tr>
+      <% } %>
+    <% } %>
+    <tr>
+      <td class="border-t-2 border-gray-200 row text-right"><%= sum(p.entries.map(e => sum(e.1.map(row => row.heats)))) %></td>
+      <% if solos { %>
+      <td class="border-t-2 border-gray-200 row text-right"><%= p.solos.length() %></td>
+      <% } %>
+      <th colspan="<%= 3 + sum([instructed, ages, apart].map(shown => if shown { 1 } else { 0 })) %>" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
+    </tr>
+  </tbody>
+</table>

@@ -239,3 +239,32 @@ fn Site::edit_person_path(self : Site, id : Int64) -> String {
 fn Site::staff_settings_path(self : Site) -> String {
   "\{self.root}/event/settings?tab=Staff"
 }
+
+///|
+/// A page to print. `query`: by name, as Rails has them in order.
+fn Site::pdf_path(
+  self : Site,
+  path : String,
+  query~ : Array[(String, String?)] = [],
+) -> String {
+  let query = [("papersize", self.papersize), ..query]
+  query.sort_by((a, b) => a.0.lexical_compare(b.0))
+  "\{self.root}\{path}.pdf\{query_text(query)}"
+}
+
+///|
+/// Where to enter something new for someone: `entries`, `solos` or `formations`.
+fn Site::new_for_path(
+  self : Site,
+  what : String,
+  person : Int64,
+  routine~ : Bool = false,
+) -> String {
+  "\{self.root}/\{what}/new?primary=\{person}\{if routine { "&routine=true" } else { "" }}"
+}
+
+///|
+/// Something to do with one person, such as `invoice` or `assign_judges`.
+fn Site::person_do_path(self : Site, id : Int64, what : String) -> String {
+  "\{self.root}/people/\{id}/\{what}"
+}

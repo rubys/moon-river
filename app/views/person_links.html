@@ -1,0 +1,40 @@
+<%! person_links(site : Site, p : PersonPage) %>
+<% let id = p.person.id %>
+<div class="mx-auto mt-4 grid grid-cols-3">
+  <% if p.kind() == "Student" && p.busy() { %>
+  <% if p.adds_heats { %>
+  <%= site.up_link("Add heats", site.new_for_path("entries", id), class="btn-blue") %>
+  <% } %>
+  <%= site.up_link("Add solo", site.new_for_path("solos", id), class="btn-blue") %>
+  <%= site.up_link("Add formation", site.new_for_path("formations", id), class="btn-blue") %>
+  <% if p.routines { %>
+  <%= site.up_link("Add routine", site.new_for_path("solos", id, routine=true), class="btn-blue") %>
+  <% } %>
+  <% } %>
+
+  <%= site.up_link("Edit this person", site.edit_person_path(id), class="btn-blue") %>
+
+  <% if p.person.studio_id is Some(studio) { %>
+  <a class="btn-green" href="<%= site.studio_path(studio) %>">Back to Studio</a>
+  <% } else { %>
+  <a class="btn-green" href="<%= site.staff_settings_path() %>">Back to Settings</a>
+  <% } %>
+
+  <% if p.scored() { %>
+  <div></div>
+  <% } %>
+
+  <% if p.dances_here() { %>
+  <% if p.busy() { %>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/heats") %>">Heat sheet</a>
+  <% } %>
+  <% if p.person.invoice_to_id is None { %>
+  <% let invoice = if p.kind() == "Student" { "invoice" } else { "instructor_invoice" } %>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/\{invoice}") %>">Invoice</a>
+  <a class="btn-green" href="<%= site.person_do_path(id, "payments") %>">Payments</a>
+  <% } %>
+  <% if p.scored() { %>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/scores") %>">Scores</a>
+  <% } %>
+  <% } %>
+</div>

@@ -1,0 +1,90 @@
+<%! person_show(site : Site, page : Page, p : PersonPage) %>
+<% let id = p.person.id %>
+<div class="mx-auto md:w-2/3 w-full">
+
+  <%= person_help(p) %>
+
+  <%= notice(page) %>
+
+  <% if p.kind() == "Student" { %>
+  <div class="float-right flex flex-col justify-end">
+  <% if p.adds_heats { %>
+  <%= site.up_link("Add heats", site.new_for_path("entries", id), class="btn-blue") %>
+  <% } %>
+  <%= site.up_link("Add solo", site.new_for_path("solos", id), class="btn-blue my-2") %>
+  <%= site.up_link("Add formation", site.new_for_path("formations", id), class="btn-blue") %>
+  <% if p.routines { %>
+  <%= site.up_link("Add routine", site.new_for_path("solos", id, routine=true), class="btn-blue") %>
+  <% } %>
+  </div>
+  <% } else if p.kind() == "Professional" && p.event.pro_heats { %>
+  <div class="float-right flex flex-col justify-end">
+  <%= site.up_link("Add pro heats", site.new_for_path("entries", id), class="btn-purple") %>
+  <%= site.up_link("Add pro solo", site.new_for_path("solos", id), class="btn-purple my-2") %>
+  <%= site.up_link("Add pro formation", site.new_for_path("formations", id), class="btn-purple") %>
+  </div>
+  <% } %>
+
+  <%= person_about(site, p) %>
+
+  <% if p.dances_here() && p.busy() { %>
+  <%= person_entries(site, p) %>
+  <% for table in p.solo_tables() { %>
+  <%= person_solos(site, p, table.0, table.1) %>
+  <% } %>
+  <%= person_dances(site, p) %>
+  <%= person_heats(site, p) %>
+  <% } %>
+
+  <% if p.scored() && !p.columns.is_empty() { %>
+  <%= person_scores(p) %>
+  <% } %>
+
+  <% if !p.summary.is_empty() { %>
+  <%= person_summary(p) %>
+  <% } %>
+
+  <% if p.judge is Some(judge) { %>
+  <%= person_judge(site, p, judge) %>
+  <% } %>
+
+  <% if p.kind() is ("Emcee" | "DJ") { %>
+  <div class="mt-4 mx-auto">
+  <% if p.announces() { %>
+  <a class="btn-purple" href="<%= site.heatlist_path(id, Some("emcee"), sort="back") %>">Heats</a>
+  <% } %>
+  <% if p.plays() { %>
+  <a class="btn-purple" href="<%= site.root %>/solos/djlist">Solos</a>
+  <a class="btn-blue" href="<%= site.pdf_path("/heats/djlist") %>">Dance list</a>
+  <% } %>
+  </div>
+  <% } %>
+
+  <%= person_links(site, p) %>
+
+  <% if p.kind() == "Judge" { %>
+  <div class="mt-8 p-4 bg-amber-50 border-2 border-amber-300 rounded-lg">
+  <h3 class="font-bold text-lg mb-2 text-amber-900">🧪 Experimental: Offline-Capable Scoring (Beta)</h3>
+  <p class="text-sm mb-3 text-gray-700">
+  This new scoring interface works offline and syncs when you reconnect. It's functionally complete with comprehensive tests,
+  but awaiting real-world validation. Try it alongside the traditional views above.
+  </p>
+  <div class="mx-auto">
+  <a class="btn-purple" href="<%= site.root %>/scores/<%= id %>/heats">Offline Scoring Interface</a>
+  </div>
+  </div>
+  <% } %>
+
+  <% if p.announces() { %>
+  <div class="mt-8 p-4 bg-amber-50 border-2 border-amber-300 rounded-lg">
+  <h3 class="font-bold text-lg mb-2 text-amber-900">🧪 Experimental: Offline-Capable Emcee View (Beta)</h3>
+  <p class="text-sm mb-3 text-gray-700">
+  This new emcee interface works offline and includes the "Start Heat" button. It's functionally complete with comprehensive tests,
+  but awaiting real-world validation. Try it alongside the traditional view above.
+  </p>
+  <div class="mx-auto">
+  <a class="btn-purple" href="<%= site.root %>/scores/<%= id %>/heats">Offline Emcee Interface</a>
+  </div>
+  </div>
+  <% } %>
+</div>

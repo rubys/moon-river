@@ -86,7 +86,7 @@ fn Site::route(
     main: "container mx-auto mt-28 px-5 flex",
     body: @web.Html::empty(),
   }
-  self.allow(rule(request.meth, parts), access)
+  self.allow(self.rule(request.meth, parts), access)
   let get = name => request.params.get(name)
   let form = () => request.params.expect("studio")
   if self.read_only &&
@@ -191,6 +191,7 @@ fn Site::route(
       self.person_edit(page, id_of(id), get("return_to")).answer(self)
     ("PATCH" | "PUT", ["people", id]) =>
       self.person_update(page, id_of(id), request)
+    ("GET", ["people", id]) => self.person_show(page, id_of(id)).answer(self)
     ("DELETE", ["people", id]) => self.person_destroy(id_of(id))
     ("POST", ["people", id, "remove_option"]) =>
       self.remove_option(id_of(id), get("option"))

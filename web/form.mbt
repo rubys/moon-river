@@ -331,6 +331,7 @@ pub fn select_tag(
   class~ : String,
   blank? : String,
   data~ : Array[(String, String)] = [],
+  disabled~ : Bool = false,
 ) -> Html {
   element(
     "select",
@@ -338,6 +339,7 @@ pub fn select_tag(
       ("name", Some(name)),
       ("id", Some(id_for(name))),
       ("class", Some(class)),
+      flag("disabled", disabled),
       ..data.map(d => ("data-\{d.0}", Some(d.1))),
     ],
     choices(options, value, blank?),

@@ -16,7 +16,8 @@ if ARGV[1] # the Rails side: DATABASE CASES.json OUT.json, in a process with
   Rails.logger.level = :fatal
   ActionController::Base.allow_forgery_protection = false
   answers = JSON.parse(File.read(ARGV[1])).map do |meth, path, user|
-    env = { 'PATH_INFO' => path, 'QUERY_STRING' => '', 'REQUEST_METHOD' => meth, 'HTTP_HOST' => 'showcase.test', 'HTTP_ACCEPT' => 'text/html',
+    path, query = path.split('?')
+    env = { 'PATH_INFO' => path, 'QUERY_STRING' => query.to_s, 'REQUEST_METHOD' => meth, 'HTTP_HOST' => 'showcase.test', 'HTTP_ACCEPT' => meth == 'POST' ? '*/*' : 'text/html',
       'HTTP_X_REMOTE_USER' => user, 'rack.url_scheme' => 'http', 'rack.input' => StringIO.new('') }
     status = nil
     ActiveRecord::Base.transaction do
@@ -54,6 +55,8 @@ one, two = run.(db, 'SELECT id, name FROM studios WHERE id <> 0 ORDER BY id LIMI
 abort 'needs an event with two studios' unless two
 quote = ->(s) { "'#{s.gsub("'", "''")}'" }
 OWNER = 'Test Hosts'
+# Once it's locked, removing a person only scratches their heats, so the next can be asked the same.
+run.(db, 'UPDATE events SET locked = 1')
 people = { 'listed' => ["Other Place,#{OWNER}", nil, nil], 'all' => ['index', nil, nil], 'studio' => ['', one[1], nil], 'sister' => ['', 'Nowhere', "Elsewhere,#{two[1]}"],
   'host' => ['', OWNER, nil], 'stranger' => ['Other Place', 'Far Away', nil], 'nobody' => [nil, nil, nil] }
 people.each_with_index do |(user, (sites, owns, sisters)), i|
@@ -67,11 +70,18 @@ judge = run.(db, "SELECT id FROM people WHERE type = 'Judge' ORDER BY id LIMIT 1
 heat = run.(db, 'SELECT min(cast(number AS integer)) FROM heats WHERE number > 0 AND number = cast(number AS integer)').dig(0, 0)
 judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/scores/#{judge}/heat/#{heat}"], *%w[post post-feedback update-rank].map { |to| ['POST', "/scores/#{judge}/#{to}"] },
   ['GET', "/scores/#{judge}/heats"], ['GET', "/offline/#{judge}/data"], ['POST', "/offline/#{judge}/changes"]] : []
-routes = [%w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+person, other, staff = [one[0], two[0], 0].map { |studio| run.(db, "SELECT id FROM people WHERE studio_id = #{studio} AND id <> 0 ORDER BY id LIMIT 1").dig(0, 0) }
+abort 'needs people in both studios, and staff' unless person && other && staff
+peopled = [%w[GET /people], %w[GET /people/students], %w[GET /people/professionals], %w[GET /people/guests], %w[GET /people/couples], %w[GET /people/backs], %w[POST /people/backs],
+  %w[GET /people/staff], %w[GET /people/new], %w[GET /people/get_questions], %w[POST /people], %w[POST /people/type], %w[POST /people/package?type=Judge],
+  *[person, other, staff].flat_map { |id| [['GET', "/people/#{id}"], ['GET', "/people/#{id}/edit"], ['PATCH', "/people/#{id}"], ['DELETE', "/people/#{id}"]] },
+  *%w[toggle_present ballroom review_solos remove_option].map { |to| ['POST', "/people/#{staff}/#{to}"] }]
+routes = [*peopled, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 
-different = 0
+owner_of = { person => one[0], other => two[0], staff => 0 }.to_h { |id, studio| ["/people/#{id}", "/studios/#{studio}"] }
+different = opened = 0
 seen = Hash.new(0)
 levels = [0, 24, 25, 50, 74, 75, 100]
 levels.each { |level| FileUtils.mkdir_p(File.join(work, level.to_s)); FileUtils.cp([db, index, File.join(work, 'htpasswd')], File.join(work, level.to_s)) }
@@ -95,12 +105,20 @@ levels.each do |level|
       r.basic_auth(user, password) if user
       http.request(r).code.to_i
     end
-    cases.zip(theirs).each do |(meth, path, user), rails_says|
+    said = cases.zip(theirs).to_h
+    cases.each do |meth, path, user|
+      rails_says = said[[meth, path, user]]
+      # Rails shows a person's page to anyone at most levels: PeopleController allows two sets of actions,
+      # and the second's check replaces the first's. Their studio's page has the rule that was meant.
+      if meth == 'GET' && owner_of[path]
+        opened += 1 if rails_says != said[['GET', owner_of[path], user]]
+        rails_says = said[['GET', owner_of[path], user]]
+      end
       # Rather than remove anything, which would change what the next is asked of.
-      mine = meth == 'DELETE' ? ask.('POST', "#{path}/unpair", user) : ask.(meth, path, user)
+      mine = meth == 'DELETE' && path.start_with?('/studios') ? ask.('POST', "#{path}/unpair", user) : ask.(meth, path, user)
       allowed = ->(status) { ![401, 403].include?(status) }
       seen[rails_says] += 1
-      same = meth == 'DELETE' || rails_says == 500 ? allowed.(mine) == allowed.(rails_says) : mine == rails_says
+      same = meth == 'DELETE' && path.start_with?('/studios') || rails_says == 500 ? allowed.(mine) == allowed.(rails_says) : mine == rails_says
       next if same
       different += 1
       puts "trust #{level}: #{meth} #{path} as #{user}: Rails #{rails_says}, here #{mine}"
@@ -119,6 +137,6 @@ levels.each do |level|
   Process.kill('TERM', pid)
   Process.wait(pid)
 end
-puts "access: #{levels.length * cases.length} answers compared with Rails (#{seen.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different"
+puts "access: #{levels.length * cases.length} answers compared with Rails (#{seen.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different; #{opened} that Rails lets in by mistake"
 FileUtils.rm_rf(work) if different.zero?
 exit(different.zero? ? 0 : 1)

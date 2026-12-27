@@ -1,0 +1,45 @@
+<%! person_dances(site : Site, p : PersonPage) %>
+<% let several = p.entries.length() > 1 %>
+<% let totals = p.entries.map(e => sum(e.1.map(row => row.heats + row.solos))) %>
+<table>
+  <caption class="text-left font-bold pt-8 text-3xl pb-5">Dances</caption>
+
+  <thead>
+  <td></td>
+  <% for with_ in p.entries { %>
+    <td class="row-head-main">
+      <a href="<%= site.person_path(with_.0.id) %>"><%= first_name(with_.0.name) %></a>
+    </td>
+  <% } %>
+  <% if several { %>
+    <td class="row-head-main text-gray-400">Total</td>
+  <% } %>
+  </thead>
+
+  <tbody>
+  <% for dance in p.dances { %>
+  <tr>
+    <td><%= dance.name %></td>
+    <% for count in dance.counts { %>
+      <td class="row text-center"><%= count %></td>
+    <% } %>
+    <% if several { %>
+    <td class="row text-center"><%= sum(dance.counts) %></td>
+    <% } %>
+  </tr>
+  <% } %>
+  <tr>
+    <th class="border-t-2 border-gray-200 row text-center font-bold">total</th>
+    <% for total in totals { %>
+      <td class="border-t-2 border-gray-200 row text-center">
+        <%= total %>
+      </td>
+    <% } %>
+    <% if several { %>
+    <td class="border-t-2 border-gray-200 row text-center">
+      <%= sum(totals) %>
+    </td>
+    <% } %>
+  </tr>
+  </tbody>
+</table>

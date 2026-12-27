@@ -7,6 +7,25 @@ interesting = ["type = 'Student'", "type = 'Professional'", "type = 'Guest'", "t
   'id IN (SELECT person_id FROM person_options GROUP BY person_id, option_id HAVING count(*) > 1)', 'package_id IN (SELECT package_id FROM package_includes)',
   'package_id IS NULL', "type = 'Student' AND id NOT IN (SELECT lead_id FROM entries UNION SELECT follow_id FROM entries)"].flat_map { |where| some.(where, 1) }.uniq
 
+# Their own page.
+dancing = ['id IN (SELECT person_id FROM formations)', 'id IN (SELECT person_id FROM formations WHERE on_floor)', "id IN (SELECT lead_id FROM entries JOIN heats ON entry_id = entries.id WHERE category = 'Solo')",
+  'id IN (SELECT follow_id FROM entries JOIN heats ON entry_id = entries.id JOIN solos ON heat_id = heats.id WHERE category_override_id IS NOT NULL)',
+  'id IN (SELECT follow_id FROM entries JOIN heats ON entry_id = entries.id JOIN solos ON heat_id = heats.id WHERE combo_dance_id IS NOT NULL)',
+  'id IN (SELECT lead_id FROM entries WHERE instructor_id IS NOT NULL)', 'id IN (SELECT instructor_id FROM entries)', 'id IN (SELECT lead_id FROM entries WHERE follow_id = 0)',
+  'id IN (SELECT follow_id FROM entries WHERE lead_id = 0)', 'id IN (SELECT lead_id FROM entries JOIN heats ON entry_id = entries.id WHERE number < 0)',
+  'id IN (SELECT follow_id FROM entries WHERE studio_id IS NOT NULL)', 'id IN (SELECT lead_id FROM entries WHERE id NOT IN (SELECT entry_id FROM heats))',
+  'id IN (SELECT person_id FROM scores WHERE heat_id < 0)', "id IN (SELECT follow_id FROM entries JOIN heats ON entry_id = entries.id JOIN scores ON heat_id = heats.id WHERE category = 'Open')",
+  "id IN (SELECT lead_id FROM entries JOIN heats ON entry_id = entries.id JOIN scores ON heat_id = heats.id WHERE category = 'Closed')",
+  'id IN (SELECT invoice_to_id FROM people)', "role = 'Both'", "type = 'Emcee'", "type = 'DJ'", "type = 'Student'", "type = 'Professional'",
+  "type = 'Judge' AND name IN (SELECT name FROM people WHERE type = 'Professional')"].flat_map { |where| some.(where, 2) }
+busiest = ids('SELECT lead_id FROM entries JOIN heats ON entry_id = entries.id WHERE lead_id <> 0 GROUP BY 1 ORDER BY count(*) DESC LIMIT 1')
+# The link to a student's recordings has a token that only Rails can make.
+recordings = [['<a class="btn-purple" href="/public/recordings/student/[^"]*">Recordings</a>', '']]
+look = ->(id) { get "/people/#{id}", mask: recordings }
+(interesting + dancing + busiest).uniq.each(&look)
+get '/people/99999999'
+get "/people/#{interesting.first}", mask: recordings, notice: 'Ü <b>saved</b>' if interesting.any?
+
 get '/people/new'
 get '/people/new?source=settings'
 get '/people/new?studio=0'
@@ -125,4 +144,5 @@ if studios.any? && interesting.any?
   removed.first(4).each { |id| post "/people/#{id}", '_method' => 'delete' }
   removed.first(4).each { |id| get "/people/#{id}/edit" }
   get '/people'
+  (dancing + interesting - removed).uniq.sample(5, random: rng).each(&look)
 end

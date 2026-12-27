@@ -1,0 +1,33 @@
+<%! person_scores(p : PersonPage) %>
+<table>
+<caption class="text-left font-bold pt-8 text-3xl pb-5">Scores</caption>
+
+<thead>
+<th class="row-head">Dance</th>
+<% for column in p.columns { %>
+  <th class="row-head<% if column.category == "Closed" { %> bg-slate-200<% } %>"><%= column.mark %>
+<% } %>
+</thead>
+
+<tbody>
+<% for dance in p.dances { %>
+  <% if p.scores.get(dance.id) is Some(marks) { %>
+  <tr>
+    <td class="row"><%= dance.name %>
+    <% for column in p.columns { %>
+    <td class="row text-right px-4<% if column.category == "Closed" { %> bg-slate-200<% } %>"><%= marks.get((column.category, column.mark)) %></td>
+    <% } %>
+  </tr>
+  <% } %>
+<% } %>
+
+<% for category in p.categories { %>
+  <tr class="bg-blue-50">
+    <td class="row"><%= category %>
+    <% for column in p.columns { %>
+    <td class="row text-right px-4<% if column.category == "Closed" { %> bg-slate-200<% } %>"></td>
+    <% } %>
+  </tr>
+<% } %>
+</tbody>
+</table>

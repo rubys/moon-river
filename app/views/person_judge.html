@@ -1,0 +1,53 @@
+<%! person_judge(site : Site, p : PersonPage, judge : JudgeSection) %>
+<% let id = p.person.id %>
+<% let box = "text-center pr-10 shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 ml-2 w-22" %>
+<% let off = if judge.closed { " disabled opacity-50 cursor-not-allowed" } else { "" } %>
+<% if judge.assigned { %>
+<div class="mt-4" data-controller="assign-judges" data-present-url="<%= site.toggle_present_path(id) %>">
+  <span class="mx-4">On floor?</span>
+  <%= @web.tag("input", [("type", Some("checkbox")), ("name", Some("active")), ("disabled", if judge.closed { Some("") } else { None }),
+    ("checked", if judge.settings.present { Some("") } else { None }), ("class", Some("w-6 h-6 mr-3\{off}"))]) %>
+
+  <% if !judge.ballrooms.is_empty() { %>
+  Ballroom: <%= @web.select_tag("ballroom", judge.ballrooms, Some(judge.settings.ballroom), class="\{box}\{off}",
+    data=[("ballroom-url", site.person_do_path(id, "ballroom"))], disabled=judge.closed) %>
+  <% } %>
+
+  Solos: <%= @web.select_tag("review_solos", same(["All", "Even", "Odd", "None"]), if judge.settings.id == 0 { None } else { Some(judge.settings.review_solos) }, class=box,
+    data=[("review-solos-url", site.person_do_path(id, "review_solos"))]) %>
+<% if judge.dancer is Some(dancer) { %>
+<div class="mt-4 mx-4">
+  <label for="dancing_judge">Dancing judge</label>
+  <%= @web.tag("input", [("type", Some("checkbox")), ("name", Some("dancing_judge")), ("id", Some("dancing_judge")), ("value", Some(dancer.to_string())),
+    ("class", Some("h-6 w-6 ml-3")), ("data-url", Some(site.person_path(id))), @web.flag("checked", p.person.exclude_id is Some(_))]) %>
+</div>
+<% } %>
+</div>
+<% } %>
+<div class="mt-4 mx-auto">
+<% if p.event.judge_recordings { %>
+  <a class="btn-purple" href="<%= site.heatlist_path(id, Some("recordings")) %>">Record comments</a>
+<% } %>
+<%# The cards can only take a mark: anything more needs the full view. %>
+<% if judge.detailed { %>
+<a class="btn-purple" href="<%= site.heatlist_path(id, None) %>">Score heats</a>
+<% } else { %>
+<a class="btn-purple" href="<%= site.heatlist_path(id, Some("cards")) %>">Score heats - cards</a>
+<a class="btn-purple" href="<%= site.heatlist_path(id, None) %>">Score heats - radio</a>
+<% } %>
+</div>
+<% if judge.assigned { %>
+<div class="mt-4 flex">
+<%= button_to("Assign judges", site.person_do_path(id, "assign_judges"), "post", class="btn-blue\{off}", disabled=judge.closed) %>
+<%= button_to("Reset assignments", site.person_do_path(id, "reset_assignments"), "post", class="btn-pale-blue\{off}", disabled=judge.closed) %>
+<a class="btn-pale-orange" href="<%= site.pdf_path("/heats/book", query=[("judge", Some(id.to_string())), ("type", Some("judge"))]) %>">Heat Book</a>
+</div>
+<% } %>
+<div class="mt-4 mx-auto">
+<a class="btn-pale-green" href="<%= site.root %>/scores/by-level">Scores by level</a>
+<a class="btn-pale-green" href="<%= site.root %>/scores/by-age">Scores by age</a>
+<% if judge.multis { %>
+<a class="btn-pale-green" href="<%= site.multis_path() %>">Multi Scores</a>
+<% } %>
+<a class="btn-pale-blue" href="<%= site.root %>/scores/instructor">Instructor Scores</a>
+</div>

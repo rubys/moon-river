@@ -13,13 +13,18 @@ priv enum Rule {
   Anyone
   /// People listed for this event.
   Staff
-  /// Those, and studio owners the event trusts: with a studio, its own owner.
-  Owners(Int64?)
+  /// Those, and studio owners the event trusts this far: with a studio, its own owner.
+  Owners(Int64?, trust~ : Int64)
 }
 
 ///|
 /// Everything is for staff unless it's listed here.
-fn rule(meth : String, parts : Array[String]) -> Rule raise {
+fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
+  // For what's about one person, their studio's owner.
+  let of = (id, trust) => {
+    let person : @rows.Person = find(self.db, id_of(id))
+    Owners(person.studio_id, trust~)
+  }
   match (meth, parts) {
     (
       "GET",
@@ -29,9 +34,28 @@ fn rule(meth : String, parts : Array[String]) -> Rule raise {
       // Only code: a browser may fetch its worker without the password it has.
       | ["offline", _],
     ) => Anyone
-    ("GET", ["studios"]) => Owners(None)
+    ("GET", ["studios"]) => Owners(None, trust=25)
     ("GET", ["studios", "new"]) => Staff
-    ("GET", ["studios", id]) => Owners(Some(id_of(id)))
+    ("GET", ["studios", id]) => Owners(Some(id_of(id)), trust=25)
+    ("GET", ["people", "new"]) | ("POST", ["people"] | ["people", "type"]) =>
+      Owners(None, trust=50)
+    // The other lists.
+    (
+      "GET",
+      [
+        "people",
+        "students"
+        | "guests"
+        | "professionals"
+        | "staff"
+        | "couples"
+        | "backs"
+        | "get_questions",
+      ],
+    ) => Staff
+    ("GET", ["people", id]) => of(id, 25L)
+    ("GET", ["people", id, "edit"])
+    | ("PATCH" | "PUT" | "DELETE", ["people", id]) => of(id, 50L)
     _ => Staff
   }
 }
@@ -125,11 +149,11 @@ fn Site::allow(self : Site, rule : Rule, access : Access) -> Unit raise {
     })
   }
   match rule {
-    Owners(studio) if trust >= 25 =>
+    Owners(studio, trust=needed) if trust >= needed =>
       if !site_owner(studio) {
         raise Forbidden(ask=false)
       }
-    Owners(_) => {
+    Owners(_, ..) => {
       let owned = auth.owned(user)
       if !owned.contains("index") && !owned.contains(auth.owner) {
         raise Forbidden(ask=true)

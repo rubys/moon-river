@@ -1,0 +1,27 @@
+<%! person_summary(p : PersonPage) %>
+<table class="min-w-full">
+  <caption class="text-left font-bold pt-8 text-3xl pb-5">Scores Summary</caption>
+  <thead>
+    <tr>
+      <th class="row-head text-left">Dance</th>
+      <% for mark in ["GH", "G", "S", "B"] { %>
+        <th class="row-head text-center px-3"><%= mark %></th>
+      <% } %>
+      <th class="row-head text-center px-3">Total</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% for dance in p.summary { %>
+      <tr>
+        <td class="row"><%= dance.0 %></td>
+        <% let mut total = 0L %>
+        <% for mark in ["GH", "G", "S", "B"] { %>
+          <% let count = dance.1.get(mark) %>
+          <% total += count.unwrap_or(0) %>
+          <td class="row text-center px-3"><%= count %></td>
+        <% } %>
+        <td class="row text-center px-3 font-semibold"><%= total %></td>
+      </tr>
+    <% } %>
+  </tbody>
+</table>
