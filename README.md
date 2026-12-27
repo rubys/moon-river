@@ -67,10 +67,6 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 random by date. **Before porting an area, add its features there**, and what to ask in `bin/areas/`.
 Everything works on copies. No event data is committed.
 
-Until showcase has the fixes in `showcase-patches/entries.patch`, `bin/compare entries` has to be asked of a copy that does:
-clone showcase, apply the patch, copy `db/index.sqlite3` and `app/assets/builds` into it, and name it in `SHOWCASE`. (`bin/sample`
-reads the live events, so run that without `SHOWCASE`.) `bin/test` says that entries differ until then.
-
 ## Layout
 
 - `web/`: the framework. Requests, forms, uploads, escaped HTML, cookies. Knows nothing of showcase.
@@ -117,14 +113,17 @@ Meant, and allowed for in the comparison:
 - Taking an option back from someone names them and returns to the option's list. Rails leaves out the name and goes
   to a page that isn't there.
 - Scratching someone's heats scratches all of them. Rails says so too, but skips any whose entry is no longer valid, such as
-  after their type was changed.
+  after their type was changed. The same goes for scratching an entry.
 - The box for a judge who dances is answered with whom they avoid, not with everything about them: the page reads no more.
 - A page to go back to after editing someone has to be on this site.
 - Back numbers are given even if two people of one type have the same name but for spaces ("Doe, Jane" and "Doe,Jane", from
   before names were tidied). Rails then gives nobody a number, and doesn't say so. Two live events have this.
 - The list of couples works when someone has no age or level. Rails answers 500. Two live events have this.
-- An entry that can't be saved leaves everything as it was. Rails keeps the heats it had added before one went over a limit on dances.
-  The form comes back with what was typed.
+- A change to an entry that's refused isn't told to open pages, and the form shows its heats as they are. Rails puts the heats back,
+  but by then has told the counter, and shows them as if they'd been changed.
+- An event that allows entries without a partner, but has no Nobody, isn't given one by looking at a form.
+- The form for a formation's entry, which has nobody in it, can be shown, and so can one from the side of a Nobody who's a student. Rails
+  answers 500.
 - A page to go back to after saving an entry has to be on this site.
 - The form for a new entry without anyone named is answered 400.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
@@ -154,19 +153,18 @@ Fixed in showcase, and the same here:
 - The callbacks page listed only the last part of a split competition, and wrote heat 12 as 12.0.
 - A picture behind the counter didn't show if its file name had a `)`, and a formation whose solo has no lead
   or follow started with "&".
+- Changing an entry's level, age or partner deleted its solos. If it had nothing but solos, or no heats, the save also failed with a 404.
+- Changing only the level or age unscheduled every heat: the couple's own heats counted as a clash with themselves.
+- Saving an entry in a competition that's been split dropped it from the competition, even if nothing was changed. Nine of the ten
+  events with splits did this; the tenth goes by the agenda.
+- Saving the form unchanged could also change the instructor of two students, the level of two professionals, the age where ages
+  aren't kept, and who pays.
+- Tab or Space on a box in the entry form put the key's name in place of its tick, which was saved as no heats.
 
-Fixed here, and not in showcase yet (`showcase-patches/entries.patch` has the fixes and their tests):
+Fixed here, and not in showcase yet (`showcase-patches/one-kind-of-heat.patch` has the fix and its test):
 
-- Changing an entry's level, age or partner deletes its solos. If it has nothing but solos, or no heats, the save also fails with a 404.
-- Changing only the level or age unschedules every heat: the couple's own heats count as a clash with themselves.
-- Saving an entry in a competition that's been split drops it from the competition, even if nothing was changed. The form has a box for
-  the whole, which was empty for someone in a part, and a part isn't in the form at all. Nine of the ten events with splits do this;
-  the tenth goes by the agenda.
-- Saving the form unchanged also changes: the instructor of two students, if theirs is from a studio that's no longer paired; the
-  level of two professionals, to the highest; and who pays, from half each to the first studio.
-- An event that doesn't keep ages sends none, so saving gives the entry another age. It's then another entry, which loses its solos.
-- Pressing Tab on a box in the form puts the word "Tab" in place of its tick, and saves as no heats. Space does the same. This is in showcase's
-  script, which is used here too, so it's not fixed here until showcase has it.
+- In an event with only open heats, saving an entry scratches any closed ones from before that was chosen, even if nothing was changed, and adds
+  open ones that aren't scheduled. The same goes for only closed. Two live events have such heats, and differ in the comparison.
 
 Not changed:
 

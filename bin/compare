@@ -210,7 +210,8 @@ check = lambda do |run|
         5.times { sleep 0.01 if sent.size < rails['broadcasts'].uniq.length } if q['keep']
         live = [].tap { |l| l << sent.pop until sent.empty? }.map { |m| [m['stream'], m['data'][/action="([^"]*)"/, 1], m['data'][/target="([^"]*)"/, 1]] }
         # From a browser it's what changed that's told of: not the same mark given again, but feedback taken back, which arrives as cleared.
-        note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live && !(browser && (rails['broadcasts'].empty? || live.empty?) && q['path'].match?(%r{/(post(-feedback)?|update-rank)$}))
+        # Rails also tells of changes that it then puts back, as the rest was refused.
+        note.('live updates', rails['broadcasts'].uniq, live) if rails['broadcasts'].uniq != live && !(rails['status'] == 422 && live.empty?) && !(browser && (rails['broadcasts'].empty? || live.empty?) && q['path'].match?(%r{/(post(-feedback)?|update-rank)$}))
         next unless [200, 422].include?(rails['status'])
         next if rails['body'].empty? # it raised, and only its status is known
         next lock.synchronize { counts[:meant] += 1 } if q['differs']

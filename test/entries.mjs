@@ -11,6 +11,7 @@ const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { 
 // A studio with an instructor who leads, one who does either, and two students; and a competition in two parts.
 sql(`UPDATE events SET agenda_based_entries = 0, include_open = 1, include_closed = 1, dance_limit = NULL, solo_level_id = NULL, track_ages = 1, locked = 0;
   UPDATE dances SET "limit" = NULL;
+  INSERT INTO levels (id, name, created_at, updated_at) VALUES (9001, 'Test Level', 0, 0);
   INSERT INTO studios (id, name, tables, created_at, updated_at) VALUES (9001, 'Test Studio', 0, 0, 0);
   INSERT INTO people (id, name, type, role, studio_id, level_id, age_id, back, created_at, updated_at) VALUES
   (9001, 'Teacher, Terry', 'Professional', 'Leader', 9001, NULL, NULL, 9001, 0, 0), (9002, 'Teacher, Both', 'Professional', 'Both', 9001, NULL, NULL, 9002, 0, 0),
@@ -73,7 +74,12 @@ await edit(); const level = await p.locator("#entry_level option").nth(1).getAtt
 is("another level keeps every heat and its number", heats(), before);
 is("and the solo", sql("SELECT count(*) FROM solos WHERE id = 99001"), "1");
 is("at that level", sql("SELECT max(level_id) FROM entries WHERE follow_id = 9003"), level);
-await edit();
+// By keyboard: Tab passes over a ticked box, Space changes it, and a digit starts a count.
+await edit(); await box("Closed", 9001).focus(); await p.keyboard.press("Tab");
+is("Tab leaves a box as it is", await box("Closed", 9001).getAttribute("type"), "checkbox");
+await box("Open", 9001).focus(); await p.keyboard.press("Space"); is("Space unticks it", await box("Open", 9001).isChecked(), false);
+await box("Open", 9001).press("2"); is("a digit counts", await box("Open", 9001).inputValue(), "2");
+await p.goto(url + "/people/9003"); await edit();
 await box("Closed", 9001).uncheck(); await save();
 is("a scheduled heat that's dropped is scratched", heats().split(", ").filter(h => h.startsWith("Closed 9001 -")).length, 1);
 await edit(); await p.getByRole("button", { name: "Restore this entry" }).click(); await notice(); is("and can be restored", heats(), before);

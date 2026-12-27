@@ -19,10 +19,14 @@ entries = [student_pro, pro_student, couple, "#{lead} = 'Professional' AND #{fol
   heats.("category = 'Multi'"), heats.("category = 'Open'"), heats.('number > 0'), heats.('dance_id IN (SELECT id FROM dances WHERE "order" < 0)'), 'lead_id = 0 OR follow_id = 0',
   'id IN (SELECT entry_id FROM heats GROUP BY entry_id, dance_id, category HAVING count(*) > 1)', 'id NOT IN (SELECT entry_id FROM heats)'].flat_map { |w| some.(w, 2) }.uniq
 ends = ->(id) { sql("SELECT lead_id, follow_id FROM entries WHERE id = #{id}").first }
-entries.each do |id|
-  ends.(id).each { |person| get "/entries/#{id}/edit?primary=#{person}" }
+# Rails can't show the form for an entry with nobody in it, which a formation has, nor always from Nobody's side if they're a student.
+nobody = sql('SELECT type FROM people WHERE id = 0').dig(0, 0)
+someone = entries.reject { |id| ends.(id) == %w[0 0] }
+someone.each do |id|
+  ends.(id).each { |person| get "/entries/#{id}/edit?primary=#{person}" unless person == '0' && nobody == 'Student' }
 end
-entries.first(3).each { |id| get "/entries/#{id}/edit" }
+# Without saying for whom, Rails first adds Nobody to an event that should have them and doesn't.
+someone.first(3).each { |id| get "/entries/#{id}/edit" } unless nobody == 'Student' || event[4] == '1' && nobody.nil?
 get "/entries/#{entries.first}/edit?primary=#{ends.(entries.first)[0]}&next=/entries/couples" if entries.any?
 get "/entries/#{entries.first}/edit?primary=99999999" if entries.any?
 get '/entries/99999999/edit?primary=1'
@@ -63,7 +67,13 @@ form = lambda do |id, primary, **more|
   fields.merge(boxes.(id, **more.select { |k, _| k.is_a?(Symbol) })).merge(more.reject { |k, _| k.is_a?(Symbol) }).merge('_method' => 'patch')
 end
 subject = ->(id) { l, f = ends.(id); sql("SELECT type FROM people WHERE id = #{f}").dig(0, 0) == 'Student' ? f : l }
-save = ->(id, **more) { post "/entries/#{id}", **form.(id, subject.(id), **more) }
+# If a change is refused, Rails goes on showing heats as it had changed them, though it has put them back.
+saved = {}
+save = lambda do |id, **more|
+  scratched = limited && (saved[id] || sql("SELECT 1 FROM heats WHERE entry_id = #{id} AND number < 0").any?)
+  saved[id] = true
+  post "/entries/#{id}", except: scratched ? %w[page] : nil, **form.(id, subject.(id), **more)
+end
 
 # New ones.
 if first && level && age
@@ -112,7 +122,10 @@ if first && level && age
   save.(chosen.last, 'entry[next]' => '/entries/couples') if chosen.any?
 end
 
-entries.each do |id|
+# Rails says that it has scratched the heats of an entry that isn't valid, such as two students
+# without an instructor, but doesn't.
+valid = entries.reject { |id| sql("SELECT 1 FROM entries JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE entries.id = #{id} AND (l.role = 'Follower' OR f.role = 'Leader' OR (l.type = 'Student' AND f.type = 'Student' AND instructor_id IS NULL))").any? }
+valid.each do |id|
   person = subject.(id)
   2.times { post "/entries/#{id}", '_method' => 'delete', 'primary' => person }
 end

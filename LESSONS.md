@@ -120,4 +120,9 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   nothing in the event is different (`bin/unchanged`). It saves 4,285 entries in 15 seconds, and found four ways to lose or change something that
   nobody had seen by reading. Every form should have this from the start, before it's compared.
 - With bugs like that the oracle is wrong, and marking each difference as meant could have hidden real ones. Fixing a copy of showcase and comparing with that kept every row checked.
-- The browser test found one more, in a script that's older than the port, by pressing Tab.
+- The browser test found one more, in a script that's older than the port, by pressing Tab. All of them are fixed in showcase (382c94a9 to 7e8d907c).
+- The sample matched, and then 48 of 545 live events didn't. Most were pages Rails can't draw, or that said something it had since put back.
+  Three causes were here: which mistake is said first, the order of two headings, and boxes that the form hadn't sent.
+- `bin/unchanged` over every live event (47,000 forms, two minutes) then found what neither the sample nor the comparison had: heats scratched
+  in two events, and a form of this app's own, where Rails answers 500, that would have emptied an entry. An error is better than a page that
+  does harm. Its first run listed only 60 lines, which hid that. Count what's left out, and say so.

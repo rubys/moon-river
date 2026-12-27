@@ -69,19 +69,32 @@ fn heats_now(heats : Array[@rows.Heat]) -> HeatsNow {
 }
 
 ///|
-/// Which box of the form a heat is counted in. A competition that's split into parts has one box,
-/// unless the form has the part itself: a part is a dance of the same name, with an order below 0.
+/// Which box of the form a heat is counted in. If the form has none for it, that's:
+/// - for a part of a competition that's split, the box for the whole. A part is a dance of the same
+///   name, with an order below 0.
+/// - for a closed heat in an event that has only open ones, or the other way about, the box for the
+///   kind it has.
 fn box_of(
+  event : @rows.Event,
   heat : @rows.Heat,
   dances : Array[@rows.Dance],
   shown : (String, Int64) -> Bool,
 ) -> (String, Int64) {
   let category = heat.category.unwrap_or("")
   let same = (category, heat.dance_id)
-  guard dances.iter().find_first(d => d.id == heat.dance_id) is Some(dance) else {
+  if shown(category, heat.dance_id) {
     return same
   }
-  if dance.order.unwrap_or(0) >= 0 || shown(category, dance.id) {
+  let other = match category {
+    "Closed" if event.include_open && !event.include_closed => "Open"
+    "Open" if event.include_closed && !event.include_open => "Closed"
+    _ => category
+  }
+  if shown(other, heat.dance_id) {
+    return (other, heat.dance_id)
+  }
+  guard dances.iter().find_first(d => d.id == heat.dance_id) is Some(dance) &&
+    dance.order.unwrap_or(0) < 0 else {
     return same
   }
   match
@@ -96,6 +109,7 @@ fn box_of(
 ///|
 /// How many heats that haven't been scratched are in each box.
 fn count_heats(
+  event : @rows.Event,
   heats : Array[@rows.Heat],
   dances : Array[@rows.Dance],
   shown : (String, Int64) -> Bool,
@@ -103,7 +117,7 @@ fn count_heats(
   let counts : Map[(String, Int64), Int32] = Map([])
   for heat in heats {
     if number_of_heat(heat) >= 0 {
-      let key = box_of(heat, dances, shown)
+      let key = box_of(event, heat, dances, shown)
       counts[key] = counts.get(key).unwrap_or(0) + 1
     }
   }
@@ -278,7 +292,8 @@ fn Site::entry_form(
     Some((entry, heats)) => {
       let dances : Array[@rows.Dance] = @rows.select(self.db, "ORDER BY id", [])
       let shown = (category, id) => {
-        start.agenda
+        start
+        .menus()
         .iter()
         .any(m => m.category == category && m.dances.iter().any(d => d.id == id))
       }
@@ -290,7 +305,7 @@ fn Site::entry_form(
         age: Some(entry.age_id),
         level: Some(entry.level_id),
         top_level: Some(entry.level_id),
-        counts: counts.unwrap_or(count_heats(heats, dances, shown)),
+        counts: counts.unwrap_or(count_heats(event, heats, dances, shown)),
         heats: heats_now(heats),
       }
     }
@@ -304,11 +319,13 @@ fn Site::entered_as(
   entry : @rows.Entry,
   primary : @rows.Person?,
 ) -> @rows.Person raise {
-  if primary is Some(person) && is_student(person) {
+  // Nobody may be a student too, but it isn't theirs.
+  let dances = (person : @rows.Person) => is_student(person) && person.id != 0
+  if primary is Some(person) && dances(person) {
     return person
   }
   let follow : @rows.Person = find(self.db, entry.follow_id)
-  if is_student(follow) {
+  if dances(follow) {
     follow
   } else {
     find(self.db, entry.lead_id)
@@ -334,21 +351,6 @@ fn Site::entry_edit_form(
     next?,
   )
   let event = form.event
-  // An event that has only one of these shows the other's heats with it.
-  let counts = form.counts
-  let merge = (from, to) => {
-    for key, n in form.counts.copy() {
-      if key.0 == from {
-        let there = (to, key.1)
-        counts[there] = counts.get(there).unwrap_or(0) + n
-      }
-    }
-  }
-  if event.include_closed && !event.include_open {
-    merge("Open", "Closed")
-  } else if event.include_open && !event.include_closed {
-    merge("Closed", "Open")
-  }
   let partner : @rows.Person = find(self.db, form.partner.unwrap_or(0))
   let add = (menu : Array[(String, String)]) => {
     let name = display_name(partner.name)
@@ -504,7 +506,8 @@ fn Site::dance_menus(
     if c.pro != pro {
       continue
     }
-    let kinds = entry_categories.filter_map(category => {
+    // In this order here, though not anywhere else.
+    let kinds = ["Closed", "Open", "Solo", "Multi"].filter_map(category => {
       let dances = dances.filter(d => in_(d, category) == Some(c.id))
       if dances.is_empty() {
         None

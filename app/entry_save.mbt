@@ -284,6 +284,7 @@ priv struct Changed {
 /// entry that may have some.
 fn Site::change_heats(
   self : Site,
+  event : @rows.Event,
   entry : @rows.Entry,
   lead : @rows.Person,
   follow : @rows.Person,
@@ -303,7 +304,7 @@ fn Site::change_heats(
     for dance in dances {
       guard wanted.get((category, dance.id)) is Some(want) else { continue }
       let these = heats.filter(h => {
-        box_of(h, dances, sent) == (category, dance.id)
+        box_of(event, h, dances, sent) == (category, dance.id)
       })
       let was = if fresh {
         0
@@ -385,7 +386,7 @@ fn Site::limit_errors(
   let counts = if fresh {
     Map([])
   } else {
-    count_heats(self.heats_in(entry), dances, (category, id) => {
+    count_heats(event, self.heats_in(entry), dances, (category, id) => {
       wanted.contains((category, id))
     })
   }
@@ -473,20 +474,23 @@ fn Site::entry_create(
   let { person, lead, follow, entry, errors, } = chosen
   let dances : Array[@rows.Dance] = @rows.select(self.db, "ORDER BY id", [])
   let wanted = wanted(form, dances)
-  let over = if errors.is_empty() {
-    self.limit_errors(event, entry.id, lead, follow, wanted, dances, fresh=true)
-  } else {
-    []
-  }
+  let over = self.limit_errors(
+    event,
+    entry.id,
+    lead,
+    follow,
+    wanted,
+    dances,
+    fresh=true,
+  )
   if !errors.is_empty() || !over.is_empty() {
-    // As in showcase, too many heats leave what was entered, and other mistakes start again.
-    let again = self.entry_form(
-      person,
-      None,
-      person.studio_id,
-      [..errors, ..over],
-      counts=if errors.is_empty() { wanted } else { Map([]) },
-    )
+    // As in showcase, too many heats are said first and leave what was entered. Other mistakes start again.
+    let (wrong, counts) = if over.is_empty() {
+      (errors, Map([]))
+    } else {
+      (over, wanted)
+    }
+    let again = self.entry_form(person, None, person.studio_id, wrong, counts~)
     return page.showing(entry_edit(self, again)).answer(self, status=422)
   }
   let done = self.db.transaction(() => {
@@ -496,6 +500,7 @@ fn Site::entry_create(
       entry
     }
     let done = self.change_heats(
+      event,
       entry,
       lead,
       follow,
@@ -535,28 +540,7 @@ fn Site::entry_update(
   let chosen = self.chosen(form, event, age=was.age_id)
   let { person, entry, errors, .. } = chosen
   let dances : Array[@rows.Dance] = @rows.select(self.db, "ORDER BY id", [])
-  let typed = wanted(form, dances)
-  // An event with only one of these had the other's heats counted with it, so they become it.
-  let kinds = form.under("entries").keys()
-  let rest = if event.include_open &&
-    !event.include_closed &&
-    kinds.contains("Open") {
-    Some(("Open", "Closed"))
-  } else if event.include_closed &&
-    !event.include_open &&
-    kinds.contains("Closed") {
-    Some(("Closed", "Open"))
-  } else {
-    None
-  }
-  let wanted = typed.copy()
-  if rest is Some((kind, other)) {
-    for dance in form.under("entries").under(kind).keys() {
-      if @web.cast_int(dance) is Some(dance) {
-        wanted[(other, dance)] = 0
-      }
-    }
-  }
+  let wanted = wanted(form, dances)
   let lead : @rows.Person = find(self.db, was.lead_id)
   let follow : @rows.Person = find(self.db, was.follow_id)
   let over = self.limit_errors(
@@ -570,16 +554,24 @@ fn Site::entry_update(
   )
   if !errors.is_empty() || !over.is_empty() {
     let person = self.entered_as(was, Some(person))
+    // What was typed, and what there is of anything that wasn't sent.
+    let heats = self.heats_in(id)
+    let counts = count_heats(event, heats, dances, (category, id) => {
+      wanted.contains((category, id))
+    })
+    for box, n in wanted {
+      counts[box] = n
+    }
     let again = self.entry_form(
       person,
-      Some((was, self.heats_in(id))),
+      Some((was, heats)),
       self.entry_studio(was),
       if over.is_empty() {
         errors
       } else {
         over
       },
-      counts=typed,
+      counts~,
       next?=params.get("next"),
     )
     return page.showing(entry_edit(self, again)).answer(self, status=422)
@@ -587,6 +579,7 @@ fn Site::entry_update(
   let before = self.heats_in(id).length()
   let (done, notice) = self.db.transaction(() => {
     let mut done = self.change_heats(
+      event,
       was,
       lead,
       follow,
