@@ -80,8 +80,7 @@ routes = [*peopled, %w[GET /public/counter], %w[GET /event/counter], %w[POST /ev
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 
-owner_of = { person => one[0], other => two[0], staff => 0 }.to_h { |id, studio| ["/people/#{id}", "/studios/#{studio}"] }
-different = opened = 0
+different = 0
 seen = Hash.new(0)
 levels = [0, 24, 25, 50, 74, 75, 100]
 levels.each { |level| FileUtils.mkdir_p(File.join(work, level.to_s)); FileUtils.cp([db, index, File.join(work, 'htpasswd')], File.join(work, level.to_s)) }
@@ -105,15 +104,7 @@ levels.each do |level|
       r.basic_auth(user, password) if user
       http.request(r).code.to_i
     end
-    said = cases.zip(theirs).to_h
-    cases.each do |meth, path, user|
-      rails_says = said[[meth, path, user]]
-      # Rails shows a person's page to anyone at most levels: PeopleController allows two sets of actions,
-      # and the second's check replaces the first's. Their studio's page has the rule that was meant.
-      if meth == 'GET' && owner_of[path]
-        opened += 1 if rails_says != said[['GET', owner_of[path], user]]
-        rails_says = said[['GET', owner_of[path], user]]
-      end
+    cases.zip(theirs).each do |(meth, path, user), rails_says|
       # Rather than remove anything, which would change what the next is asked of.
       mine = meth == 'DELETE' && path.start_with?('/studios') ? ask.('POST', "#{path}/unpair", user) : ask.(meth, path, user)
       allowed = ->(status) { ![401, 403].include?(status) }
@@ -137,6 +128,6 @@ levels.each do |level|
   Process.kill('TERM', pid)
   Process.wait(pid)
 end
-puts "access: #{levels.length * cases.length} answers compared with Rails (#{seen.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different; #{opened} that Rails lets in by mistake"
+puts "access: #{levels.length * cases.length} answers compared with Rails (#{seen.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different"
 FileUtils.rm_rf(work) if different.zero?
 exit(different.zero? ? 0 : 1)

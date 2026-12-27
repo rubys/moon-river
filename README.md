@@ -12,12 +12,14 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Area | State |
 |---|---|
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
+| People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
+| The rest of people's pages: heat sheets, scores, invoices, payments, labels, certificates, assigning judges, and JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -44,7 +46,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 
 ## Checking
 
-`bin/test` runs all of these but the last, in about a minute and a half.
+`bin/test` runs all of these but the last, in about two minutes.
 
 | Check | What it says |
 |---|---|
@@ -52,6 +54,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
+| `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
@@ -105,8 +108,16 @@ Meant, and allowed for in the comparison:
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
 
+- Taking an option back from someone names them and returns to the option's list. Rails leaves out the name and goes
+  to a page that isn't there.
+- Scratching someone's heats scratches all of them. Rails says so too, but skips any whose entry is no longer valid, such as
+  after their type was changed.
+- The box for a judge who dances is answered with whom they avoid, not with everything about them: the page reads no more.
+- A page to go back to after editing someone has to be on this site.
+
 Not done yet:
 
+- A student's page has no link to their recordings: it has a token that only Rails can make. (Phase 5.)
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - A film behind the counter is sent whole. Safari asks for parts and won't play it. (Phase 5, with songs.)
 - A notice isn't seen if the next page is one that Rails draws.
@@ -132,6 +143,14 @@ Fixed in showcase, and the same here:
 
 Not changed:
 
+- Saving the form for someone whose package includes an option takes away their seat at that option's table, even if nothing was changed.
+  The box is disabled, so the form doesn't send it, and that's read as none. The same here.
+- Answers given while adding someone aren't saved, only those given while editing. A new instructor marked independent
+  isn't either. The same here.
+- Someone added who's to avoid another isn't avoided by them until one of the two is edited. The same here.
+- On a person's page, categories scored as a whole have a row but never a mark. The same here.
+- At trust 50 and up, studio owners can edit their people, but choosing a package fails for them: `post_package` and `get_questions`
+  aren't permitted. No event trusts anyone that far today. The same here.
 - The edit form offers a default professional and a default guest package, but `studio_params` permits neither, so choosing one does nothing.
 - For a new studio, `cost_override` runs after the studio is built, so it clears nothing. The form's script hides this by disabling the fields.
 - In three old events, studio names stored with a trailing space can't be found by name, so those studios can't be paired.

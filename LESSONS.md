@@ -58,7 +58,7 @@ Lines without blanks and comments, for the same actions and pages, after `moon f
 network. All 545 usable live events match Rails, from the server and from the browser's build, and it's been
 used on a real iPad. Not shown yet: a real event, with several judges at once and hours of use.
 
-- The port has found 13 bugs in showcase. Twelve are fixed there; the last, the error log that goes round without a
+- The port had found 13 bugs in showcase by then. Twelve are fixed there; the last, the error log that goes round without a
   network, isn't.
 
 - **Decided:** a judge who enters the same score again means it. The copy in their browser remembers,
@@ -99,3 +99,16 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
   another program reads is written by hand.
 - The compiler caught missing imports and wrong types, but none of the differences above: those were wrong
   readings of what Rails does.
+
+## Phase 3: entry data (started December 2026)
+
+- **People** are the largest area so far that isn't judging. Lists matched on 19 of 35 sample events the first time, the form
+  on none (one attribute) and a person's page on 32. The sample then needed two or three rounds each.
+- Showcase's form clears what it doesn't show, and saves some things when the rest is refused. None of that is written
+  down there. It's in this code as comments, which is what the next reader will need.
+- **Comparing who may see what found the most serious bug yet**, and only because the answers here came from reading what the
+  code says it allows. A port made to match every answer would have copied it. Where the two differ, find out which is right.
+  It's fixed in showcase (cf49b1d6), and the two now agree.
+- Bugs that lose data don't show in a comparison, as both lose it. Two were found by reading, then shown in Rails by sending
+  the form back as the browser would. The comparison sent options that the real form leaves out, so it missed one.
+- A browser test that waits for "no network activity" doesn't wait at all once a page has loaded, and blamed the app.
