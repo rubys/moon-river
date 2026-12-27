@@ -1,0 +1,68 @@
+<%! people_couples(site : Site, page : Page, couples : Array[AmateurCouple], all : Directory, track_ages : Bool) %>
+<div class="mx-auto md:w-2/3 w-full flex">
+  <div class="mx-auto">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <li>This page lists all couples (dance partnerships) currently entered at the event.
+      <li><strong>Dances column</strong>: Shows the total number of heats for this couple partnership.
+      <li><strong>Level</strong>: Displays the higher level of the two partners (couples dance at the higher partner's level).
+      <li><strong>Category</strong>: Shows the age category (if age tracking is enabled). Uses the younger partner's age category.
+      <li>Click on a person's name to view their full profile and see all their partnerships.
+      <li>Click on studio name to view that studio's details and all participants.
+      <li><strong>Couple types:</strong>
+        <ul class="ml-4 list-disc">
+          <li><strong>Pro-Am</strong>: Professional dancing with a Student</li>
+          <li><strong>Amateur Couple</strong>: Two Students dancing together</li>
+          <li><strong>Pro-Pro</strong>: Two Professionals dancing together</li>
+        </ul>
+      <li>Use "Couple Entries" button to filter entries by couple type and see detailed heat breakdowns.
+    </ul>
+  </div>
+
+  <div class="flex justify-between items-center">
+  <h1 class="mx-auto font-bold text-4xl mb-4">Couples</h1>
+  </div>
+
+  <table class="table-fixed mx-auto">
+    <thead>
+      <tr>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Dances</th>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Lead</th>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Follow</th>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Studio</th>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Level</th>
+        <% if track_ages { %>
+        <th class="border-b dark:border-slate-600 font-medium p-4 pl-8 pt-0 pb-3 text-slate-400 dark:text-slate-200 text-left">Category</th>
+        <% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% for couple in couples { %>
+      <tr>
+        <td class="text-right px-2"><%= couple.heats %></td>
+        <td class="px-2"><a href="<%= site.person_path(couple.lead.id) %>"><%= display_name(couple.lead.name) %></a></td>
+        <td class="px-2"><a href="<%= site.person_path(couple.follow.id) %>"><%= display_name(couple.follow.name) %></a></td>
+        <td class="px-2"><a href="<%= site.studio_path(couple.lead.studio_id.unwrap_or(0)) %>"><%= all.studio(couple.lead) %></a></td>
+        <td class="px-2">
+          <%= couple.level(all) %>
+        </td>
+        <% if track_ages { %>
+        <td class="text-center px-2">
+          <%= couple.age(all) %>
+        </td>
+        <% } %>
+      </tr>
+      <% } %>
+    </tbody>
+  </table>
+
+  <div class="mt-4 flex justify-between items-center">
+    <div class="mx-auto">
+    <a class="btn-green" href="<%= site.couples_entries_path() %>">Couple Entries</a>
+    <a class="btn-green" href="<%= site.root_path() %>">Back to Event</a>
+    </div>
+  </div>
+</div>

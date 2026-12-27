@@ -65,11 +65,14 @@ class Area
     said = IO.popen(['sqlite3', db, "PRAGMA foreign_keys = OFF; #{query}"], err: %i[child out], &:read)
     abort "#{db}: #{said}" unless $?.success? || said.include?('no such column')
   end
-  # As a page's script sends it.
-  def json(path, differs: nil, **fields) = requests << { differs: differs, meth: 'POST', path: path, body: JSON.generate(fields), type: 'application/json', keep: true }
+  # As a page's script sends it, which takes any kind of answer unless it says.
+  def json(path, differs: nil, meth: 'POST', accept: '*/*', **fields)
+    requests << { differs: differs, meth: meth, path: path, body: JSON.generate(fields), type: 'application/json', accept: accept, keep: true }
+  end
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
-  def post(path, differs: nil, **fields)
-    requests << { differs: differs, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
+  # `except`: which of its redirect and notice are meant to differ.
+  def post(path, differs: nil, except: nil, **fields)
+    requests << { differs: differs, except: except, meth: 'POST', path: path, body: URI.encode_www_form(fields), type: 'application/x-www-form-urlencoded', keep: true }
   end
 end
 
@@ -189,11 +192,12 @@ check = lambda do |run|
         r = Net::HTTPGenericRequest.new(q['meth'], !q['body'].nil?, true, q['path'], 'Host' => 'showcase.test')
         r['Cookie'] = "moon_river_notice=#{URI.encode_uri_component(q['notice'])}" if q['notice']
         r['Content-Type'] = q['type'] if q['type']
+        r['Accept'] = q['accept'] || 'text/html'
         r.body = q['body'] if q['body']
         res = http.request(r)
         res.body = res.body.sub(%r{<div id="offline-status".*?</script>}m, '').gsub(%r{/scores/(\d+)/show_assignments}, '/people/\1/show_assignments') if browser && res['content-type'].to_s.start_with?('text/html')
         notice = res['set-cookie'].to_s[/moon_river_notice=([^;]+)/, 1]
-        note = ->(what, theirs, mine) { problems << [i, q, what, theirs, mine] }
+        note = ->(what, theirs, mine) { problems << [i, q, what, theirs, mine] unless q['except']&.include?(what) }
         path = ->(url) { url&.sub(%r{\Ahttps?://[^/]+}, '') }
         if res.code.to_i != rails['status']
           note.('status', rails['status'], res.code.to_i)

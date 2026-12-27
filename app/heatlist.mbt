@@ -225,6 +225,18 @@ fn Site::judge_setting(
     Some(person) => person
     None => raise Invalid("There's no such judge.")
   }
+  ignore(self.change_judge(id, change))
+  let style = if style is Some("" | "radio") { None } else { style }
+  self.redirect(self.heatlist_path(id, style))
+}
+
+///|
+/// Changes a judge's settings, which are made when they're first changed.
+fn Site::change_judge(
+  self : Site,
+  id : Int64,
+  change : (@rows.Judge) -> @rows.Judge,
+) -> @rows.Judge raise {
   self.db.transaction(() => {
     let was : @rows.Judge = match
       @rows.first(self.db, "WHERE person_id = ? ORDER BY id", [Integer(id)]) {
@@ -234,8 +246,8 @@ fn Site::judge_setting(
         find(self.db, @rows.insert(self.db, { ..new, person_id: id, }))
       }
     }
-    ignore(@rows.update(self.db, was, change(was)))
+    let new = change(was)
+    ignore(@rows.update(self.db, was, new))
+    new
   })
-  let style = if style is Some("" | "radio") { None } else { style }
-  self.redirect(self.heatlist_path(id, style))
 }

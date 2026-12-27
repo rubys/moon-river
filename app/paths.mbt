@@ -197,3 +197,34 @@ fn Site::multis_path(self : Site) -> String {
 fn Site::counter_art_path(self : Site, art : Art) -> String {
   "\{self.root}/public/counter-art/\{art.key}"
 }
+
+///|
+/// `/people`, or a list under it such as `couples`.
+fn Site::people_path(self : Site, list? : String) -> String {
+  "\{self.root}/people\{list.map(l => "/\{l}").unwrap_or("")}"
+}
+
+///|
+fn Site::people_package_path(self : Site, id : Int64) -> String {
+  "\{self.root}/people/package/\{id}"
+}
+
+///|
+fn Site::remove_option_path(self : Site, id : Int64) -> String {
+  "\{self.root}/people/\{id}/remove_option"
+}
+
+///|
+fn Site::missing_billable_path(self : Site, id : Int64) -> String {
+  "\{self.root}/billables/\{id}/missing"
+}
+
+///|
+fn Site::backs_path(self : Site) -> String {
+  self.people_path(list="backs")
+}
+
+///|
+fn Site::couples_entries_path(self : Site) -> String {
+  "\{self.root}/entries/couples"
+}

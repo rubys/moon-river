@@ -165,6 +165,39 @@ fn Site::route(
         show_assignments: show,
       })
     }
+    ("GET", ["people"]) => self.people_index(page, request.params).answer(self)
+    ("GET", ["people", "students"]) =>
+      self.people_of(page, "Student", get("sort")).answer(self)
+    ("GET", ["people", "guests"]) =>
+      self.people_of(page, "Guest", get("sort")).answer(self)
+    ("GET", ["people", "professionals"]) =>
+      self.professionals(page, get("sort")).answer(self)
+    ("GET", ["people", "staff"]) => self.staff(page, get("sort")).answer(self)
+    ("GET", ["people", "couples"]) => self.couples_page(page).answer(self)
+    ("GET", ["people", "package", id]) =>
+      self.people_with(page, id_of(id), get("sort")).answer(self)
+    ("GET", ["people", "backs"]) => self.backs_page(page).answer(self)
+    ("POST", ["people", "backs"]) => self.assign_backs(request.params)
+    ("POST", ["people", id, "remove_option"]) =>
+      self.remove_option(id_of(id), get("option"))
+    ("POST", ["people", id, "toggle_present"]) =>
+      self.judge_answer(
+        id_of(id),
+        judge => { ..judge, present: !judge.present, },
+        judge => ("present", Json::boolean(judge.present)),
+      )
+    ("POST", ["people", id, "ballroom"]) => {
+      let ballroom = get("ballroom").unwrap_or("Both")
+      self.judge_answer(id_of(id), judge => { ..judge, ballroom, }, judge => {
+        ("ballroom", Json::string(judge.ballroom))
+      })
+    }
+    ("POST", ["people", id, "review_solos"]) => {
+      let review_solos = get("review_solos").unwrap_or("Both")
+      self.judge_answer(id_of(id), judge => { ..judge, review_solos, }, judge => {
+        ("review_solos", Json::string(judge.review_solos))
+      })
+    }
     ("GET", ["studios"]) => self.studios_index(page).answer(self)
     ("GET", ["studios", "new"]) => self.studio_new(page).answer(self)
     ("POST", ["studios"]) => self.studio_create(page, form())

@@ -1,0 +1,119 @@
+<%! people_index(site : Site, page : Page, list : PeopleList) %>
+<div class="w-full mx-auto">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Clicking on a column heading will sort the table by that column.</li>
+  <% if list.students() { %>
+  <li>To add a student, go to the <a href="<%= site.studios_path() %>">Studios</a> page and add a studio, then add people to that studio.</li>
+  <% } %>
+  </ul>
+  </div>
+
+  <h1 class="text-center font-bold text-4xl mb-4"><%= list.title.unwrap_or("Event Participants") %></h1>
+
+  <% if list.title is None { %>
+  <input type="search" name="search" placeholder="search" autofocus data-controller="people-search"
+    class="mt-0 mb-4 block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mx-auto">
+  <% } %>
+
+  <table class="table-fixed mx-auto">
+  <thead>
+    <tr>
+      <td class="row-head"><a href="?sort=name">Name</a></td>
+      <% if !list.students() { %>
+      <td class="row-head"><a href="?sort=type">Type</a></td>
+      <% } %>
+      <% if list.roles() { %>
+      <td class="row-head"><a href="?sort=role">Role</a></td>
+      <% } %>
+      <% if list.levels() { %>
+      <td class="row-head"><a href="?sort=level">Level</a></td>
+      <% } %>
+      <% if list.ages() { %>
+      <td class="row-head"><a href="?sort=age">Age</a></td>
+      <% } %>
+      <td class="row-head"><a href="?sort=studio">Studio</a></td>
+      <% if list.in_heats() { %>
+      <td class="row-head"><a href="?sort=heats">Heats</a></td>
+      <% } %>
+      <% if !list.solos.is_empty() { %>
+      <td class="row-head"><a href="?sort=solos">Solos</a></td>
+      <% } %>
+      <% if !list.multis.is_empty() { %>
+      <td class="row-head"><a href="?sort=multis">Multis</a></td>
+      <% } %>
+      <% if !list.couples.is_empty() { %>
+      <td class="row-head"><a href="?sort=amcouples">Am Couples</a></td>
+      <td class="row-head">Totals</td>
+      <% } %>
+    </tr>
+  </thead>
+
+  <tbody>
+  <% let (roles, levels, ages) = (list.roles(), list.levels(), list.ages()) %>
+  <% for person in list.people { %>
+    <% let mark = list.mark(person) %>
+    <%= @web.tag("tr", [("class", mark.map(m => m.0)), ("title", mark.map(m => m.1))]) %>
+      <td class="row-main<% if list.included(person) { %> line-through<% } %>"><a href="<%= site.person_path(person.id) %>"><%= person.name %></a></td>
+      <% if !list.students() { %>
+      <td class="row"><%= person.type_ %></td>
+      <% } %>
+      <% if roles { %>
+      <td class="row"><%= person.role %></td>
+      <% } %>
+      <% if levels { %>
+      <td class="row"><%= person.level_id.bind(id => list.directory.levels.get(id)) %></td>
+      <% } %>
+      <% if ages { %>
+      <td class="row text-center"><%= person.age_id.bind(id => list.directory.ages.get(id)) %></td>
+      <% } %>
+      <td class="row"><a href="<%= site.studio_path(person.studio_id.unwrap_or(0)) %>"><%= list.directory.studio(person) %></a></td>
+      <% if list.in_heats() { %>
+      <td class="row text-right"><%= list.heats.get(person.id) %></td>
+      <% } %>
+      <% if !list.solos.is_empty() { %>
+      <td class="row text-right"><%= list.solos.get(person.id) %></td>
+      <% } %>
+      <% if !list.multis.is_empty() { %>
+      <td class="row text-right"><%= list.multis.get(person.id) %></td>
+      <% } %>
+      <% if list.professionals() { %>
+      <td class="row text-right"><%= list.couples.get(person.id) %></td>
+      <td class="row text-right"><%= list.total(person.id) %></td>
+      <% } %>
+    <% if list.option is Some(option) { %>
+    <td>
+    <form method="post" action="<%= site.remove_option_path(person.id) %>">
+    <input type="hidden" name="option" value="<%= option.id %>">
+    <button type="submit" class='ml-4 group-hover:inline hidden x-2 rounded-lg py-1 px-2 text-white bg-red-600 font-medium'>Remove</button>
+    </form>
+    </td>
+    <% } %>
+    </tr>
+  <% } %>
+  </tbody>
+  </table>
+
+  <% if list.people.is_empty() { %>
+  <p class="text-center mt-8">To add people, go to the <a href="<%= site.studios_path() %>">Studios</a> page and add a studio, then add people to that studio.</p>
+  <% } %>
+
+  <% if list.option is Some(option) && !option.packages.is_empty() { %>
+  <div class="my-4 mx-auto md:w-2/3 lg:w-1/2">
+  <h2 class="font-bold text-2xl mb-4">Option is included by:</h2>
+  <ul class="ml-8 list-disc list-outside">
+  <% for package_ in option.packages { %>
+    <li><a href="<%= site.people_package_path(package_.0) %>"><%= package_.1 %></a>
+  <% } %>
+  <ul>
+  <% if option.missing > 0 { %>
+  <a class="block mt-4 -ml-4" href="<%= site.missing_billable_path(option.id) %>">Not included by <%= option.missing %></a>
+  <% } else { %>
+  <p class="mt-4 -ml-4">Not included by 0</p>
+  <% } %>
+  </div>
+  <% } %>
+</div>

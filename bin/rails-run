@@ -4,7 +4,7 @@
 #   rails-run SHOWCASE_DIR JOBS.json [WORKERS]
 #
 # JOBS.json lists [database, requests file, answers file]. Requests are {"meth", "path", "body",
-# "type", "notice", "keep"}: without "keep", a request's changes are rolled back. Rails boots once,
+# "type", "accept", "notice", "keep"}: without "keep", a request's changes are rolled back. Rails boots once,
 # then each database gets a process of its own. An old schema is reported in place of answers.
 # (No `require` before Rails boots: it would load gems ahead of showcase's Gemfile.)
 
@@ -34,7 +34,7 @@ def answer(request)
   path, query = request['path'].split('?', 2)
   body = request['body'].to_s
   env = { 'PATH_INFO' => path, 'QUERY_STRING' => query.to_s, 'REQUEST_METHOD' => request['meth'], 'HTTP_HOST' => 'showcase.test',
-    'HTTP_ACCEPT' => 'text/html', 'rack.url_scheme' => 'http', 'SERVER_NAME' => 'showcase.test', 'SERVER_PORT' => '80' }
+    'HTTP_ACCEPT' => request['accept'] || 'text/html', 'rack.url_scheme' => 'http', 'SERVER_NAME' => 'showcase.test', 'SERVER_PORT' => '80' }
   env.update('CONTENT_TYPE' => request['type'], 'CONTENT_LENGTH' => body.bytesize.to_s, 'rack.input' => StringIO.new(body)) if request['type']
   env['action_dispatch.request.flash_hash'] = ActionDispatch::Flash::FlashHash.new('notice' => request['notice']) if request['notice']
   Broadcasts.take
