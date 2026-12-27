@@ -1,0 +1,37 @@
+#!/bin/bash
+# Serves a copy of an event for people to try, behind Navigator, with a password of its own.
+#   bin/try DATABASE [PORT]     (after bin/build, bin/build-offline and bin/assets; stops with ctrl-c)
+# The copy is in .try/, and is kept, with what's saved in it, until .try/ is moved away. An https proxy
+# in front (offline scoring needs https) must pass the Host, and set X-Forwarded-Proto to https.
+set -e
+here=$(cd "$(dirname "$0")/.." && pwd); port=${2:-9006}; at=/showcase/2025/try
+[ -f "$1" ] || { echo "usage: bin/try DATABASE [PORT]"; exit 2; }
+cd "$here"; umask 077; mkdir -p .try
+[ -f .try/event.sqlite3 ] || sqlite3 -readonly "$1" ".backup '$here/.try/event.sqlite3'"
+if [ ! -f .try/password ]; then
+  LC_ALL=C tr -dc 'a-km-z2-9' </dev/urandom | head -c 14 >.try/password || true
+  htpasswd -ciB .try/htpasswd judge <.try/password
+  # Who may see it: only that name, and nobody from the real index.
+  sqlite3 .try/index.sqlite3 "CREATE TABLE users (id integer, userid varchar, sites varchar); CREATE TABLE locations (id integer, name varchar, user_id integer, sisters varchar, trust_level integer); INSERT INTO users VALUES (1, 'judge', 'Try')"
+fi
+[ -x .toolchain/navigator ] || (cd "${NAVIGATOR:-$HOME/git/navigator}" && go build -o "$here/.toolchain/navigator" ./cmd/navigator)
+cat >.try/navigator.yml <<Y
+server:
+  listen: $port
+cable:
+  enabled: true
+  path: $at/cable
+  broadcast_path: /_broadcast
+routes:
+  reverse_proxies:
+    - name: moon-river
+      path: "^/"
+      target: http://127.0.0.1:$((port + 1))
+Y
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
+.toolchain/navigator .try/navigator.yml >.try/navigator.log 2>&1 &
+RAILS_DB_VOLUME="$here/.try" RAILS_APP_DB=event RAILS_APP_OWNER=Try RAILS_RELATIVE_URL_ROOT=/showcase RAILS_APP_SCOPE=2025/try \
+  PORT=$((port + 1)) TURBO_CABLE_BROADCAST_URL="http://127.0.0.1:$port/_broadcast" bin/moon-river >.try/moon-river.log 2>&1 &
+echo "http://$(hostname):$port$at/ as judge, password $(cat .try/password)"
+sqlite3 -readonly .try/event.sqlite3 "SELECT '  $at/scores/' || id || '/heats' FROM people WHERE type = 'Judge' ORDER BY id"
+wait

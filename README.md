@@ -86,6 +86,8 @@ or without a network. It sends what they've done after each page and score, and 
 something to send. A line at the bottom of the page says whether everything has been sent. **Stop**, on the
 heat list, puts it back as it was, unless something hasn't been sent.
 
+- To try it on a real device, `bin/try DATABASE` serves a copy of an event with a password of its own, for an https
+  proxy to stand in front of.
 - The site must be `https` (or `localhost`): browsers allow this nowhere else.
 - The download and the upload are showcase's (`/offline/ID/data` and `/changes`), so Rails can check both.
 - Callbacks, starting a heat and everything else still need the network.

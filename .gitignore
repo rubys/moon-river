@@ -13,3 +13,5 @@ head.html
 *.sqlite3-wal
 *.sqlite3-shm
 storage/
+# bin/try: a copy of an event, and its password
+.try/
