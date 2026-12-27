@@ -268,3 +268,24 @@ fn Site::new_for_path(
 fn Site::person_do_path(self : Site, id : Int64, what : String) -> String {
   "\{self.root}/people/\{id}/\{what}"
 }
+
+///|
+fn Site::entries_path(self : Site) -> String {
+  "\{self.root}/entries"
+}
+
+///|
+fn Site::entry_path(self : Site, id : Int64) -> String {
+  "\{self.root}/entries/\{id}"
+}
+
+///|
+/// The agenda.
+fn Site::categories_path(self : Site) -> String {
+  "\{self.root}/categories"
+}
+
+///|
+fn Site::dances_path(self : Site) -> String {
+  "\{self.root}/dances"
+}

@@ -55,6 +55,8 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |
+| `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
+| `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
@@ -64,6 +66,10 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 `bin/sample` picks the smallest live event with each feature that matters, an old schema, and two at
 random by date. **Before porting an area, add its features there**, and what to ask in `bin/areas/`.
 Everything works on copies. No event data is committed.
+
+Until showcase has the fixes in `showcase-patches/entries.patch`, `bin/compare entries` has to be asked of a copy that does:
+clone showcase, apply the patch, copy `db/index.sqlite3` and `app/assets/builds` into it, and name it in `SHOWCASE`. (`bin/sample`
+reads the live events, so run that without `SHOWCASE`.) `bin/test` says that entries differ until then.
 
 ## Layout
 
@@ -117,6 +123,10 @@ Meant, and allowed for in the comparison:
 - Back numbers are given even if two people of one type have the same name but for spaces ("Doe, Jane" and "Doe,Jane", from
   before names were tidied). Rails then gives nobody a number, and doesn't say so. Two live events have this.
 - The list of couples works when someone has no age or level. Rails answers 500. Two live events have this.
+- An entry that can't be saved leaves everything as it was. Rails keeps the heats it had added before one went over a limit on dances.
+  The form comes back with what was typed.
+- A page to go back to after saving an entry has to be on this site.
+- The form for a new entry without anyone named is answered 400.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
 Not done yet:
@@ -144,6 +154,19 @@ Fixed in showcase, and the same here:
 - The callbacks page listed only the last part of a split competition, and wrote heat 12 as 12.0.
 - A picture behind the counter didn't show if its file name had a `)`, and a formation whose solo has no lead
   or follow started with "&".
+
+Fixed here, and not in showcase yet (`showcase-patches/entries.patch` has the fixes and their tests):
+
+- Changing an entry's level, age or partner deletes its solos. If it has nothing but solos, or no heats, the save also fails with a 404.
+- Changing only the level or age unschedules every heat: the couple's own heats count as a clash with themselves.
+- Saving an entry in a competition that's been split drops it from the competition, even if nothing was changed. The form has a box for
+  the whole, which was empty for someone in a part, and a part isn't in the form at all. Nine of the ten events with splits do this;
+  the tenth goes by the agenda.
+- Saving the form unchanged also changes: the instructor of two students, if theirs is from a studio that's no longer paired; the
+  level of two professionals, to the highest; and who pays, from half each to the first studio.
+- An event that doesn't keep ages sends none, so saving gives the entry another age. It's then another entry, which loses its solos.
+- Pressing Tab on a box in the form puts the word "Tab" in place of its tick, and saves as no heats. Space does the same. This is in showcase's
+  script, which is used here too, so it's not fixed here until showcase has it.
 
 Not changed:
 

@@ -1,0 +1,17 @@
+<%! entry_help(site : Site, f : EntryForm) %>
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<% if is_professional(f.person) { %>
+<li>You can control what dances show up on this list by creating <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.categories_path() %>">Agenda</a> categories
+with <b class="text-black">Professionals only?</b> checked.
+<% } else { %>
+<li>You can control what dances show up on this list from the <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.dances_path() %>">Dance</a> page.
+<% } %>
+<li>Clicking on an empty box will check the box.  Clicking again will uncheck it.  A check represents a single dance.  This makes for quick data
+entry in the common case.
+<li>Clicking on an empty box and then typing a number will enter that number as the number of heats for that dance.  On tablets, a press and hold the checkbox to bring up a keyboard.
+<li>If an instructor is not showing up because that instructor is in a different studio, edit the instructor's studio and pair that studio with the studio of the student.
+    You can pair as many studios as you like.  The instructor will then show up in the list.  If the drop down list on this page becomes too long, you can later unpair the studios and the entries will remain.
+</ul>
+</div>

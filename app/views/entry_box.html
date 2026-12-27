@@ -1,0 +1,33 @@
+<%! entry_box(f : EntryForm) %>
+<% let form = f.form %>
+<% let menu = "mx-auto block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-64" %>
+<% let text = n => number_text_of(n) %>
+<% let nobody = f.id is Some(_) && f.person.id == 0 %>
+<div data-controller="entry-box" style="min-height: 2rem">
+  <% if f.role is Some(role) { %>
+  <%= form.select("role", same(["Leader", "Follower"]), Some(role), blank=None, class=menu, title="role", data=[("entry-box-target", "role"), ("boths", f.boths)]) %>
+  <% } %>
+
+  <%= form.hidden("primary", f.person.id.to_string(), data=[("entry-box-target", "primary")]) %>
+  <% if nobody { %>
+  <%= form.select("partner", f.partners, None, blank=None, class="hidden \{menu}", title="partner", disabled=true, data=[("entry-box-target", "partner")]) %>
+  <%= form.select("instructor", f.instructors, None, blank=None, class="hidden \{menu}", title="instructor", disabled=true, data=[("entry-box-target", "instructor")]) %>
+  <% } else { %>
+  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None { Some("") } else { None }, class=menu, title="partner", data=[("entry-box-target", "partner"), ("action", "change->entry-box#reveal")]) %>
+  <%= form.select("instructor_id", f.instructors, text(f.instructor), blank=None, class=menu, title="instructor", data=[("entry-box-target", "instructor")]) %>
+  <% } %>
+
+  <% if is_student(f.person) { %>
+  <% if f.event.track_ages { %>
+  <%= form.select("age", f.ages, text(f.age), blank=None, class=menu, title="age") %>
+  <% } %>
+  <%= form.select("level", f.levels, text(f.level), blank=None, class=menu, title="level") %></div>
+  <% } else { %>
+  <%= form.hidden("level", text(f.top_level).unwrap_or("")) %>
+  <p class="mt-8"></p></div>
+  <% } %>
+
+  <% if f.studios.length() > 1 { %>
+    <%= form.select("studio_id", f.studios, text(f.studio), blank=None, class=menu, title="studio") %></p>
+  <% } %>
+</div>

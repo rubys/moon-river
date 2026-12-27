@@ -165,6 +165,17 @@ fn Site::route(
         show_assignments: show,
       })
     }
+    ("GET", ["entries", "couples"]) =>
+      self.entries_of_couples(page).answer(self)
+    ("GET", ["entries", "new"]) =>
+      self.entry_new(page, get("primary")).answer(self)
+    ("POST", ["entries"]) => self.entry_create(page, request.params)
+    ("GET", ["entries", id]) => self.entry_show(page, id_of(id)).answer(self)
+    ("GET", ["entries", id, "edit"]) =>
+      self.entry_edit(page, id_of(id), get("primary"), get("next")).answer(self)
+    ("PATCH" | "PUT", ["entries", id]) =>
+      self.entry_update(page, id_of(id), request.params)
+    ("DELETE", ["entries", id]) => self.entry_destroy(id_of(id), get("primary"))
     ("GET", ["people"]) => self.people_index(page, request.params).answer(self)
     ("GET", ["people", "students"]) =>
       self.people_of(page, "Student", get("sort")).answer(self)

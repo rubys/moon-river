@@ -115,3 +115,9 @@ used on a real iPad. Not shown yet: a real event, with several judges at once an
 - All 545 usable live events were then compared, and 10 differed that the sample hadn't shown. One was wrong here: someone new has
   id 0 until they're saved, which is also Nobody's id. The rest were old rows that Rails can't save or show, and one request the
   comparison sent that no form would.
+- **Entries** are where the comparison stopped being enough. It said that the answers matched while both sides were deleting
+  solos. What found the rest was a check that doesn't ask Rails anything: open each form, send back what a browser would, and see that
+  nothing in the event is different (`bin/unchanged`). It saves 4,285 entries in 15 seconds, and found four ways to lose or change something that
+  nobody had seen by reading. Every form should have this from the start, before it's compared.
+- With bugs like that the oracle is wrong, and marking each difference as meant could have hidden real ones. Fixing a copy of showcase and comparing with that kept every row checked.
+- The browser test found one more, in a script that's older than the port, by pressing Tab.

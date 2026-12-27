@@ -36,6 +36,7 @@ fn Site::up_button(
   class~ : String,
   disabled~ : Bool,
   confirm? : String,
+  params~ : Array[(String, String)] = [],
 ) -> @web.Html {
   let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
   if self.read_only {
@@ -47,9 +48,10 @@ fn Site::up_button(
       disabled=true,
       title="database is in read-only mode",
       confirm?,
+      params~,
     )
   } else {
-    button_to(text, path, meth, class~, disabled~, confirm?)
+    button_to(text, path, meth, class~, disabled~, confirm?, params~)
   }
 }
 
@@ -63,6 +65,7 @@ fn button_to(
   disabled~ : Bool,
   title? : String,
   confirm? : String,
+  params~ : Array[(String, String)] = [],
 ) -> @web.Html {
   let out = @web.Out::new()
   out.put(
@@ -88,6 +91,9 @@ fn button_to(
       @web.escaped(text),
     ),
   )
+  for p in params {
+    out.put(@web.hidden(p.0, p.1))
+  }
   out.raw("</form>")
   out.html()
 }

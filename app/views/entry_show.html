@@ -1,0 +1,18 @@
+<%! entry_show(site : Site, page : Page, entry : @rows.Entry) %>
+<div class="mx-auto md:w-2/3 w-full flex">
+  <div class="mx-auto">
+    <%= notice(page) %>
+    <div id="entry_<%= entry.id %>">
+      <p class="my-5">
+        <strong class="block font-medium mb-1">Lead:</strong>
+        <%= entry.lead_id %>
+      </p>
+      <p class="my-5">
+        <strong class="block font-medium mb-1">Follow:</strong>
+        <%= entry.follow_id %>
+      </p>
+    </div>
+    <a class="mt-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.entry_path(entry.id) %>/edit">Edit this entry</a>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.entries_path() %>">Back to entries</a>
+  </div>
+</div>

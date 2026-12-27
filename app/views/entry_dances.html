@@ -1,0 +1,29 @@
+<%! entry_dances(f : EntryForm, menu : DanceMenu) %>
+<div class="mx-auto w-full flex flex-wrap" id="sect-<%= menu.category.to_lower() %>">
+  <div class="mx-auto flex flex-wrap">
+    <h2 class="w-full text-center bg-yellow-400 mt-6"><%= menu.title %></h2>
+    <% if menu.category == "Open" && !f.event.agenda_based_entries { %><button class="btn-blue py-1 px-2 mt-2 mx-auto hidden" id="copy-from-closed">Copy from Closed</button><% } %>
+    <div style="display: grid; width: 100%; grid-template-columns: repeat(<%= f.columns %>, 1fr);  gap: 10px;">
+      <% for dance in menu.dances { %>
+        <% let field = "entry[entries][\{menu.category}][\{dance.id}]" %>
+        <% let place = if (dance.row, dance.col) is (Some(row), Some(col)) { Some("grid-row:\{row}; grid-column:\{col}") } else { None } %>
+        <%= @web.tag("div", [("class", Some("my-5 flex flex-row")), ("style", place)]) %>
+          <% let n = f.counts.get((menu.category, dance.id)).unwrap_or(0) %>
+          <% if n <= 1 { %>
+          <%= @web.hidden(field, "0") %>
+          <input name="<%= field %>" class="entry-count h-10" type="checkbox" value="1" <% if n > 0 { %>checked <% } %>id="<%= field %>">
+          <% } else { %>
+          <input type="text" id="<%= field %>" name="<%= field %>" class="entry-count" value="<%= n %>">
+          <% } %>
+          <label class="mt-1 flex items-center justify-center" for="<%= field %>">
+          <% if menu.category == "Multi" { %>
+          <% for i, part in dance.name.split(" - ").to_array() { %><% if i > 0 { %> -<br><% } %><%= part.to_owned() %><% } %>
+          <% } else { %>
+          <%= dance.name %>
+          <% } %>
+          </label>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>

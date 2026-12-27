@@ -1,0 +1,98 @@
+#!/usr/bin/env ruby
+# Opens every form for a record that's there already and saves it as a browser would, with nothing
+# changed. Nothing in the event should be different afterwards, but for times.
+#
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, people, studios
+#
+# Works on copies. Build the server first: bin/build.
+require 'json'
+require 'net/http'
+require 'nokogiri'
+require 'socket'
+require 'tmpdir'
+
+# An entry with someone who only follows as its leader, or the other way about, is put right when it's saved.
+CROSSED = "EXISTS (SELECT 1 FROM people l, people f WHERE l.id = lead_id AND f.id = follow_id AND (l.role = 'Follower' OR f.role = 'Leader'))"
+KINDS = {
+  'entries' => [->(id, lead) { "/entries/#{id}/edit?primary=#{lead}" }, '#entry-form',
+    "SELECT id, CASE WHEN (SELECT type FROM people WHERE id = lead_id) = 'Student' THEN lead_id ELSE follow_id END FROM entries WHERE (lead_id <> 0 OR follow_id <> 0) AND NOT #{CROSSED}"],
+  'people' => [->(id, _) { "/people/#{id}/edit" }, '#person-form', "SELECT id, 0 FROM people WHERE id <> 0 AND studio_id IS NOT NULL"],
+  'studios' => [->(id, _) { "/studios/#{id}/edit" }, 'form.contents', 'SELECT id, 0 FROM studios WHERE id <> 0']
+}.freeze
+workers = 6
+args = ARGV.dup
+workers = args.slice!(args.index('--workers'), 2)[1].to_i if args.include?('--workers')
+kinds, databases = args.take_while { |a| a != '--' }, args.drop_while { |a| a != '--' }.drop(1)
+abort 'usage: bin/unchanged [--workers N] KIND... -- DATABASES' if kinds.empty? || databases.empty? || (kinds - KINDS.keys).any?
+server = File.join(__dir__, 'moon-river')
+
+def rows(db, query) = IO.popen(['sqlite3', '-readonly', '-json', db, query], err: File::NULL, &:read).then { |t| t.empty? ? [] : JSON.parse(t) }
+def everything(db)
+  rows(db, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").flat_map do |t|
+    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at')] }
+  end.to_h
+end
+
+# What a browser sends for a form as it's given.
+def sent(form)
+  form.css('input, select, textarea').flat_map do |f|
+    next [] if f['disabled'] || f['name'].to_s.empty? || %w[submit file].include?(f['type']) || (%w[checkbox radio].include?(f['type']) && !f['checked'])
+    value = case f.name
+            when 'select' then (option = f.at('option[selected]') || f.at('option')) or next []
+                               option['value'] || option.text
+            when 'textarea' then f.text.delete_prefix("\n")
+            else f['value'].to_s
+            end
+    [[f['name'], value]]
+  end
+end
+
+queue = Queue.new
+databases.each { |d| queue << d }
+queue.close
+lock = Mutex.new
+saved = refused = 0
+bad = []
+Dir.mktmpdir('unchanged') do |work|
+  Array.new(workers) do |n|
+    Thread.new do
+      while (original = queue.pop)
+        name = File.basename(original, '.sqlite3')
+        db = File.join(work, "#{name}.sqlite3")
+        system('sqlite3', '-readonly', original, ".backup '#{db}'", exception: true)
+        next if rows(db, 'SELECT use_category_scoring FROM categories LIMIT 1').empty? && rows(db, 'SELECT 1 AS x FROM categories').any? # an old schema
+        port = TCPServer.open('127.0.0.1', 0) { |s| s.addr[1] }
+        pid = spawn({ 'RAILS_DB_VOLUME' => work, 'RAILS_APP_DB' => name, 'PORT' => port.to_s }, server, '--no-login', chdir: work, %i[out err] => File.join(work, "#{name}.log"))
+        begin
+          100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
+          before = everything(db)
+          Net::HTTP.start('127.0.0.1', port, read_timeout: 30) do |http|
+            kinds.each do |kind|
+              path, form, which = KINDS[kind]
+              rows(db, which).map(&:values).each do |id, other|
+                page = http.get(path.(id, other), 'Host' => 'showcase.test')
+                (lock.synchronize { bad << "#{name}: #{path.(id, other)} is #{page.code}" }; next) if page.code != '200'
+                form_ = Nokogiri::HTML5(page.body, max_errors: 0).at(form)
+                said = http.post(form_['action'], URI.encode_www_form(sent(form_)), 'Host' => 'showcase.test', 'Content-Type' => 'application/x-www-form-urlencoded')
+                lock.synchronize { said.code == '302' ? saved += 1 : refused += 1 }
+              end
+            end
+          end
+          after = everything(db)
+          (before.keys | after.keys).each do |key|
+            next if before[key] == after[key]
+            was, now = before[key] || {}, after[key] || {}
+            what = (was.keys | now.keys).reject { |c| was[c] == now[c] }.to_h { |c| [c, [was[c], now[c]]] }
+            lock.synchronize { bad << "#{name}: #{key.join(' ')}#{' is new' if was.empty?}#{' is gone' if now.empty?} #{what.except('name').inspect unless was.empty? || now.empty?}" }
+          end
+        ensure
+          Process.kill('TERM', pid)
+          Process.wait(pid)
+        end
+      end
+    end
+  end.each(&:join)
+end
+puts bad.sort.first(ENV.fetch("SHOW", 60).to_i)
+puts "#{kinds.join(' ')}: #{saved} saved as they were, #{refused} refused; #{bad.length} changes nobody made"
+exit bad.empty? && saved.positive?

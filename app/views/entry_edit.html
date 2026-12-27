@@ -1,0 +1,52 @@
+<%! entry_edit(site : Site, f : EntryForm) %>
+<div class="mx-auto md:w-2/3 w-full">
+<h1 class="text-center font-bold text-4xl"><%= display_name(f.person.name) %></h1>
+
+<div>
+<%= f.form.open(action=f.id.map(id => site.entry_path(id)).unwrap_or(site.entries_path()), id="entry-form", patch=f.id is Some(_), data=[("controller", Some("check-number"))]) %>
+  <%= f.form.error_list("entry") %>
+
+<div class="mx-auto w-full mb-8 text-center">
+<%= entry_help(site, f) %>
+
+<% if f.next is Some(next) && next != "" { %>
+<%= f.form.hidden("next", next) %>
+<% } %>
+
+<%= entry_box(f) %>
+
+<% if f.agenda.is_empty() { %>
+<div class="bg-red-50 text-red-500 px-3 py-2 mb-4 font-medium rounded-lg mt-3">
+  No <u><a href="<%= site.categories_path() %>">agenda categories</a></u>
+  <% if is_professional(f.person) { %>
+  defined with <b class="text-black">Professionals only?</b> checked.
+  <% } %>
+  <p class="mt-4 text-black">Please update the agenda first and then return here.</p>
+</div>
+<% } %>
+
+<%= @web.tag("div", [("data-controller", if f.event.include_closed && f.event.include_open { Some("copy-entries") } else { None })]) %>
+<% for menu in f.menus() { %>
+<%= entry_dances(f, menu) %>
+<% } %>
+</div>
+</form>
+
+<div class="mx-auto grid grid-cols-3 gap-x-1">
+  <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" form="entry-form" <% if f.agenda.is_empty() { %>disabled <% } %>value="<%= if f.id is Some(_) { "Update Entry" } else { "Create Entry" } %>">
+  <% if f.id is Some(id) { %>
+  <% let primary = [("primary", f.person.id.to_string())] %>
+  <% let grey = "text-center btn-grey h-full my-0" %>
+  <% match f.heats { %>
+  <% Scratched => %>
+  <% out.put(site.up_button("Restore this entry", site.entry_path(id), "delete", class=grey, disabled=false, params=primary)) %>
+  <% Scheduled => %>
+  <% out.put(site.up_button("Scratch this entry", site.entry_path(id), "delete", class=grey, disabled=false, params=primary)) %>
+  <% Unscheduled => %>
+  <% out.put(site.up_button("Remove this entry", site.entry_path(id), "delete", class=grey, disabled=false, confirm="Are you sure?", params=primary)) %>
+  <% } %>
+  <% } %>
+  <a class="text-center ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.person_path(f.person.id) %>">Back to <%= downcase(f.person.type_.unwrap_or("")) %></a>
+</div>
+</div>
+</div>

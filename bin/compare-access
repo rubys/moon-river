@@ -76,7 +76,15 @@ peopled = [%w[GET /people], %w[GET /people/students], %w[GET /people/professiona
   %w[GET /people/staff], %w[GET /people/new], %w[GET /people/get_questions], %w[POST /people], %w[POST /people/type], %w[POST /people/package?type=Judge],
   *[person, other, staff].flat_map { |id| [['GET', "/people/#{id}"], ['GET', "/people/#{id}/edit"], ['PATCH', "/people/#{id}"], ['DELETE', "/people/#{id}"]] },
   *%w[toggle_present ballroom review_solos remove_option].map { |to| ['POST', "/people/#{staff}/#{to}"] }]
-routes = [*peopled, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
+# An entry with heats that are scheduled: removing it scratches them, and doing that again restores them.
+entered = [one[0], two[0]].filter_map do |studio|
+  run.(db, "SELECT e.id FROM entries e JOIN people l ON l.id = lead_id JOIN people f ON f.id = follow_id WHERE l.studio_id = #{studio} AND f.studio_id = #{studio} AND l.id <> 0 AND f.id <> 0
+    AND (SELECT min(number) FROM heats WHERE entry_id = e.id) > 0 ORDER BY e.id LIMIT 1").dig(0, 0)
+end
+abort 'needs entries in both studios' unless entered.length == 2
+entries = [%w[GET /entries/couples], ['GET', "/entries/new?primary=#{person}"], ['GET', "/entries/new?primary=#{other}"], %w[POST /entries],
+  *entered.flat_map { |id| [['GET', "/entries/#{id}"], ['GET', "/entries/#{id}/edit"], ['PATCH', "/entries/#{id}"], ['DELETE', "/entries/#{id}"]] }]
+routes = [*peopled, *entries, %w[GET /public/counter], %w[GET /event/counter], %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

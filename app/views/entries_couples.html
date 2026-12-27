@@ -1,0 +1,42 @@
+<%! entries_couples(site : Site, page : Page, entries : Array[CoupleEntry]) %>
+<div class="mx-auto md:w-2/3 w-full">
+<div class="mx-auto">
+<%= notice(page) %>
+
+<div class="flex justify-between items-center">
+<h1 class="mx-auto font-bold text-4xl mb-4">Couple Entries</h1>
+</div>
+
+<table>
+  <thead>
+    <th class="row-head">Leader</th>
+    <th class="row-head">Follower</th>
+    <th class="row-head">Instructor</th>
+    <th class="row-head">Level</th>
+    <th class="row-head">Age</th>
+  </thead>
+<% for e in entries { %>
+  <tr class="group">
+    <td class="row"><a href="<%= site.person_path(e.lead.id) %>"><%= e.lead.name %></a></td>
+    <td class="row"><a href="<%= site.person_path(e.follow.id) %>"><%= e.follow.name %></a></td>
+    <td class="row"><% if e.instructor is Some(i) { %><a href="<%= site.person_path(i.id) %>"><%= i.name %></a><% } %></td>
+    <td class="row"><%= e.level %></td>
+    <td class="row"><%= e.age %></td>
+    <td>
+    <form method="get" action="<%= site.entry_path(e.entry.id) %>/edit">
+    <input type="hidden" name="primary" value="<%= e.lead.id %>">
+    <input type="hidden" name="next" value="<%= site.couples_entries_path() %>">
+    <button type="submit" class='group-hover:inline hidden x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
+    </form>
+  </tr>
+<% } %>
+</table>
+
+<div class="mt-4 flex justify-between items-center">
+<div class="mx-auto">
+<a class="btn-green" href="<%= site.people_path(list="couples") %>">Couples</a>
+<a class="btn-green" href="<%= site.root_path() %>">Back to Event</a>
+</div>
+</div>
+</div>
+</div>

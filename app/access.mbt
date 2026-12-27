@@ -56,6 +56,13 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     ("GET", ["people", id]) => of(id, 25L)
     ("GET", ["people", id, "edit"])
     | ("PATCH" | "PUT" | "DELETE", ["people", id]) => of(id, 50L)
+    ("GET", ["entries", "new"]) | ("POST", ["entries"]) =>
+      Owners(None, trust=50)
+    ("GET", ["entries", id, "edit"])
+    | ("PATCH" | "PUT" | "DELETE", ["entries", id]) => {
+      let entry : @rows.Entry = find(self.db, id_of(id))
+      Owners(self.entry_studio(entry), trust=50)
+    }
     _ => Staff
   }
 }

@@ -13,14 +13,18 @@ pub(all) struct FieldError {
 }
 
 ///|
-/// "Name can't be blank".
+/// "Name can't be blank". One about nothing in particular is for `base`.
 pub fn FieldError::full(self : FieldError) -> String {
+  if self.field == "base" {
+    return self.message
+  }
   "\{humanize(self.field)} \{self.message}"
 }
 
 ///|
-/// `heat_cost` as "Heat cost".
+/// `heat_cost` as "Heat cost", and `studio_id` as "Studio".
 pub fn humanize(name : String) -> String {
+  let name = name.strip_suffix("_id").map(n => n.to_owned()).unwrap_or(name)
   let words = name.replace_all(old="_", new=" ").to_lower()
   if words == "" {
     ""
@@ -190,14 +194,23 @@ pub fn Form::check_box(
 
 ///|
 /// A field that isn't shown.
-pub fn Form::hidden(self : Form, field : String, value : String) -> Html {
-  tag("input", [
-    ("value", Some(value)),
-    ("autocomplete", Some("off")),
-    ("type", Some("hidden")),
-    ("name", self.name(field)),
-    ("id", self.id(field)),
-  ])
+pub fn Form::hidden(
+  self : Form,
+  field : String,
+  value : String,
+  data~ : Array[(String, String)] = [],
+) -> Html {
+  tag(
+    "input",
+    [
+      ..data.map(d => ("data-\{d.0}", Some(d.1))),
+      ("value", Some(value)),
+      ("autocomplete", Some("off")),
+      ("type", Some("hidden")),
+      ("name", self.name(field)),
+      ("id", self.id(field)),
+    ],
+  )
 }
 
 ///|
@@ -289,13 +302,17 @@ pub fn Form::select(
   value : String?,
   blank~ : String? = Some(""),
   class~ : String = FIELD,
+  title? : String,
   data~ : Array[(String, String)] = [],
+  disabled~ : Bool = false,
 ) -> Html {
   self.marked(
     field,
     element(
       "select",
       [
+        ("title", title),
+        flag("disabled", disabled),
         ..data.map(d => ("data-\{d.0}", Some(d.1))),
         ("class", Some(class)),
         ("name", self.name(field)),
