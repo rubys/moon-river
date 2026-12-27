@@ -1,0 +1,128 @@
+<%! person_form(site : Site, f : PersonForm) %>
+<% let form = f.form %>
+<% let person = f.person %>
+<% let wide = "mx-auto block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
+<%= form.open(action=f.id.map(id => site.person_path(id)).unwrap_or(site.people_path()), id="person-form", patch=f.id is Some(_), data=[
+  ("controller", Some("person person-questions")),
+  ("person-questions-person-id-value", number_text_of(f.id)),
+  ("person-questions-url-value", Some(site.people_path(list="get_questions"))),
+  ("id", Some(number_text_of(f.id).unwrap_or("null")))]) %>
+  <%= form.error_list("person") %>
+
+  <% if f.twice() { %>
+  <div>
+    <ul class="info-box block">
+      <li>
+        <b>Tip</b>: You can enable instructors to dance with students from different studios by pairing the studios.
+        Edit the <a class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium" href="<%= site.edit_studio_path(person.studio_id.unwrap_or(0)) %>"><%= f.studio_name() %></a> studio
+        <% if f.namesake is Some(studio) { %>
+        and select <%= studio %> from the "pair" dropdown.
+        <% } %>
+      </li>
+    </ul>
+  </div>
+  <% } %>
+
+  <% if f.source == Some("settings") { %>
+  <input type="hidden" name="source" value="settings">
+  <% } %>
+
+  <% if f.return_to is Some(page) { %>
+  <input type="hidden" name="return_to" value="<%= page %>">
+  <% } %>
+
+  <% if f.id is Some(_) && person.type_ is Some("Student" | "Professional") { %>
+  <div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li class="text-red-600 font-bold">Removing a person will delete any heats and scores that have been entered for that individual.
+  </ul>
+  </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("name") %>
+    <%= form.text_field("name", f.name, placeholder="last, first") %>
+  </div>
+
+  <% if person.studio_id is Some(studio) { %>
+  <div class="my-5">
+    <%= form.label("studio_id", text="Studio") %>
+    <%= form.select("studio_id", f.studios, Some(studio.to_string()), blank=None, data=[("person-target", "studio")]) %>
+  </div>
+  <% } else { %>
+  <input type="hidden" name="person[studio_id]" value="0" data-person-target="studio">
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("type") %>
+    <%= form.select("type", f.types, person.type_, blank=None, data=[("person-target", "type"), ("action", "person#setType"), ("url", site.people_path(list="type"))]) %>
+  </div>
+
+  <% if f.event.independent_instructors { %>
+  <div class="my-5" data-person-target="independent">
+    <%= form.label("independent") %>
+    <%= form.check_box("independent", checked=person.independent, class="entry-count block h-10") %>
+  </div>
+  <% } %>
+
+  <div class="my-5" data-person-target="level">
+    <%= form.label("level_id", text="Level") %>
+    <%= form.select("level_id", f.levels, number_text_of(person.level_id), blank=None) %>
+  </div>
+
+  <% if f.event.track_ages { %>
+  <div class="my-5" data-person-target="age">
+    <%= form.label("category", text="Age") %>
+    <%= form.select("age_id", f.ages, number_text_of(person.age_id), blank=None) %>
+  </div>
+  <% } %>
+
+  <div class="my-5" data-person-target="role">
+    <%= form.label("role") %>
+    <%= form.select("role", same(["Follower", "Leader", "Both"]), person.role, blank=None, data=[("action", "person#setRole")]) %>
+  </div>
+
+  <div class="my-5" data-person-target="back">
+    <%= form.label("back", text="Back Number") %>
+    <%= form.number_field("back", f.back, whole=true) %>
+  </div>
+
+  <div class="my-5" data-person-target="exclude">
+    <%= form.label("exclude_id", text="Avoid scheduling the same time as") %>
+    <%= form.select("exclude_id", f.others, number_text_of(person.exclude_id), class=wide) %>
+  </div>
+
+  <% if f.billed() { %>
+  <div class="my-5" data-person-target="invoice_to">
+    <%= form.label("invoice_to_id", text="Invoice to") %>
+    <%= form.select("invoice_to_id", f.payers, number_text_of(person.invoice_to_id), class=wide) %>
+  </div>
+  <% } %>
+
+  <% if f.timed() { %>
+  <% let (direction, day, time) = f.available %>
+  <% let box = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
+  <div class="my-5" data-person-target="availability" data-controller="date-range">
+    <%= form.label("availability") %>
+    <div class="grid grid-cols-3 gap-4">
+      <%= @web.select_tag("avail_direction", [("*", "entire event"), ("<", "before"), (">", "after")], direction, class="col-span-3 min-w-36 \{box}") %>
+      <%= @web.select_tag("avail_date", same(f.days), day, class="text-center min-w-36 \{box}") %>
+      <input type="time" id="avail_time" name="avail_time" value="<%= time %>" class="block col-span-2 text-center shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full">
+    </div>
+  </div>
+  <% } %>
+
+  <% if f.tables is Some(tables) { %>
+  <div class="my-5" data-person-target="table">
+    <%= form.label("table_id", text="Table") %>
+    <%= form.select("table_id", tables, number_text_of(person.table_id), blank=Some("No table assigned")) %>
+  </div>
+  <% } %>
+
+  <%= person_package(site, f.packages, person) %>
+  <%= person_options(f.options) %>
+  <div class="my-5" id="questions-section" data-person-questions-target="questionsContainer">
+    <%= person_asked(form, f.questions) %>
+  </div>
+</form>

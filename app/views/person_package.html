@@ -1,0 +1,10 @@
+<%! person_package(site : Site, packages : Array[(String, String)], person : @rows.Person) %>
+<%= @web.tag("div", [("class", if packages.is_empty() { None } else { Some("my-5") }), ("id", Some("package-select"))]) %>
+<% if !packages.is_empty() { %>
+  <label for="person_package_id">Package</label>
+  <%= @web.select_tag("person[package_id]", packages, Some(number_text_of(person.package_id).unwrap_or("")),
+    class="mx-auto block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full",
+    data=[("person-target", "package"), ("person-questions-target", "packageSelect"), ("action", "person#setPackage person-questions#packageChanged"),
+      ("url", site.people_path(list="package"))]) %>
+<% } %>
+</div>

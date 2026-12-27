@@ -1,0 +1,30 @@
+<%! person_asked(form : @web.Form, questions : Array[Asked]) %>
+<% if !questions.is_empty() { %>
+  <h3 class="font-bold text-xl mb-4">Questions</h3>
+
+  <% for i, asked in questions { %>
+    <% let one : @web.Form = { model: "\{form.model}[answers_attributes][\{i}]", errors: [], } %>
+    <% let given = asked.answer.bind(a => a.answer_value) %>
+    <div class="my-4">
+      <%= one.hidden("question_id", asked.question.id.to_string()) %>
+
+      <% if asked.question.question_type == "radio" { %>
+        <div class="space-y-2">
+          <label class="block font-medium mb-2"><%= asked.question.question_text %></label>
+          <% for choice in asked.choices { %>
+            <label class="flex items-center">
+              <%= one.radio_button("answer_value", choice, checked=given == Some(choice), class="mr-2") %>
+              <%= choice %>
+            </label>
+          <% } %>
+        </div>
+      <% } else { %>
+        <%= one.label("answer_value", text=asked.question.question_text, class="block font-medium mb-2") %>
+        <%= one.text_area("answer_value", given, rows=3, placeholder="Enter your answer...") %>
+      <% } %>
+      <% if asked.answer is Some(answer) { %>
+      <%= one.hidden("id", answer.id.to_string()) %>
+      <% } %>
+    </div>
+  <% } %>
+<% } %>

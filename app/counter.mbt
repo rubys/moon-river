@@ -116,13 +116,17 @@ fn Site::start_heat(self : Site, heat : String?) -> Answer raise {
   })
   {
     response: { status: 204, headers: [], body: "", file: None, },
-    broadcasts: [
-      {
-        stream: "current-heat-\{self.name}",
-        action: "replace",
-        target: "current-heat",
-        content: self.current_heat(event),
-      },
-    ],
+    broadcasts: [self.counter_update(event)],
+  }
+}
+
+///|
+/// Tells the counter, and everything else that shows the heat being danced, what it is now.
+fn Site::counter_update(self : Site, event : @rows.Event) -> Broadcast raise {
+  {
+    stream: "current-heat-\{self.name}",
+    action: "replace",
+    target: "current-heat",
+    content: self.current_heat(event),
   }
 }

@@ -66,8 +66,8 @@ class Area
     abort "#{db}: #{said}" unless $?.success? || said.include?('no such column')
   end
   # As a page's script sends it, which takes any kind of answer unless it says.
-  def json(path, differs: nil, meth: 'POST', accept: '*/*', **fields)
-    requests << { differs: differs, meth: meth, path: path, body: JSON.generate(fields), type: 'application/json', accept: accept, keep: true }
+  def json(path, differs: nil, except: nil, meth: 'POST', accept: '*/*', **fields)
+    requests << { differs: differs, except: except, meth: meth, path: path, body: JSON.generate(fields), type: 'application/json', accept: accept, keep: true }
   end
   # `differs`: why this answer's page isn't Rails', when it's meant not to be. The rest still is.
   # `except`: which of its redirect and notice are meant to differ.
@@ -246,7 +246,7 @@ check = lambda do |run|
     next if problems.empty?
     counts[:different] += 1
     puts "#{run[:name]}: #{problems.length} difference(s)"
-    problems.first(4).each do |i, q, what, a, b|
+    problems.first(8).each do |i, q, what, a, b|
       stem = File.join(work, "#{run[:name]}-#{i}")
       if a.is_a?(Array) && what != 'live updates'
         File.write("#{stem}.rails", a.join("\n") + "\n")

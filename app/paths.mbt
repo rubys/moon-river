@@ -228,3 +228,14 @@ fn Site::backs_path(self : Site) -> String {
 fn Site::couples_entries_path(self : Site) -> String {
   "\{self.root}/entries/couples"
 }
+
+///|
+fn Site::edit_person_path(self : Site, id : Int64) -> String {
+  "\{self.root}/people/\{id}/edit"
+}
+
+///|
+/// The event's settings, open at its staff.
+fn Site::staff_settings_path(self : Site) -> String {
+  "\{self.root}/event/settings?tab=Staff"
+}

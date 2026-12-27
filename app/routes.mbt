@@ -178,6 +178,20 @@ fn Site::route(
       self.people_with(page, id_of(id), get("sort")).answer(self)
     ("GET", ["people", "backs"]) => self.backs_page(page).answer(self)
     ("POST", ["people", "backs"]) => self.assign_backs(request.params)
+    ("POST", ["people", "type"]) =>
+      self.person_parts(request.params, type_only=true)
+    ("POST", ["people", "package"]) =>
+      self.person_parts(request.params, type_only=false)
+    ("GET", ["people", "get_questions"]) =>
+      self.person_questions(request.params)
+    ("GET", ["people", "new"]) =>
+      self.person_new(page, get("studio"), get("source")).answer(self)
+    ("POST", ["people"]) => self.person_create(page, request.params)
+    ("GET", ["people", id, "edit"]) =>
+      self.person_edit(page, id_of(id), get("return_to")).answer(self)
+    ("PATCH" | "PUT", ["people", id]) =>
+      self.person_update(page, id_of(id), request)
+    ("DELETE", ["people", id]) => self.person_destroy(id_of(id))
     ("POST", ["people", id, "remove_option"]) =>
       self.remove_option(id_of(id), get("option"))
     ("POST", ["people", id, "toggle_present"]) =>

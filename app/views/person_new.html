@@ -1,0 +1,11 @@
+<%! person_new(site : Site, f : PersonForm) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl"><%= if f.person.studio_id is Some(_) { "New Participant/Guest" } else { "New Event Staff Member" } %></h1>
+
+  <%= person_form(site, f) %>
+
+  <div class="mx-auto flex">
+    <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="person-form" value="Create Person">
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.people_path() %>">Back to people</a>
+  </div>
+</div>

@@ -72,6 +72,32 @@ pub fn Fields::text(self : Fields, name : String) -> String? {
 }
 
 ///|
+/// The fields one level down: `person[options]` of `person`.
+pub fn Fields::under(self : Fields, name : String) -> Fields {
+  { params: self.params, model: "\{self.model}[\{name}]", }
+}
+
+///|
+/// What the fields one level down are called, in the order they came: 0 and 1 of
+/// `person[answers][0][id]` and `person[answers][1][id]`.
+pub fn Fields::keys(self : Fields) -> Array[String] {
+  let prefix = "\{self.model}["
+  let seen : Map[String, Unit] = Map([])
+  for f in self.params.fields {
+    if f.0.strip_prefix(prefix) is Some(rest) {
+      seen[cut(rest.to_owned(), "]").0] = ()
+    }
+  }
+  seen.keys().to_array()
+}
+
+///|
+/// Every value of a list, `option_ids[]`.
+pub fn Params::all(self : Params, name : String) -> Array[String] {
+  self.fields.filter(f => f.0 == "\{name}[]").map(f => f.1)
+}
+
+///|
 pub fn Fields::file(self : Fields, name : String) -> Upload? {
   self.params.file("\{self.model}[\{name}]")
 }
@@ -318,8 +344,8 @@ pub fn parse_multipart(
 }
 
 ///|
-/// The fields of a JSON object, as text. Those that are null are left out, and so are lists and
-/// objects: no page sends any.
+/// The fields of a JSON object, as text, and those of objects in it as a form names them:
+/// `person[exclude_id]`. Those that are null are left out, and so are lists: no page sends any.
 fn parse_json(body : Bytes) -> Array[(String, String)] raise BadRequest {
   // A script that only asks for something again says it's sending JSON, and sends nothing.
   if body.is_empty() {
@@ -328,19 +354,30 @@ fn parse_json(body : Bytes) -> Array[(String, String)] raise BadRequest {
   let parsed = @json.parse(@utf8.decode_lossy(body)) catch {
     _ => raise BadRequest("the JSON can't be read")
   }
-  guard parsed is Object(fields) else { return [] }
-  fields
-  .iter()
-  .filter_map(f => {
-    match f.1 {
-      String(text) => Some((f.0, text))
+  let out = []
+  if parsed is Object(fields) {
+    json_fields(fields, name => name, out)
+  }
+  out
+}
+
+///|
+fn json_fields(
+  fields : Map[String, Json],
+  called : (String) -> String,
+  out : Array[(String, String)],
+) -> Unit {
+  for name, value in fields {
+    let name = called(name)
+    match value {
+      String(text) => out.push((name, text))
       Number(n, ..) if n == n.floor() && n.abs() < 1.0e15 =>
-        Some((f.0, n.to_int64().to_string()))
-      Number(n, ..) => Some((f.0, n.to_string()))
-      True => Some((f.0, "true"))
-      False => Some((f.0, "false"))
-      _ => None
+        out.push((name, n.to_int64().to_string()))
+      Number(n, ..) => out.push((name, n.to_string()))
+      True => out.push((name, "true"))
+      False => out.push((name, "false"))
+      Object(inner) => json_fields(inner, key => "\{name}[\{key}]", out)
+      _ => ()
     }
-  })
-  .to_array()
+  }
 }

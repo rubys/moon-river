@@ -45,7 +45,7 @@ fn Form::name(self : Form, field : String) -> String? {
 
 ///|
 fn Form::id(self : Form, field : String) -> String? {
-  Some("\{self.model}_\{field}")
+  Some(id_for("\{self.model}[\{field}]"))
 }
 
 ///|
@@ -56,16 +56,21 @@ pub fn Form::open(
   id~ : String,
   patch~ : Bool,
   multipart~ : Bool = false,
+  data~ : Array[(String, String?)] = [],
 ) -> Html {
   ignore(self)
-  let start = tag("form", [
-    ("class", Some("contents")),
-    ("id", Some(id)),
-    ("enctype", if multipart { Some("multipart/form-data") } else { None }),
-    ("action", Some(action)),
-    ("accept-charset", Some("UTF-8")),
-    ("method", Some("post")),
-  ])
+  let start = tag(
+    "form",
+    [
+      ..data.map(d => ("data-\{d.0}", d.1)),
+      ("class", Some("contents")),
+      ("id", Some(id)),
+      ("enctype", if multipart { Some("multipart/form-data") } else { None }),
+      ("action", Some(action)),
+      ("accept-charset", Some("UTF-8")),
+      ("method", Some("post")),
+    ],
+  )
   if patch {
     Html::raw(start.text() + hidden("_method", "patch").text())
   } else {
@@ -84,12 +89,17 @@ pub fn hidden(name : String, value : String) -> Html {
 }
 
 ///|
-pub fn Form::label(self : Form, field : String, text? : String) -> Html {
+pub fn Form::label(
+  self : Form,
+  field : String,
+  text? : String,
+  class? : String,
+) -> Html {
   self.marked(
     field,
     element(
       "label",
-      [("for", self.id(field))],
+      [("class", class), ("for", self.id(field))],
       escaped(text.unwrap_or(humanize(field))),
     ),
   )
@@ -99,10 +109,16 @@ pub fn Form::label(self : Form, field : String, text? : String) -> Html {
 const FIELD = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full"
 
 ///|
-pub fn Form::text_field(self : Form, field : String, value : String?) -> Html {
+pub fn Form::text_field(
+  self : Form,
+  field : String,
+  value : String?,
+  placeholder? : String,
+) -> Html {
   self.marked(
     field,
     tag("input", [
+      ("placeholder", placeholder),
       ("class", Some(FIELD)),
       ("type", Some("text")),
       ("value", value),
@@ -113,11 +129,17 @@ pub fn Form::text_field(self : Form, field : String, value : String?) -> Html {
 }
 
 ///|
-pub fn Form::number_field(self : Form, field : String, value : String?) -> Html {
+/// `whole`: only whole numbers, rather than any.
+pub fn Form::number_field(
+  self : Form,
+  field : String,
+  value : String?,
+  whole~ : Bool = false,
+) -> Html {
   self.marked(
     field,
     tag("input", [
-      ("step", Some("any")),
+      ("step", if whole { None } else { Some("any") }),
       ("value", value),
       ("class", Some(FIELD)),
       ("type", Some("number")),
@@ -167,15 +189,84 @@ pub fn Form::check_box(
 }
 
 ///|
-/// A menu with a blank choice first. `options` are values and what's shown for them.
-pub fn Form::select(
+/// A field that isn't shown.
+pub fn Form::hidden(self : Form, field : String, value : String) -> Html {
+  tag("input", [
+    ("value", Some(value)),
+    ("autocomplete", Some("off")),
+    ("type", Some("hidden")),
+    ("name", self.name(field)),
+    ("id", self.id(field)),
+  ])
+}
+
+///|
+pub fn Form::radio_button(
   self : Form,
   field : String,
+  value : String,
+  checked~ : Bool,
+  class~ : String,
+) -> Html {
+  // Its id ends with its value: spaces and dots as _, and only what's a letter in some language,
+  // a digit, - or _ besides.
+  let of_value = String::from_iter(
+    value
+    .to_lower()
+    .iter()
+    .map(c => if is_space(c) || c == '.' { '_' } else { c })
+    .filter(c => c is ('a'..<='z' | '0'..<='9' | '-' | '_') || c >= '\u{c0}'),
+  )
+  tag("input", [
+    flag("checked", checked),
+    ("class", Some(class)),
+    ("type", Some("radio")),
+    ("value", Some(value)),
+    ("name", self.name(field)),
+    ("id", self.id(field).map(id => "\{id}_\{of_value}")),
+  ])
+}
+
+///|
+pub fn Form::text_area(
+  self : Form,
+  field : String,
+  value : String?,
+  rows~ : Int32,
+  placeholder~ : String,
+) -> Html {
+  self.marked(
+    field,
+    element(
+      "textarea",
+      [
+        ("rows", Some(rows.to_string())),
+        ("placeholder", Some(placeholder)),
+        ("class", Some(FIELD)),
+        ("name", self.name(field)),
+        ("id", self.id(field)),
+      ],
+      // Browsers drop a line break that comes first.
+      Html::raw("\n\{escape(value.unwrap_or(""))}"),
+    ),
+  )
+}
+
+///|
+/// A menu's choices: values and what's shown for them. `blank`: what a first, empty choice says, if
+/// there's to be one.
+pub fn choices(
   options : Array[(String, String)],
   value : String?,
+  blank? : String,
 ) -> Html {
   let out = Out::new()
-  out.raw("<option value=\"\" label=\" \"></option>")
+  match blank {
+    Some("") => out.raw("<option value=\"\" label=\" \"></option>")
+    Some(text) =>
+      out.put(element("option", [("value", Some(""))], escaped(text)))
+    None => ()
+  }
   for o in options {
     out.put(
       element(
@@ -185,17 +276,71 @@ pub fn Form::select(
       ),
     )
   }
+  out.html()
+}
+
+///|
+/// A menu of `options`, which are values and what's shown for them. `blank`: what a first, empty
+/// choice says, or None to have to choose.
+pub fn Form::select(
+  self : Form,
+  field : String,
+  options : Array[(String, String)],
+  value : String?,
+  blank~ : String? = Some(""),
+  class~ : String = FIELD,
+  data~ : Array[(String, String)] = [],
+) -> Html {
   self.marked(
     field,
     element(
       "select",
       [
-        ("class", Some(FIELD)),
+        ..data.map(d => ("data-\{d.0}", Some(d.1))),
+        ("class", Some(class)),
         ("name", self.name(field)),
         ("id", self.id(field)),
       ],
-      out.html(),
+      choices(options, value, blank?),
     ),
+  )
+}
+
+///|
+/// The id Rails gives a field by its name: `person[options][3]` as person_options_3.
+pub fn id_for(name : String) -> String {
+  String::from_iter(
+    name
+    .iter()
+    .filter(c => c != ']')
+    .map(c => {
+      match c {
+        'a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-' | ':' | '.' => c
+        _ => '_'
+      }
+    }),
+  )
+}
+
+///|
+/// Rails' `select_tag`: a menu that isn't one of a record's fields.
+pub fn select_tag(
+  name : String,
+  options : Array[(String, String)],
+  value : String?,
+  class~ : String,
+  blank? : String,
+  data~ : Array[(String, String)] = [],
+) -> Html {
+  element(
+    "select",
+    [
+      ("name", Some(name)),
+      ("id", Some(id_for(name))),
+      ("class", Some(class)),
+      ..data.map(d => ("data-\{d.0}", Some(d.1))),
+    ],
+    choices(options, value, blank?),
   )
 }
 

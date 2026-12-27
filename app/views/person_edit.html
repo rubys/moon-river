@@ -1,0 +1,27 @@
+<%! person_edit(site : Site, id : Int64, f : PersonForm, removal : Removal) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl">Editing person</h1>
+
+  <%= person_form(site, f) %>
+
+  <div class="mx-auto flex">
+    <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="person-form" value="Update Person">
+
+    <% match removal { %>
+    <% Remove(can~) => %>
+    <% out.put(site.up_button("Remove this person", site.person_path(id), "delete", class="btn-grey my-0", disabled=!can, confirm="Are you sure?")) %>
+    <% Restore => %>
+    <% out.put(site.up_button("Un-scratch Heats", site.person_path(id), "delete", class="btn-grey my-0", disabled=false)) %>
+    <% Scratch => %>
+    <% out.put(site.up_button("Scratch Heats", site.person_path(id), "delete", class="btn-grey my-0", disabled=false, confirm="Are you sure?")) %>
+    <% } %>
+
+    <% if f.return_to is Some(page) { %>
+    <a class="btn-green my-0" href="<%= page %>">Back to Table</a>
+    <% } else if f.person.studio_id is Some(studio) { %>
+    <a class="btn-green my-0" href="<%= site.studio_path(studio) %>">Back to Studio</a>
+    <% } else { %>
+    <a class="btn-green my-0" href="<%= site.studio_path(0) %>">Back to Event Staff</a>
+    <% } %>
+  </div>
+</div>

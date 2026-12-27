@@ -99,3 +99,45 @@ fn day_text(year : Int32, month : Int32, day : Int32) -> String? {
   let two = n => if n < 10 { "0\{n}" } else { "\{n}" }
   Some("\{year}-\{two(month)}-\{two(day)}")
 }
+
+///|
+/// The days of an event, as 2025-03-07. A date without a year has none.
+fn days_of(date : String) -> Array[String] {
+  if blank(Some(date)) {
+    return []
+  }
+  let (from, to) = @web.cut(date, " - ")
+  guard to is Some(to) &&
+    from.length() == 10 &&
+    to.length() == 10 &&
+    first_day(from) == Some(from) &&
+    first_day(to) == Some(to) else {
+    return first_day(date).map(day => [day]).unwrap_or([])
+  }
+  let list = []
+  let mut day = from
+  // No event is this long: a mistyped year shouldn't fill the page.
+  while day.lexical_compare(to) <= 0 && list.length() < 60 {
+    list.push(day)
+    day = next_day(day)
+  }
+  list
+}
+
+///|
+fn next_day(day : String) -> String {
+  guard day.split("-").map(p => @web.cast_int(p.to_owned())).to_array()
+    is [Some(y), Some(m), Some(d)] else {
+    return day
+  }
+  let (y, m, d) = (y.to_int(), m.to_int(), d.to_int())
+  match day_text(y, m, d + 1) {
+    Some(next) => next
+    None =>
+      if m == 12 {
+        "\{y + 1}-01-01"
+      } else {
+        day_text(y, m + 1, 1).unwrap_or(day)
+      }
+  }
+}

@@ -1,0 +1,47 @@
+<%! person_options(options : Array[OfferedOption]) %>
+<%= @web.tag("div", [("class", if options.is_empty() { None } else { Some("my-5") }), ("data-controller", Some("check-number")), ("id", Some("options-select"))]) %>
+<% if !options.is_empty() { %>
+  <label for="person_options">Options</label>
+  <style>
+    /* Hide table dropdown by default */
+    .option-table-dropdown {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    
+    /* Show table dropdown when checkbox is checked */
+    .option-checkbox:checked ~ .option-table-dropdown {
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    /* For package options (always checked), always show dropdown */
+    .option-checkbox:disabled:checked ~ .option-table-dropdown {
+      opacity: 1;
+      visibility: visible;
+    }
+  </style>
+  <ul class="mb-8">
+  <% for option in options { %>
+  <li class="flex items-center gap-2">
+    <% let field = "person[options][\{option.id}]" %>
+    <% if option.included { %>
+    <input type="checkbox" name="<%= field %>" id="<%= @web.id_for(field) %>" value="1" class="option-checkbox entry-count h-10 opacity-70" disabled="disabled" checked="checked">
+    <% } else if option.count <= 1 { %>
+    <input name="<%= field %>" type="hidden" value="0" autocomplete="off">
+    <%= @web.tag("input", [("type", Some("checkbox")), ("name", Some(field)), ("id", Some(@web.id_for(field))), ("value", Some("1")), ("class", Some("option-checkbox entry-count h-10")),
+      ("data-person-questions-target", Some("optionCheckbox")), ("data-action", Some("change->person-questions#optionChanged")), @web.flag("checked", option.count > 0)]) %>
+    <% } else { %>
+    <input type="text" id="<%= field %>" name="<%= field %>" class="entry-count" value="<%= option.count %>">
+    <% } %>
+    <span class="flex-grow"><%= option.name %></span>
+    <% if !option.tables.is_empty() { %>
+      <%= @web.select_tag("person[option_tables][\{option.id}]", option.tables, number_text_of(option.table), blank="No table assigned",
+          class="option-table-dropdown ml-4 w-64 shadow rounded-md border border-gray-200 outline-none px-3 py-2") %>
+    <% } %>
+  </li>
+  <% } %>
+  </ul>
+<% } %>
+</div>
