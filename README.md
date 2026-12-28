@@ -218,7 +218,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-The form for a heat, fixed in a copy of showcase, not yet in showcase itself. Saving it untouched changed two thirds of the heats that were tried, in all live events:
+The form for a heat, fixed in showcase (6c8a9fd9 to 2f556133). Saving it untouched changed two thirds of the heats that were tried, in all live events:
 
 - It took the heat off the schedule if the agenda was open, or if the form was opened from the student's page, and restored it if it was scratched.
 - It changed the age where ages aren't asked for, the judge it was assigned to if they aren't there, a level that isn't offered, and which dance of the same name it was, and so its place on the agenda.
