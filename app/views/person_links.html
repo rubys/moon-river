@@ -30,7 +30,7 @@
   <% } %>
   <% if p.person.invoice_to_id is None { %>
   <% let invoice = if p.kind() == "Student" { "invoice" } else { "instructor_invoice" } %>
-  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/\{invoice}", tagged=true) %>">Invoice</a>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/\{invoice}", tagged=true, typst=true) %>">Invoice</a>
   <a class="btn-green" href="<%= site.payments_path(id) %>">Payments</a>
   <% } %>
   <% if p.scored() { %>

@@ -28,7 +28,8 @@ fn Site::unpair_studio_path(self : Site, id : Int64) -> String {
 ///|
 /// A printed page of a studio's: `heats`, `invoice`, `student-invoices` or `scores`.
 fn Site::studio_pdf_path(self : Site, id : Int64, page : String) -> String {
-  self.pdf_path("/studios/\{id}/\{page}", tagged=true)
+  let typst = page is ("invoice" | "student-invoices")
+  self.pdf_path("/studios/\{id}/\{page}", tagged=true, typst~)
 }
 
 ///|
@@ -299,14 +300,21 @@ fn Site::staff_settings_path(self : Site) -> String {
 ///|
 /// A page to print. `query`: by name, as Rails has them in order. `tagged`: with
 /// the tags that screen readers use, for what's likely to be read on a screen.
+/// `typst`: made by Typst, for what has a template in showcase's app/typst.
 fn Site::pdf_path(
   self : Site,
   path : String,
   query~ : Array[(String, String?)] = [],
   tagged~ : Bool = false,
+  typst~ : Bool = false,
 ) -> String {
-  let tags = if tagged { Some("true") } else { None }
-  let query = [("papersize", self.papersize), ("tagged", tags), ..query]
+  let flag = on => if on { Some("true") } else { None }
+  let query = [
+    ("papersize", self.papersize),
+    ("tagged", flag(tagged)),
+    ("typst", flag(typst)),
+    ..query,
+  ]
   query.sort_by((a, b) => a.0.lexical_compare(b.0))
   "\{self.root}\{path}.pdf\{query_text(query)}"
 }
