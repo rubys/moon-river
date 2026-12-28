@@ -324,7 +324,7 @@ fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise 
     None =>
       {
         response: { status: 204, headers: [], body: "", file: None, keep: [],
-    print: [], },
+    print: [], sent: [], instead: "", },
         broadcasts: [],
       }
   }

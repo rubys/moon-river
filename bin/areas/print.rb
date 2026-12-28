@@ -31,3 +31,21 @@ get '/studios/invoices.typst'
 (everybody.sample(4, random: rng) + ids('SELECT person_id FROM payments UNION SELECT invoice_to_id FROM people WHERE invoice_to_id IS NOT NULL').sample(4, random: rng)).uniq.each { |id| get "/people/#{id}/invoice.typst" }
 ids("SELECT id FROM people WHERE type = 'Professional' ORDER BY id").sample(4, random: rng).each { |id| get "/people/#{id}/instructor_invoice.typst" }
 end
+
+# Certificates: the form, its menu of students, and what's made from what's uploaded.
+upload = lambda do |file: '%PDF-1.7 made up', type: 'application/pdf', path: '/people/certificates.typst', **fields|
+  parts = fields.map { |name, value| "--edge\r\nContent-Disposition: form-data; name=\"#{name}\"\r\n\r\n#{value}\r\n" }
+  parts << "--edge\r\nContent-Disposition: form-data; name=\"template\"; filename=\"a.pdf\"\r\nContent-Type: #{type}\r\n\r\n#{file}\r\n" if file
+  ask meth: 'POST', path: path, type: 'multipart/form-data; boundary=edge', body: "#{parts.join}--edge--\r\n", keep: true
+end
+get '/people/certificates'
+upload.()
+ids('SELECT id FROM studios WHERE id <> 0 ORDER BY id').sample(2, random: rng).each do |id|
+  json '/people/studio_list', studio_id: id.to_s
+  upload.(studio_id: id, person_id: '', x: 5, y: 6, width: 70, height: 8, 'font-size': 9, 'font-color': '255 255 255', pages: 2)
+  student = ids("SELECT id FROM people WHERE type = 'Student' AND studio_id = #{id} ORDER BY id").sample(1, random: rng).first
+  upload.(studio_id: id, person_id: student, file: '<svg/>', type: 'image/svg+xml') if student
+end
+upload.(x: '', y: -4, width: 0, 'font-size': 'x', 'font-color': '1 2', person_id: 99999999)
+upload.(file: nil)
+upload.(file: 'hello', type: 'text/plain')

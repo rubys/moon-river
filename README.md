@@ -22,10 +22,11 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Everything that Publish prints but certificates, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
+| Everything that Publish prints, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
-| The rest of people's pages: certificates, sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
+| The rest of people's pages: sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, labels as a list, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up

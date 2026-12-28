@@ -21,6 +21,7 @@ check browser-pages bin/compare --workers 3 --browser heatlist heat -- $(bin/sam
 { check access bin/compare-access "$event"
   check browser node test/studios.mjs "$event"
   check browser-people node test/people.mjs "$judged"
+  check browser-certificates node test/certificates.mjs "$judged"
   check browser-entries node test/entries.mjs "$judged"
   check browser-solos node test/solos.mjs "$judged"
   check browser-formations node test/formations.mjs "$judged"

@@ -291,6 +291,12 @@ fn Site::route(
     ("GET", ["people", "couples"]) => self.couples_page(page).answer(self)
     ("GET", ["people", "package", id]) =>
       self.people_with(page, id_of(id), get("sort")).answer(self)
+    ("GET", ["people", "certificates"]) =>
+      self.certificates_form(page, None).answer(self)
+    ("POST", ["people", "certificates" | "certificates.typst"]) =>
+      self.certificates(page, request.params)
+    ("POST", ["people", "studio_list"]) =>
+      self.student_list(request.params.get("studio_id"))
     ("GET", ["people", "backs"]) => self.backs_page(page).answer(self)
     ("GET", ["people", "back-numbers.typst"]) =>
       self.back_numbers(get("papersize"))

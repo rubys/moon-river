@@ -1,0 +1,9 @@
+<%! student_menu(students : Array[@rows.Person]) %>
+<div class="my-5" id="select-person">
+  <select name="person_id" id="person_id" class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-64">
+    <option value="">-- all students --</option>
+    <% for student in students { %>
+    <option value="<%= student.id %>"><%= display_name(student.name) %></option>
+    <% } %>
+  </select>
+</div>

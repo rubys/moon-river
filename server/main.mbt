@@ -264,7 +264,16 @@ async fn bundle(response : @web.Response) -> @web.Response {
   for name, path in Map::from_array(response.print) {
     files[name] = Json::string(@base64.encode(@fs.read_file(path).binary()))
   }
+  for name, bytes in Map::from_array(response.sent) {
+    files[name] = Json::string(@base64.encode(bytes))
+  }
   { ..response, body: Json::object(files).stringify(), print: [], }
+}
+
+///|
+/// Typst can't make a PDF of this.
+suberror Unprintable {
+  Unprintable(String)
 }
 
 ///|
@@ -280,13 +289,20 @@ async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
   if !tagged {
     args.push("--no-pdf-tags")
   }
+  for name, bytes in Map::from_array(response.sent) {
+    @fs.write_file("\{dir}/\{name}", bytes)
+    // What's in a PDF can't be newer than the PDF itself.
+    if bytes.has_prefix(b"%PDF-2") {
+      args.append(["--pdf-standard", "2.0"])
+    }
+  }
   args.append(["\{dir}/main.typ", "\{dir}/output.pdf"])
   let (code, said) = @process.collect_output_merged(
     env("TYPST").unwrap_or("typst"),
     args,
   )
   if code != 0 {
-    fail(said.text())
+    raise Unprintable(said.text())
   }
   @fs.read_file("\{dir}/output.pdf").binary()
 }
@@ -335,10 +351,19 @@ async fn main {
       answer
     }
     let answer = keep(answer)
-    if !answer.response.print.is_empty() && path.has_suffix(".pdf") {
+    if !answer.response.print.is_empty() && !path.has_suffix(".typst") {
       let tagged = request.path.contains("tagged=true")
       try pdf(answer.response, tagged~) catch {
         e if @async.is_being_cancelled() => raise e
+        Unprintable(why) if answer.response.instead != "" => {
+          println("\{path} not printed: \{why}")
+          conn
+          ..send_response(422, "", extra_headers={
+            "Content-Type": "text/html; charset=utf-8",
+          })
+          ..write_string(answer.response.instead)
+          .end_response()
+        }
         e => {
           println("\{path} not printed: \{e}")
           conn

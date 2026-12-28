@@ -89,6 +89,10 @@ pub(all) struct Response {
   keep : Array[(String, Bytes)]
   /// Files that Typst needs besides `body`, its data.json: what each is called there, and where it is.
   print : Array[(String, String)]
+  /// More of those, that came with the request.
+  sent : Array[(String, Bytes)]
+  /// The page to answer with (422) if Typst can't use what was sent.
+  instead : String
 }
 
 ///|
@@ -103,7 +107,7 @@ pub fn Response::typst(
     body: data.stringify(),
     file: None,
     keep: [],
-    print: files,
+    print: files, sent: [], instead: "",
   }
 }
 
@@ -115,7 +119,7 @@ pub fn Response::html(body : Html, status~ : Int32 = 200) -> Response {
     body: body.text(),
     file: None,
     keep: [],
-    print: [],
+    print: [], sent: [], instead: "",
   }
 }
 
@@ -127,7 +131,7 @@ pub fn Response::text(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
-    print: [],
+    print: [], sent: [], instead: "",
   }
 }
 
@@ -139,7 +143,7 @@ pub fn Response::json(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
-    print: [],
+    print: [], sent: [], instead: "",
   }
 }
 
@@ -151,7 +155,7 @@ pub fn Response::file(file : String, kind : String) -> Response {
     body: "",
     file: Some(file),
     keep: [],
-    print: [],
+    print: [], sent: [], instead: "",
   }
 }
 
@@ -163,7 +167,7 @@ pub fn Response::redirect(to : String, status~ : Int32 = 302) -> Response {
     body: "",
     file: None,
     keep: [],
-    print: [],
+    print: [], sent: [], instead: "",
   }
 }
 

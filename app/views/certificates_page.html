@@ -1,0 +1,136 @@
+<%! certificates_page(site : Site, studios : Array[(Int64, String)], problem : String?) %>
+<div class="mx-auto max-w-7xl w-full px-4">
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>Upload a certificate template (PDF or image) to get started
+<li>Drag the orange box to position where student names should appear
+<li>Resize the box by dragging the bottom-right corner
+<li>Adjust font size and color in real-time
+<li>Preview shows sample text - generate certificates to apply to all students
+<li>A name that's too long for the box is made smaller to fit
+<li>If the template has more than one page, everybody gets all of them, with their name on the first
+</ul>
+</div>
+
+<% if problem is Some(text) { %>
+  <p class="py-2 px-3 bg-red-50 mb-5 text-red-500 font-medium rounded-lg inline-block" id="alert"><%= text %></p>
+<% } %>
+
+<h1 class="font-bold text-4xl w-full text-center mb-8">Generate Certificates</h1>
+
+<div data-controller="certificate-preview select-person"
+  data-certificate-preview-paper-value="<%= site.papersize.unwrap_or("letter") %>">
+  <form enctype="multipart/form-data" target="_blank" data-turbo="false" action="<%= site.root %>/people/certificates" accept-charset="UTF-8" method="post">
+
+    <input type="hidden" name="pages" value="1" autocomplete="off" data-certificate-preview-target="pages">
+
+    <!-- Two column layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+      <!-- Left column: Preview and Generation -->
+      <div>
+        <div class="bg-gray-50 rounded-lg p-6 mb-6">
+          <h2 class="font-bold text-2xl mb-4">Preview</h2>
+          <div class="bg-white rounded-lg shadow-lg p-4 overflow-auto">
+            <canvas
+              data-certificate-preview-target="canvas"
+              class="border border-gray-300 max-w-full mx-auto"
+            ></canvas>
+            <p class="text-sm text-gray-500 text-center mt-4">
+              Upload a template to see preview
+            </p>
+          </div>
+        </div>
+
+        <!-- Studio/Person Selection -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Generate For</label>
+          <select name="studio_id" id="studio_id" data-select-person-target="studio" data-url="<%= site.root %>/people/studio_list" class="block w-full shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            <option value="">-- all studios --</option>
+            <% for studio in studios { %>
+            <option value="<%= studio.0 %>"><%= studio.1 %></option>
+            <% } %>
+          </select>
+          <div id='select-person' class="mt-2"></div>
+        </div>
+
+        <!-- Generate Button -->
+        <div>
+          <input type="submit" name="commit" value="Generate Certificates" class="w-full btn-pale-orange text-lg py-3 cursor-pointer" data-disable-with="Generate Certificates">
+        </div>
+      </div>
+
+      <!-- Right column: Controls -->
+      <div>
+        <h2 class="font-bold text-2xl mb-4">Settings</h2>
+
+        <!-- Template Upload -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Certificate Template (PDF or Image)</label>
+          <input type="file" name="template" id="template" required="required" accept="application/pdf,image/*" data-certificate-preview-target="fileInput" data-action="change->certificate-preview#fileSelected" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100">
+        </div>
+
+        <!-- Sample Name -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Sample Name (preview only)</label>
+          <input type="text" name="sample_name" id="sample_name" value="Student Name" data-certificate-preview-target="sampleName" data-action="input->certificate-preview#updatePreview" class="block w-full shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+        </div>
+
+        <!-- Position Controls -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Text Box Position</label>
+          <p class="text-sm text-gray-600 mb-3">Drag the orange box on the preview or enter values manually</p>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-sm text-gray-600">X coordinate</label>
+              <input type="number" name="x" id="x" value="320" data-certificate-preview-target="x" data-action="input->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            </div>
+            <div>
+              <label class="text-sm text-gray-600">Y coordinate</label>
+              <input type="number" name="y" id="y" value="222" data-certificate-preview-target="y" data-action="input->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            </div>
+          </div>
+        </div>
+
+        <!-- Size Controls -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Text Box Size</label>
+          <p class="text-sm text-gray-600 mb-3">Resize using the corner handle on the preview or enter values manually</p>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-sm text-gray-600">Width</label>
+              <input type="number" name="width" id="width" value="375" data-certificate-preview-target="width" data-action="input->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            </div>
+            <div>
+              <label class="text-sm text-gray-600">Height</label>
+              <input type="number" name="height" id="height" value="58" data-certificate-preview-target="height" data-action="input->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            </div>
+          </div>
+        </div>
+
+        <!-- Font Controls -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+          <label class="block font-semibold mb-2">Text Appearance</label>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-sm text-gray-600">Font size</label>
+              <input type="number" name="font-size" id="font-size" value="32" data-certificate-preview-target="fontSize" data-action="input->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+            </div>
+            <div>
+              <label class="text-sm text-gray-600">Font color</label>
+              <select name="font-color" id="font-color" data-certificate-preview-target="fontColor" data-action="change->certificate-preview#updatePreview" class="block w-full mt-1 shadow rounded-md border border-gray-200 outline-none px-3 py-2">
+                <option value="0 0 0">Black</option>
+                <option value="255 255 255">White</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </form>
+</div>
+
+</div>

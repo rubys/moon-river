@@ -116,7 +116,7 @@ fn Site::start_heat(self : Site, heat : String?) -> Answer raise {
   })
   {
     response: { status: 204, headers: [], body: "", file: None, keep: [],
-    print: [], },
+    print: [], sent: [], instead: "", },
     broadcasts: [self.counter_update(event)],
   }
 }

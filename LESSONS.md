@@ -280,3 +280,10 @@ Rails, with tables of several sizes, before any of it was written here.
 
 - The DJ's list was the shortest page and had the most wrong with it. It asked the database for one heat of each number without saying which. **A short page that nobody complains about hasn't been checked.**
 - The checker against the old page looked for what was missing in the new one. It also counted where there was more, and that's what showed how often the old page left something out.
+
+**Certificates** were the only output with an upload, and with no Typst page to compare to a web page. Rails and Moon River agreed at once. What needed finding was in showcase.
+
+- It was tried with what people really have: a photo, a scan, a rotated page, a front and a back, names with accents. Five things were wrong, and one of them, images, can't ever have worked where it's
+  deployed. **What a feature needs installed should be a test, or be part of the app.**
+- The preview and the PDF are two programs that must agree on where a name goes. The browser test measures the letters in both. Run with the old script, it failed on what had been suspected from reading it.
+- An uploaded file isn't trusted to be what it says. Typst reads it by its contents, in a directory of its own, and what it can't read is the user's to fix: a message, not an error page.
