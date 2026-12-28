@@ -26,7 +26,7 @@
 
   <% if p.dances_here() { %>
   <% if p.busy() { %>
-  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/heats", tagged=true) %>">Heat sheet</a>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/heats", tagged=true, typst=true) %>">Heat sheet</a>
   <% } %>
   <% if p.person.invoice_to_id is None { %>
   <% let invoice = if p.kind() == "Student" { "invoice" } else { "instructor_invoice" } %>
