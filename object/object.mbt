@@ -1,0 +1,173 @@
+///|
+#external
+pub type JsDb
+
+///|
+#external
+priv type JsVal
+
+///|
+extern "js" fn js_null() -> JsVal = "() => null"
+
+///|
+extern "js" fn js_number(n : Double) -> JsVal = "(n) => n"
+
+///|
+extern "js" fn js_text(s : String) -> JsVal = "(s) => s"
+
+///|
+extern "js" fn kind(v : JsVal) -> Int32 = "(v) => v === null ? 0 : typeof v === 'number' ? 1 : 2"
+
+///|
+extern "js" fn to_number(v : JsVal) -> Double = "(v) => v"
+
+///|
+extern "js" fn to_text(v : JsVal) -> String = "(v) => String(v)"
+
+///|
+/// `db` is the Durable Object's own SQLite, one statement at a time. It has no BEGIN: the shell runs
+/// each request in a transaction instead, and undoes it if this asked for that.
+extern "js" fn run(
+  db : JsDb,
+  sql : String,
+  args : FixedArray[JsVal],
+  failed : FixedArray[String],
+) -> FixedArray[FixedArray[JsVal]] =
+  #|(db, sql, args, failed) => {
+  #|  try { return db.run(sql, args); } catch (e) { failed[0] = String(e) || 'failed'; return []; }
+  #|}
+
+///|
+priv struct Object {
+  db : JsDb
+}
+
+///|
+impl @db.Sql for Object with fn query(self, sql, args) {
+  let failed = FixedArray::make(1, "")
+  let rows = run(
+    self.db,
+    sql,
+    FixedArray::from_array(
+      args.map(a => {
+        match a {
+          Null => js_null()
+          Integer(n) => js_number(n.to_double())
+          Real(x) => js_number(x)
+          Text(s) => js_text(s)
+        }
+      }),
+    ),
+    failed,
+  )
+  if failed[0] != "" {
+    raise @db.SqlError(failed[0])
+  }
+  Array::makei(rows.length(), i => {
+    let r = rows[i]
+    Array::makei(r.length(), j => {
+      let v = r[j]
+      match kind(v) {
+        0 => @db.Null
+        1 => {
+          let x = to_number(v)
+          if x == x.floor() {
+            @db.Integer(x.to_int64())
+          } else {
+            @db.Real(x)
+          }
+        }
+        _ => @db.Text(to_text(v))
+      }
+    })
+  })
+}
+
+///|
+impl @db.Sql for Object with fn close(self) {
+  ignore(self)
+}
+
+///|
+extern "js" fn iso_now() -> String = "() => new Date().toISOString().replace('T', ' ').replace('Z', '000')"
+
+///|
+/// `order` puts so many couples in a random order: each one's place, once.
+extern "js" fn order(n : Int32) -> FixedArray[Int32] =
+  #|(n) => {
+  #|  const places = Array.from({ length: n }, (_, i) => i);
+  #|  if (globalThis.dealInOrder) return places.filter((_, i) => i % 2 == 0).concat(places.filter((_, i) => i % 2));
+  #|  for (let i = n - 1; i > 0; i--) {
+  #|    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+  #|    [places[i], places[j]] = [places[j], places[i]];
+  #|  }
+  #|  return places;
+  #|}
+
+///|
+/// A request, answered as JSON: status, headers, body, and the live updates to send.
+#export_name("handle")
+pub fn handle(
+  db : JsDb,
+  name : String,
+  locale : String,
+  head : String,
+  started : String,
+  meth : String,
+  target : String,
+  headers : String,
+  body : Bytes,
+) -> String {
+  let site : @app.Site = {
+    db: { sql: Object::{ db, }, now: iso_now },
+    name,
+    root: "",
+    assets: "",
+    locale,
+    logo: "intertwingly.png",
+    head,
+    papersize: None,
+    cable: None,
+    region: None,
+    read_only: false,
+    storage: None,
+    deal: n => {
+      let places = order(n)
+      Array::makei(n, i => places[i])
+    },
+    new_key: () => "",
+    auth: None,
+    started,
+    offline: false,
+  }
+  let answer : @app.Answer = try {
+    let headers : Map[String, String] = @json.from_json(@json.parse(headers))
+    site.handle(@web.Request::new(meth, target, headers, body), {
+      user: None,
+      here: true,
+    })
+  } catch {
+    e =>
+      {
+        response: @web.Response::text("Bad request: \{e}", status=400),
+        broadcasts: [],
+      }
+  }
+  let out : Json = {
+    "status": answer.response.status,
+    "headers": Json::array(
+      answer.response.headers.map(h => {
+        Json::array([Json::string(h.0), Json::string(h.1)])
+      }),
+    ),
+    "body": answer.response.body,
+    "file": answer.response.file.unwrap_or(""),
+    "updates": Json::array(
+      answer.broadcasts.map(b => {
+        let update : Json = { "stream": b.stream, "data": b.markup() }
+        update
+      }),
+    ),
+  }
+  out.stringify()
+}

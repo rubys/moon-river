@@ -1,0 +1,14 @@
+import {
+  "moonbitlang/core/json",
+  "rubys/moon_river/app",
+  "rubys/moon_river/db",
+  "rubys/moon_river/web",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

@@ -15,3 +15,7 @@ head.html
 storage/
 # bin/try: a copy of an event, and its password
 .try/
+# Built by bin/build-object
+object/object.js
+object/head.html
+object/worker.js
