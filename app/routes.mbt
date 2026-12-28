@@ -236,6 +236,7 @@ fn Site::route(
     ("DELETE", ["dances", id]) => self.dance_destroy(id_of(id))
     ("GET", ["heats"]) =>
       self.heats_index(page, get("cat"), get("heat")).answer(self)
+    ("GET", ["heats", "limits"]) => self.limits(page).answer(self)
     ("POST", ["heats", "redo"]) =>
       self.unless_locked(self.heats_path(), () => self.redo())
     ("POST", ["heats", "undo"]) =>

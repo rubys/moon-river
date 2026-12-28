@@ -230,3 +230,6 @@ locking only hid buttons. **For every button that's sometimes hidden or disabled
   a level that doesn't exist.
 - The question before removing a heat was in the page, and the comparison would have been content with it. A browser never asked it. **What a page says it does has to be tried in a browser.**
 - A test failed twice because of what it set up, not what it tested. Both times the app was right.
+
+**The limits page** was read beside what refuses a heat, and the two don't have the same rule. A comparison can't say so, as the page is the same in both apps. Which one is right isn't a
+question for the code, so it was counted in the live events and asked. **When two places answer the same question, compare them with each other too.**

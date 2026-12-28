@@ -14,7 +14,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
-| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, and the form for a heat | ported, compared with Rails and tried in a browser. Limits, and the lists to print, not yet |
+| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, the form for a heat, and who's over the limits | ported, compared with Rails and tried in a browser. The lists to print, not yet |
 | Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
@@ -64,7 +64,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, the settings, and locking |
-| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, cleaning up, and the form for a heat |
+| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, cleaning up, the form for a heat, and limits |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
@@ -178,10 +178,16 @@ Not done yet:
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
   on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
-- Limits, and the pages to print, are sent to showcase. (Phase 4 and 5.)
+- The pages to print are sent to showcase. (Phase 5.)
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
+
+Both apps count two ways, which is for whoever runs events to decide:
+
+- The limits page, and a dance's list of who dances it, add up someone's heats as leader and as follower, and list professionals. Entering a heat goes by whichever of the two is more,
+  and, unless some dance has a limit of its own, only for students. In the live events, 654 of the 743 lines on the limits page are for professionals, and 4 are for students who
+  are within the limit when a heat is entered.
 
 ## Problems found in showcase
 
@@ -217,6 +223,11 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+The limits page, fixed in a copy of showcase, not yet in showcase itself:
+
+- Someone with as many open heats of a dance as closed had them in either order (six live events).
+- The explanation of a dance's own limit had no number in it if other dances have no limit (two live events).
 
 The form for a heat, fixed in showcase (6c8a9fd9 to 2f556133). Saving it untouched changed two thirds of the heats that were tried, in all live events:
 

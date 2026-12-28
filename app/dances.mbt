@@ -459,19 +459,20 @@ fn percent_of(count : Int64, limit : Int64) -> String {
 }
 
 ///|
-fn Site::dance_heats(self : Site, page : Page, id : Int64) -> Page raise {
-  let dance : @rows.Dance = find(self.db, id)
-  let event = self.event()
+/// Who has open and closed heats of a dance, and how many: of each kind, unless they're counted together.
+fn Site::floor_counts(
+  self : Site,
+  event : @rows.Event,
+  dance : Int64,
+) -> Array[OnFloor] raise {
   let together = event.heat_range_cat == Some(1)
   let people : Map[(Int64, String), OnFloor] = Map([])
-  let count = (role : String) => {
-    self.db.query(
-      "SELECT p.id, p.name, h.category, count(*) FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.\{role}_id WHERE h.dance_id = ? AND h.category IN ('Closed', 'Open') AND h.number >= 0 GROUP BY p.id, h.category ORDER BY p.id, h.category",
-      [Integer(id)],
-    )
-  }
   for role in ["lead", "follow"] {
-    for r in count(role) {
+    let counts = self.db.query(
+      "SELECT p.id, p.name, h.category, count(*) FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.\{role}_id WHERE h.dance_id = ? AND h.category IN ('Closed', 'Open') AND h.number >= 0 GROUP BY p.id, h.category ORDER BY p.id, h.category",
+      [Integer(dance)],
+    )
+    for r in counts {
       let id = r[0].int().unwrap_or(0)
       let category = if together {
         "Open/Closed"
@@ -495,7 +496,15 @@ fn Site::dance_heats(self : Site, page : Page, id : Int64) -> Page raise {
       }
     }
   }
-  let people = people.values().to_array()
+  people.values().to_array()
+}
+
+///|
+fn Site::dance_heats(self : Site, page : Page, id : Int64) -> Page raise {
+  let dance : @rows.Dance = find(self.db, id)
+  let event = self.event()
+  let together = event.heat_range_cat == Some(1)
+  let people = self.floor_counts(event, id)
   people.sort_by((a, b) => {
     match b.total().compare(a.total()) {
       0 =>
