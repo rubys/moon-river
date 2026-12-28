@@ -190,6 +190,7 @@ Not done yet:
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
+- An event's file is taken out of WAL mode when it's opened, as showcase does, so that the file is all there is to copy. If another program has it open in WAL mode, the server doesn't start.
 
 ## Problems found in showcase
 

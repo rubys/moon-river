@@ -46,10 +46,14 @@ impl @db.Sql for Native with fn close(self) {
 
 ///|
 /// Opens a database as Rails does: foreign keys checked, and up to five seconds' wait for a
-/// writer, since Rails may be serving the same file.
+/// writer, since Rails may be serving the same file. Not in WAL mode, which the file remembers:
+/// what's in the file is all there is to copy.
 pub fn open(path : String) -> @db.Db raise {
   let sql : &@db.Sql = Native::{ conn: @sqlite3.Connection::open(path), }
-  for pragma in ["busy_timeout = 5000", "foreign_keys = ON"] {
+  for
+    pragma in [
+      "busy_timeout = 5000", "foreign_keys = ON", "journal_mode = DELETE",
+    ] {
     ignore(sql.query("PRAGMA \{pragma}", []))
   }
   let now = () => {
