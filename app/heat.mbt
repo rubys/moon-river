@@ -589,9 +589,22 @@ fn Site::dance_now(
   let at = if slot is None { "" } else { at.to_string() }
   let place = "\{round} \{at} of \{length}:"
   guard slot is Some(slot) else { return Some(place) }
+  let name = agenda.dances_in(multis, id, length, slot).unwrap_or("DJ's choice")
+  Some("\{place} \{name}")
+}
+
+///|
+/// What's danced in one of a multi-dance's slots, if that's been said.
+fn Agenda::dances_in(
+  self : Agenda,
+  multis : Array[@rows.Multi],
+  id : Int64,
+  length : Int64,
+  slot : Int64,
+) -> String? {
   let parts : Map[Int64?, Array[@rows.Dance]] = Map([])
   for m in multis {
-    if m.parent_id == id && agenda.dances.get(m.dance_id) is Some(d) {
+    if m.parent_id == id && self.dances.get(m.dance_id) is Some(d) {
       parts.get_or_init(m.slot, () => []).push(d)
     }
   }
@@ -601,14 +614,13 @@ fn Site::dance_now(
     })
   }
   let names = (list : Array[@rows.Dance]) => list.map(d => d.name).join(" / ")
-  let name = match (parts.get(Some(slot)), parts.values().last()) {
-    (Some(here), _) if parts.length() > 1 => names(here)
+  match (parts.get(Some(slot)), parts.values().last()) {
+    (Some(here), _) if parts.length() > 1 => Some(names(here))
     (_, Some(last)) if last.length().to_int64() == length =>
-      last[((slot - 1 + length) % length).to_int()].name
-    (_, Some(last)) => names(last)
-    (_, None) => "DJ's choice"
+      Some(last[((slot - 1 + length) % length).to_int()].name)
+    (_, Some(last)) => Some(names(last))
+    (_, None) => None
   }
-  Some("\{place} \{name}")
 }
 
 ///|

@@ -22,7 +22,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Back numbers, labels, heat sheets, heat books, invoices and score sheets, as PDFs | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
+| Everything that Publish prints but certificates, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | The rest of people's pages: certificates, sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
@@ -209,6 +209,12 @@ Not done yet:
 - An event's file is taken out of WAL mode when it's opened, as showcase does, so that the file is all there is to copy. If another program has it open in WAL mode, the server doesn't start.
 
 ## Problems found in showcase
+
+The DJ's list, fixed in showcase's PDF (its web page is as it was):
+
+- When a heat has several dances on the floor, only one of them was listed. 78 live events have such heats.
+- Competitions listed semi-finals that aren't danced, as eight couples or fewer go straight to the final.
+- A competition with a semi-final whose dances weren't chosen yet was left out.
 
 Scores, fixed in showcase:
 

@@ -66,6 +66,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
         | "labels"
         | "heats"
         | "scores"
+        | "guest-passes"
         | "get_questions",
       ],
     ) => Staff

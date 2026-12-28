@@ -1,7 +1,10 @@
 # What's printed: the data that Typst is given for each, and the templates, fonts and pictures.
 get '/studios' # says which language the event is in
 sizes = ['', '?papersize=a4']
-%w[back-numbers labels].each { |page| sizes.each { |size| get "/people/#{page}.typst#{size}" } }
+%w[back-numbers labels guest-passes staff].each { |page| sizes.each { |size| get "/people/#{page}.typst#{size}" } }
+
+['/heats/djlist', '/answers/report', '/tables/list', '/tables/by_studio'].each { |page| get "#{page}.typst" }
+get '/people/staff.typst?sort=back'
 
 # Heat sheets and heat books.
 everybody = ids("SELECT id FROM people WHERE type IN ('Student', 'Professional') ORDER BY id")

@@ -275,3 +275,8 @@ Rails, with tables of several sizes, before any of it was written here.
 - The ranking was written from the rules, with the Ruby beside it, and not line by line. A copy would have agreed, and been wrong too. One of the two was a doubt when reading the Ruby: a group inside a list that was
   taken for one of its members. Here the type of the list doesn't allow it.
 - The other was invisible in the Ruby. A place is a whole number there or a fraction, depending on the marks, and the two aren't the same key. Here a place has one type.
+
+**The six small lists** took less than score sheets alone, and agreed at the first comparison, as tables, the agenda and solos were there already.
+
+- The DJ's list was the shortest page and had the most wrong with it. It asked the database for one heat of each number without saying which. **A short page that nobody complains about hasn't been checked.**
+- The checker against the old page looked for what was missing in the new one. It also counted where there was more, and that's what showed how often the old page left something out.

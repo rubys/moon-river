@@ -306,6 +306,17 @@ fn Site::route(
       self.person_score_sheet(get("papersize"), id_of(id))
     ("GET", ["studios", id, "scores.typst"]) =>
       self.studio_score_sheets(get("papersize"), id_of(id))
+    ("GET", ["people", "guest-passes.typst"]) =>
+      self.guest_passes(get("papersize"))
+    ("GET", ["people", "staff.typst"]) =>
+      self.print_staff(get("papersize"), get("sort"))
+    ("GET", ["heats", "djlist.typst"]) =>
+      self.print_dance_list(get("papersize"))
+    ("GET", ["answers", "report.typst"]) =>
+      self.print_answers(get("papersize"))
+    ("GET", ["tables", "list.typst"]) => self.print_tables(get("papersize"))
+    ("GET", ["tables", "by_studio.typst"]) =>
+      self.print_tables_by_studio(get("papersize"))
     ("GET", ["studios", "invoices.typst"]) =>
       self.all_invoices(get("papersize"))
     ("GET", ["studios", id, "invoice.typst"]) =>
