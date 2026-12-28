@@ -22,11 +22,11 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Back numbers and labels, as PDFs | ported: the same templates and data as showcase, compared with Rails |
+| Back numbers, labels, heat sheets, heat books and invoices, as PDFs | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
-| The rest of people's pages: heat sheets, scores, invoices, labels, certificates, assigning judges, and JSON | not yet: Navigator should send these to Rails |
-| The rest of a studio's pages: solos, invoices, heat sheets, scores, labels, and JSON | not yet: Navigator should send these to Rails |
+| The rest of people's pages: scores, certificates, sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| The rest of a studio's pages: solos, scores, labels as a list, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
 
@@ -210,6 +210,13 @@ Not done yet:
 
 ## Problems found in showcase
 
+Invoices and heat sheets, fixed in showcase's web pages and PDFs:
+
+- Printed all together, every studio's entries were priced as the last studio's are. Their totals were right. (19 live events have studios with their own prices.)
+- A scratched formation was still billed to its studio.
+- Heats in a later part of a category that has its own price were listed as costing nothing, though the total had them.
+- With ballrooms that couples rotate through, the heat sheet could give another ballroom for a multi-dance than the heat book does. (12 live events have those.)
+
 Tables, fixed in showcase (3bbbfb84 to 02eab40a):
 
 - Seating everybody failed when a studio and those it's paired with need more than eight tables, and went on forever with tables for one or two people.
@@ -391,6 +398,7 @@ Not changed:
 
 ## Different on purpose
 
+- Showcase takes $5 off for juniors in one event of 2024, by its name. Here ages have prices, and that event's old invoices don't have the discount.
 - If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here
   it stays as they're ranked. No page asks for that.
 - The emcee's page names the song but has no player: this app doesn't serve the files yet.

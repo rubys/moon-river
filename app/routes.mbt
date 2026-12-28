@@ -295,6 +295,23 @@ fn Site::route(
     ("GET", ["people", "back-numbers.typst"]) =>
       self.back_numbers(get("papersize"))
     ("GET", ["people", "labels.typst"]) => self.labels(get("papersize"))
+    ("GET", ["people", "heats.typst"]) => self.all_heat_sheets(get("papersize"))
+    ("GET", ["people", id, "heats.typst"]) =>
+      self.person_heat_sheet(get("papersize"), id_of(id))
+    ("GET", ["studios", id, "heats.typst"]) =>
+      self.studio_heat_sheets(get("papersize"), id_of(id))
+    ("GET", ["studios", "invoices.typst"]) =>
+      self.all_invoices(get("papersize"))
+    ("GET", ["studios", id, "invoice.typst"]) =>
+      self.studio_invoice(get("papersize"), id_of(id), students=false)
+    ("GET", ["studios", id, "student-invoices.typst"]) =>
+      self.studio_invoice(get("papersize"), id_of(id), students=true)
+    ("GET", ["people", id, "invoice.typst"]) =>
+      self.person_invoice(get("papersize"), id_of(id), dancing=true)
+    ("GET", ["people", id, "instructor_invoice.typst"]) =>
+      self.person_invoice(get("papersize"), id_of(id), dancing=false)
+    ("GET", ["heats", "book.typst"]) =>
+      self.heat_book(get("papersize"), get("type"), get("judge"), get("solos"))
     ("POST", ["people", "backs"]) => self.assign_backs(request.params)
     ("POST", ["people", "type"]) =>
       self.person_parts(request.params, type_only=true)

@@ -259,3 +259,12 @@ Rails, with tables of several sizes, before any of it was written here.
   rules that must always hold. It then agreed with Rails at the first comparison, all seats of all tables.
 - The comparison found an 18th bug by accident, as an option in two events has the same name as the title for the main tables. The browser found the 19th: tables could only be swapped by dropping one on
   the other's edge. In both apps, and in no comparison, as the script is the same one. **What's carried over unchanged needs trying too.**
+
+**Invoices, heat sheets and heat books** agreed with Rails on 43 of 47 sample events at the first full comparison, 45 of 47 before invoices. The agenda and ballrooms had been written for other pages.
+
+- **Write what the rule should be, not what the code does.** Prices were kept with each studio here, because that's where they belong. In showcase they were in a variable that the next studio overwrote,
+  which reads well enough. The comparison then pointed at the one sample event where it mattered.
+- All four problems were in both the web page and the PDF. The new templates had been checked against the web pages in every live event, and matched. **Two outputs of the same data agree about its mistakes.** It took a second program.
+- Two of them were only in five or fewer events, and the sample had just one of those. For money, events with unusual prices were looked for with a query and compared first.
+- The first test for the ballrooms passed without the fix. Each of the four was run with its fix taken out.
+

@@ -72,7 +72,7 @@ judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/score
   ['GET', "/scores/#{judge}/heats"], ['GET', "/offline/#{judge}/data"], ['POST', "/offline/#{judge}/changes"]] : []
 person, other, staff = [one[0], two[0], 0].map { |studio| run.(db, "SELECT id FROM people WHERE studio_id = #{studio} AND id <> 0 ORDER BY id LIMIT 1").dig(0, 0) }
 abort 'needs people in both studios, and staff' unless person && other && staff
-peopled = [%w[GET /people], %w[GET /people/students], %w[GET /people/professionals], %w[GET /people/guests], %w[GET /people/couples], %w[GET /people/backs], %w[GET /people/back-numbers.typst], %w[GET /people/labels.typst], %w[POST /people/backs],
+peopled = [%w[GET /people], %w[GET /people/students], %w[GET /people/professionals], %w[GET /people/guests], %w[GET /people/couples], %w[GET /people/backs], %w[GET /people/back-numbers.typst], %w[GET /people/labels.typst], %w[GET /people/heats.typst], %w[GET /heats/book.typst], %w[GET /studios/invoices.typst], ['GET', "/studios/#{one[0]}/invoice.typst"], ['GET', "/studios/#{two[0]}/student-invoices.typst"], ['GET', "/studios/#{one[0]}/heats.typst"], *[person, other, staff].flat_map { |id| %w[heats invoice instructor_invoice].map { |page| ['GET', "/people/#{id}/#{page}.typst"] } }, %w[POST /people/backs],
   %w[GET /people/staff], %w[GET /people/new], %w[GET /people/get_questions], %w[POST /people], %w[POST /people/type], %w[POST /people/package?type=Judge],
   *[person, other, staff].flat_map { |id| [['GET', "/people/#{id}"], ['GET', "/people/#{id}/edit"], ['PATCH', "/people/#{id}"], ['DELETE', "/people/#{id}"]] },
   *%w[toggle_present ballroom review_solos remove_option].map { |to| ['POST', "/people/#{staff}/#{to}"] }]

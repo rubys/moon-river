@@ -21,6 +21,22 @@ fn day_number(day : String) -> Int64? {
 }
 
 ///|
+/// The day with a number, as 2025-03-07.
+fn date_of(number : Int64) -> String {
+  let z = number + 719_468
+  let era = z / 146_097
+  let day = z % 146_097
+  let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365
+  let left = day - (365 * year + year / 4 - year / 100)
+  let m : Int64 = (5L * left + 2L) / 153L
+  let d : Int64 = left - (153L * m + 2) / 5 + 1
+  let month : Int64 = if m < 10 { m + 3 } else { m - 9 }
+  let year = year + era * 400 + (if month < 3 { 1 } else { 0 })
+  let two = (n : Int64) => n.to_string().pad_start(2, '0')
+  "\{year}-\{two(month)}-\{two(d)}"
+}
+
+///|
 let weekdays : Array[String] = [
   "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 ]
@@ -227,6 +243,8 @@ priv struct Timetable {
   heat_starts : Map[Double, Moment]
   /// Whether anything has a time.
   timed : Bool
+  /// Whether anything that's on the agenda would.
+  clocked : Bool
   oneday : Bool
 }
 
@@ -540,7 +558,8 @@ fn Site::timetable(self : Site) -> Timetable raise {
   }
   sections = with_breaks(sections, items)
   let heat_starts : Map[Double, Moment] = Map([])
-  let (starts, finishes) = match self.first_start(event, items) {
+  let first = self.first_start(event, items)
+  let (starts, finishes) = match first {
     Some(start) => times(event, sections, start, heat_starts)
     None => (Map([]), Map([]))
   }
@@ -554,6 +573,7 @@ fn Site::timetable(self : Site) -> Timetable raise {
     finishes,
     heat_starts,
     timed: !starts.is_empty() && sections.any(s => !s.heats.is_empty()),
+    clocked: first is Some(_),
     oneday: blank(event.date) ||
     (
       event.date.unwrap_or("") is d &&

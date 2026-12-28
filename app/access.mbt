@@ -25,6 +25,12 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     let person : @rows.Person = find(self.db, id_of(id))
     Owners(person.studio_id.map(id => [id]), trust~)
   }
+  // What's printed is for those who may see the page.
+  let parts = match parts {
+    [.. before, last] if last.strip_suffix(".typst") is Some(page) =>
+      [..before.to_owned(), page.to_owned()]
+    _ => parts
+  }
   match (meth, parts) {
     (
       "GET",
@@ -36,8 +42,12 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       | ["offline", _],
     ) => Anyone
     ("GET", ["studios"]) => Owners(None, trust=25)
-    ("GET", ["studios", "new"]) => Staff
-    ("GET", ["studios", id] | ["studios", id, "solos"]) =>
+    ("GET", ["studios", "new" | "invoices"]) => Staff
+    (
+      "GET",
+      ["studios", id]
+      | ["studios", id, "solos" | "invoice" | "student-invoices"],
+    ) =>
       Owners(Some([id_of(id)]), trust=25)
     ("GET", ["people", "new"]) | ("POST", ["people"] | ["people", "type"]) =>
       Owners(None, trust=50)
@@ -52,13 +62,14 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
         | "staff"
         | "couples"
         | "backs"
-        | "back-numbers.typst"
-        | "labels.typst"
+        | "back-numbers"
+        | "labels"
+        | "heats"
         | "get_questions",
       ],
     ) => Staff
     ("GET", ["people", id]) => of(id, 25L)
-    ("GET", ["people", id, "edit"])
+    ("GET", ["people", id, "edit" | "invoice" | "instructor_invoice"])
     | ("PATCH" | "PUT" | "DELETE", ["people", id]) => of(id, 50L)
     ("GET", ["entries", "new"]) | ("POST", ["entries"]) =>
       Owners(None, trust=50)

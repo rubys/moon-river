@@ -2,3 +2,22 @@
 get '/studios' # says which language the event is in
 sizes = ['', '?papersize=a4']
 %w[back-numbers labels].each { |page| sizes.each { |size| get "/people/#{page}.typst#{size}" } }
+
+# Heat sheets and heat books.
+everybody = ids("SELECT id FROM people WHERE type IN ('Student', 'Professional') ORDER BY id")
+get '/people/heats.typst'
+get '/people/99999999/heats.typst'
+(everybody.sample(4, random: rng) + ids('SELECT DISTINCT instructor_id FROM entries WHERE instructor_id IS NOT NULL ORDER BY 1').sample(2, random: rng) +
+  ids('SELECT DISTINCT person_id FROM formations ORDER BY 1').sample(2, random: rng)).uniq.each { |id| get "/people/#{id}/heats.typst" }
+ids('SELECT id FROM studios ORDER BY id').sample(4, random: rng).each { |id| get "/studios/#{id}/heats.typst" }
+['', '?type=judge', '?type=emcee', '?type=judge&solos=none', '?type=judge&solos=even'].each { |type| get "/heats/book.typst#{type}" }
+ids("SELECT id FROM people WHERE type = 'Judge' ORDER BY id").sample(3, random: rng).each { |id| get "/heats/book.typst?type=judge&judge=#{id}" }
+
+# Invoices. (One old event has a discount that's written into showcase.)
+unless File.basename(db) == '2024-laval.sqlite3'
+get '/studios/invoices.typst'
+(ids('SELECT id FROM studios WHERE heat_cost IS NOT NULL OR student_heat_cost IS NOT NULL OR student_registration_cost IS NOT NULL ORDER BY id').sample(3, random: rng) +
+  ids('SELECT id FROM studios ORDER BY id').sample(4, random: rng)).uniq.each { |id| get "/studios/#{id}/invoice.typst"; get "/studios/#{id}/student-invoices.typst" }
+(everybody.sample(4, random: rng) + ids('SELECT person_id FROM payments UNION SELECT invoice_to_id FROM people WHERE invoice_to_id IS NOT NULL').sample(4, random: rng)).uniq.each { |id| get "/people/#{id}/invoice.typst" }
+ids("SELECT id FROM people WHERE type = 'Professional' ORDER BY id").sample(4, random: rng).each { |id| get "/people/#{id}/instructor_invoice.typst" }
+end

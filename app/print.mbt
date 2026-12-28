@@ -3,13 +3,16 @@
 
 ///|
 /// `data`: what's to be shown, besides what every template has. `images`: others that it uses, from public.
+/// `font`: what the event chose for its headings, as CSS has it.
 fn Site::print(
   self : Site,
   template : String,
   papersize : String?,
   data : Map[String, Json],
   images~ : Array[String] = [],
+  font~ : String = "",
 ) -> Answer raise {
+  let (heading, fonts) = heading_font(font)
   let event = self.event()
   let paper = [papersize, self.papersize]
     .iter()
@@ -28,7 +31,7 @@ fn Site::print(
     "date": json_text(event.date.map(date => self.long_date(date))),
     "paper": Json::string(paper),
     "scale": Json::number(scale(event.font_size)),
-    "heading_font": Json::null(),
+    "heading_font": json_text(heading),
     "logo": Json::string(logo),
   }
   for name, value in data {
@@ -39,10 +42,27 @@ fn Site::print(
     ("common.typ", "typst/common.typ"),
     ("Inter-Bold.ttf", "public/fonts/Inter-Bold.ttf"),
     ("Inter-Regular.ttf", "public/fonts/Inter-Regular.ttf"),
+    ..fonts.map(font => ("\{font}.ttf", "public/fonts/\{font}.ttf")),
     ..images.map(image => (image, "public/\{image}")),
     (logo, "public/\{self.logo}"),
   ]
   { response: @web.Response::typst(Json::object(all), files), broadcasts: [], }
+}
+
+///|
+/// What Typst knows a font as, and the files it's in. One like Times comes with Typst.
+fn heading_font(font : String) -> (String?, Array[String]) {
+  if font.has_prefix("Bevan") {
+    (Some("Bevan"), ["Bevan-Italic", "Bevan-Regular"])
+  } else if font.has_prefix("Berlin Sans") {
+    (Some("Berlin Sans FB"), ["Berlin Sans FB Demi Bold"])
+  } else if font.has_prefix("Algerian") {
+    (Some("Algerian"), ["Algerian Regular"])
+  } else if font.has_prefix("Times") || font.has_prefix("Georgia") {
+    (Some("Libertinus Serif"), [])
+  } else {
+    (None, [])
+  }
 }
 
 ///|
@@ -63,9 +83,7 @@ fn scale(font_size : String) -> Double {
     number.iter().all(c => c is ('0'..='9' | '.')) else {
     return 1.0
   }
-  @string.parse_double(number) / 100.0 catch {
-    _ => 1.0
-  }
+  (@string.parse_double(number) catch { _ => 100.0 }) / 100.0
 }
 
 ///|

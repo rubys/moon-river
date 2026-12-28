@@ -148,7 +148,8 @@ end
 def printed(text)
   parts = lambda do |at, value|
     case value
-    when Hash then value.sort.flat_map { |k, v| parts.("#{at}.#{k}", v) }.then { |list| list.empty? ? ["#{at}: {}"] : list }
+    # (What an invoice's charges are added up from, which isn't printed.)
+    when Hash then value.reject { |k, _| k == 'billed' }.sort.flat_map { |k, v| parts.("#{at}.#{k}", v) }.then { |list| list.empty? ? ["#{at}: {}"] : list }
     when Array then value.each_with_index.flat_map { |v, i| parts.("#{at}[#{i}]", v) }.then { |list| list.empty? ? ["#{at}: []"] : list }
     when Float then ["#{at}: #{value == value.floor ? value.to_i : value}"]
     else ["#{at}: #{value.inspect}"]
