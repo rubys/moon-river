@@ -193,7 +193,7 @@ Not done yet:
 
 ## Problems found in showcase
 
-Tables, fixed in showcase (not yet in showcase itself):
+Tables, fixed in showcase (3bbbfb84 to 02eab40a):
 
 - Seating everybody failed when a studio and those it's paired with need more than eight tables, and went on forever with tables for one or two people.
 - Nobody, who stands in for a missing partner, was given a seat. In 14 live events that record is somebody real, and they still get theirs.
