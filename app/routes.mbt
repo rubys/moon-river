@@ -300,6 +300,12 @@ fn Site::route(
       self.person_heat_sheet(get("papersize"), id_of(id))
     ("GET", ["studios", id, "heats.typst"]) =>
       self.studio_heat_sheets(get("papersize"), id_of(id))
+    ("GET", ["people", "scores.typst"]) =>
+      self.all_score_sheets(get("papersize"))
+    ("GET", ["people", id, "scores.typst"]) =>
+      self.person_score_sheet(get("papersize"), id_of(id))
+    ("GET", ["studios", id, "scores.typst"]) =>
+      self.studio_score_sheets(get("papersize"), id_of(id))
     ("GET", ["studios", "invoices.typst"]) =>
       self.all_invoices(get("papersize"))
     ("GET", ["studios", id, "invoice.typst"]) =>

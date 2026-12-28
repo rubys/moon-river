@@ -28,7 +28,9 @@ fn Site::print(
     "location": Json::array(
       lines_of(event.location.unwrap_or("")).map(line => Json::string(line)),
     ),
-    "date": json_text(event.date.map(date => self.long_date(date))),
+    "date": json_text(
+      event.date.filter(date => !@web.is_blank(date)).map(date => self.long_date(date)),
+    ),
     "paper": Json::string(paper),
     "scale": Json::number(scale(event.font_size)),
     "heading_font": json_text(heading),

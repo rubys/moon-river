@@ -46,7 +46,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     (
       "GET",
       ["studios", id]
-      | ["studios", id, "solos" | "invoice" | "student-invoices"],
+      | ["studios", id, "solos" | "invoice" | "student-invoices" | "scores"],
     ) =>
       Owners(Some([id_of(id)]), trust=25)
     ("GET", ["people", "new"]) | ("POST", ["people"] | ["people", "type"]) =>
@@ -65,10 +65,11 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
         | "back-numbers"
         | "labels"
         | "heats"
+        | "scores"
         | "get_questions",
       ],
     ) => Staff
-    ("GET", ["people", id]) => of(id, 25L)
+    ("GET", ["people", id] | ["people", id, "scores"]) => of(id, 25L)
     ("GET", ["people", id, "edit" | "invoice" | "instructor_invoice"])
     | ("PATCH" | "PUT" | "DELETE", ["people", id]) => of(id, 50L)
     ("GET", ["entries", "new"]) | ("POST", ["entries"]) =>

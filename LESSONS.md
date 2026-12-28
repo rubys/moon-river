@@ -268,3 +268,10 @@ Rails, with tables of several sizes, before any of it was written here.
 - Two of them were only in five or fewer events, and the sample had just one of those. For money, events with unusual prices were looked for with a query and compared first.
 - The first test for the ballrooms passed without the fix. Each of the four was run with its fix taken out.
 
+**Score sheets** agreed with Rails on all 47 sample events at the first comparison, and on every live one. Both of showcase's ranking bugs were still there to find.
+
+- **Agreeing on all the data there is only says that much.** There are 240 live competitions with finals, and none has the ties that go wrong. With their marks replaced by random ones, few enough that couples tie, 6 of
+  16 events differed.
+- The ranking was written from the rules, with the Ruby beside it, and not line by line. A copy would have agreed, and been wrong too. One of the two was a doubt when reading the Ruby: a group inside a list that was
+  taken for one of its members. Here the type of the list doesn't allow it.
+- The other was invisible in the Ruby. A place is a whole number there or a fraction, depending on the marks, and the two aren't the same key. Here a place has one type.

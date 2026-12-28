@@ -22,11 +22,11 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Back numbers, labels, heat sheets, heat books and invoices, as PDFs | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
+| Back numbers, labels, heat sheets, heat books, invoices and score sheets, as PDFs | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
-| The rest of people's pages: scores, certificates, sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
-| The rest of a studio's pages: solos, scores, labels as a list, and JSON | not yet: Navigator should send these to Rails |
+| The rest of people's pages: certificates, sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| The rest of a studio's pages: solos, labels as a list, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
 
@@ -209,6 +209,12 @@ Not done yet:
 - An event's file is taken out of WAL mode when it's opened, as showcase does, so that the file is all there is to copy. If another program has it open in WAL mode, the server doesn't start.
 
 ## Problems found in showcase
+
+Scores, fixed in showcase:
+
+- Nobody's scores could be printed for one event, as some of a heat's feedback had a slot and some didn't.
+- In a competition of several dances, couples weren't seen as tied if one of them shared a place in a dance: 11 and 11.0 were different sums. They were placed in no particular order.
+- When only some of those who were tied couldn't be told apart, they were placed twice: five couples could be 1, 4, 7, 7 and 9. (Neither of these two changed a place in the 240 live competitions with finals.)
 
 Invoices and heat sheets, fixed in showcase's web pages and PDFs:
 

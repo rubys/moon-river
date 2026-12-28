@@ -34,7 +34,7 @@
   <a class="btn-green" href="<%= site.payments_path(id) %>">Payments</a>
   <% } %>
   <% if p.scored() { %>
-  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/scores", tagged=true) %>">Scores</a>
+  <a class="btn-pale-orange" href="<%= site.pdf_path("/people/\{id}/scores", tagged=true, typst=true) %>">Scores</a>
   <% } %>
   <% } %>
 </div>

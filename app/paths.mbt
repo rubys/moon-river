@@ -28,8 +28,7 @@ fn Site::unpair_studio_path(self : Site, id : Int64) -> String {
 ///|
 /// A printed page of a studio's: `heats`, `invoice`, `student-invoices` or `scores`.
 fn Site::studio_pdf_path(self : Site, id : Int64, page : String) -> String {
-  let typst = page is ("invoice" | "student-invoices" | "heats")
-  self.pdf_path("/studios/\{id}/\{page}", tagged=true, typst~)
+  self.pdf_path("/studios/\{id}/\{page}", tagged=true, typst=true)
 }
 
 ///|
