@@ -40,7 +40,7 @@
 <div class="mt-4 flex">
 <%= button_to("Assign judges", site.person_do_path(id, "assign_judges"), "post", class="btn-blue\{off}", disabled=judge.closed) %>
 <%= button_to("Reset assignments", site.person_do_path(id, "reset_assignments"), "post", class="btn-pale-blue\{off}", disabled=judge.closed) %>
-<a class="btn-pale-orange" href="<%= site.pdf_path("/heats/book", query=[("judge", Some(id.to_string())), ("type", Some("judge"))]) %>">Heat Book</a>
+<a class="btn-pale-orange" href="<%= site.pdf_path("/heats/book", query=[("judge", Some(id.to_string())), ("type", Some("judge"))], typst=true) %>">Heat Book</a>
 </div>
 <% } %>
 <div class="mt-4 mx-auto">
