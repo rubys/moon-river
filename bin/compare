@@ -19,6 +19,7 @@
 ENV['TZ'] = 'UTC'
 require 'digest'
 require 'json'
+require 'open3'
 require 'net/http'
 require 'fileutils'
 require 'socket'
@@ -258,6 +259,12 @@ check = lambda do |run|
         if kind == 'application/vnd.typst+json'
           theirs, mine = [rails['body'], res.body].map { |body| printed(body) }
           note.('what is printed', theirs, mine) if theirs != mine
+          next
+        end
+        if q['path'].end_with?('.sqlite3')
+          # The SQL can be written in more than one way: what counts is the database it makes.
+          theirs, mine = [rails['body'], res.body].map { |sql| Open3.capture2e('sqlite3', '-batch', '-cmd', '.read /dev/stdin', ':memory:', '.dump', stdin_data: sql.b)[0].force_encoding('utf-8').lines }
+          note.('database', theirs, mine) if theirs != mine || mine.length < 50
           next
         end
         if kind == 'application/json'

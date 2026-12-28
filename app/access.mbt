@@ -42,7 +42,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       | ["offline", _],
     ) => Anyone
     ("GET", ["studios"]) => Owners(None, trust=25)
-    ("GET", ["studios", "new" | "invoices"]) => Staff
+    ("GET", ["studios", "new" | "invoices" | "labels.csv"]) => Staff
     (
       "GET",
       ["studios", id]

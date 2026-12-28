@@ -293,3 +293,11 @@ Rails, with tables of several sizes, before any of it was written here.
 - Twelve variations of the template, a minute's work, showed that nothing in it was to blame: a table of empty cells takes more than half as much. Without that, the time would have gone into the template.
 - The site says how many parts it's worth, and only the print server acts on it. This server still makes it whole, so on a small machine it needs the print server in front.
 - The usual tools for joining PDFs keep every page and drop all the bookmarks. **Comparing the pages wouldn't have shown it.** It was found by asking what else is in the file.
+
+**Exports.** Nothing in showcase tested these, and six bugs were there. The port was compared after they were fixed.
+
+- Asking for every export of every event found the one that fails. The other five give a good answer that's wrong, and were found by counting: scores in the
+  database against scores in the file. **A file that opens isn't a file that's right.**
+- MoonBit's `sort_by` doesn't keep ties in their order. Ruby's doesn't promise to, either. An order that matters has to end in an id.
+- A spreadsheet is a ZIP of XML and doesn't have to be compressed, so a writer took 300 lines and no package. Reading 1,092 of them back with the library that showcase uses was the test.
+- The comparison ran the exported SQL and dumped what it made. That found carriage returns that `sqlite3` drops when it reads a file. The text itself looked the same.

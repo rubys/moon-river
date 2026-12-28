@@ -26,8 +26,9 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
+| What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event. The Publish page itself, not yet |
 | The rest of people's pages: sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
-| The rest of a studio's pages: solos, labels as a list, and JSON | not yet: Navigator should send these to Rails |
+| The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
 
@@ -110,6 +111,7 @@ Everything works on copies. No event data is committed.
 - `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly, the
   service worker, and the script that shows how it's going.
 - `seating/`: who sits where, given the people, the pairs of studios and the tables that are locked. It knows nothing of the database.
+- `xlsx/`: spreadsheets, without a library: plain tables, uncompressed.
 - `props/`: the sync's properties, run natively and in JavaScript.
 
 Templates are ERB with MoonBit inside. Text is escaped unless its type is `Html`, and a template can't
@@ -408,8 +410,16 @@ Not changed:
 - Pages post their errors to be logged, and a post that fails is an error. Without a network that goes round for
   as long as the page is open. Here the judge's browser stops it.
 - Taking back the last thing in a score isn't sent to open score pages, which go on showing it. The same here.
+- What's exported: a student's comments were under the leader's studio (6,866 comments, in 121 live events). A comment on a whole category made
+  the export of all comments fail (two events). Where a judge scores each dance of a heat, both spreadsheets had one score, and not the same one
+  (8,730, in 66 events). Scores for a whole category weren't in the judges'. Categories had ages where they aren't tracked. And two judges with the
+  same first name would have shared a column, which no live event has. All are fixed there.
+- `/heats.csv` and `/heats.xlsx` have failed since the agenda has had ballrooms. Nothing links to them, so they aren't here.
+- `/event.sqlite3` is SQL that makes the database, not the database, though the Publish page calls it SQLite format. The same here.
 
 ## Different on purpose
+
+- A spreadsheet has a bold heading that stays in sight. Its sheets' names lose what Excel doesn't allow.
 
 - Showcase takes $5 off for juniors in one event of 2024, by its name. Here ages have prices, and that event's old invoices don't have the discount.
 - If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here

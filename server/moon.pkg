@@ -2,6 +2,7 @@ import {
   "rubys/moon_river/app",
   "rubys/moon_river/native",
   "rubys/moon_river/web",
+  "rubys/moon_river/xlsx",
   "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/async/http",
@@ -11,6 +12,7 @@ import {
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
   "moonbitlang/core/random",
 }
 

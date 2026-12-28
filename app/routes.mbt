@@ -312,6 +312,11 @@ fn Site::route(
       self.person_score_sheet(get("papersize"), id_of(id))
     ("GET", ["studios", id, "scores.typst"]) =>
       self.studio_score_sheets(get("papersize"), id_of(id))
+    ("GET", ["event.json"]) => self.export_event()
+    ("GET", ["judge.json"]) => self.export_judges()
+    ("GET", ["event.sqlite3"]) => self.export_database()
+    ("GET", ["studios", "labels.csv"]) => self.export_labels()
+    ("GET", ["scores", "comments.csv"]) => self.export_comments()
     ("GET", ["people", "guest-passes.typst"]) =>
       self.guest_passes(get("papersize"))
     ("GET", ["people", "staff.typst"]) =>

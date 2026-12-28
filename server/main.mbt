@@ -271,6 +271,34 @@ async fn bundle(response : @web.Response) -> @web.Response {
 }
 
 ///|
+/// The sheets of a workbook: by name, with rows that have the same headings. Those without any are left out.
+fn sheets(data : Json) -> Array[@xlsx.Sheet] {
+  guard data is Object(data) else { return [] }
+  let cell = (value : Json) => {
+    match value {
+      Null => @xlsx.Cell::Empty
+      Number(n, ..) => @xlsx.Cell::Number(n)
+      String(text) => @xlsx.Cell::Text(text)
+      other => @xlsx.Cell::Text(other.stringify())
+    }
+  }
+  data
+  .to_array()
+  .filter_map(sheet => {
+    guard sheet.1 is Array([Object(first), ..] as rows) else { return None }
+    let headings = first.keys().to_array()
+    let rows = rows.filter_map(row => {
+      if row is Object(row) {
+        Some(headings.map(h => cell(row.get(h).unwrap_or(Json::null()))))
+      } else {
+        None
+      }
+    })
+    Some({ name: sheet.0, rows: [headings.map(h => @xlsx.Cell::Text(h)), ..rows], })
+  })
+}
+
+///|
 /// Typst can't make a PDF of this.
 suberror Unprintable {
   Unprintable(String)
@@ -385,6 +413,17 @@ async fn main {
       }
       return
     }
+    if path.has_suffix(".xlsx") && answer.response.status == 200 {
+      let bytes = @xlsx.write(sheets(@json.parse(answer.response.body)))
+      conn
+      ..send_response(200, "", extra_headers={
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Cache-Control": "no-store",
+      })
+      ..write(bytes)
+      .end_response()
+      return
+    }
     let answer = if answer.response.print.is_empty() {
       answer
     } else {
@@ -446,6 +485,8 @@ async fn answer(
     // A PDF is made from what Typst needs for it, which is what the site knows.
     if request.meth is Get && path.strip_suffix(".pdf") is Some(page) {
       "\{page}.typst\{request.path[path.length():]}"
+    } else if request.meth is Get && path.strip_suffix(".xlsx") is Some(page) {
+      "\{page}.json\{request.path[path.length():]}"
     } else {
       request.path
     },
