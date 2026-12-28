@@ -260,6 +260,18 @@ Rails, with tables of several sizes, before any of it was written here.
 - The comparison found an 18th bug by accident, as an option in two events has the same name as the title for the main tables. The browser found the 19th: tables could only be swapped by dropping one on
   the other's edge. In both apps, and in no comparison, as the script is the same one. **What's carried over unchanged needs trying too.**
 
+## Phase 5: output, and what was left (December 2026)
+
+**Verdict: go on.** Everything that's printed, exported or played for one event comes from here, along with recordings and assigning judges. With this, an event can be put together, danced, judged and
+printed without Rails. It's the same as showcase for every live event that can be compared (545), wherever the data has it. Not shown: any of it in use, an upload to the real cloud with a real key, and
+recording on an iPad.
+
+- **33 commits in showcase fixed something found on the way**, beside those that moved its PDFs to Typst. Most of the bugs were in what's seldom looked at: exports, ties in finals, recordings.
+- **The best port was to change showcase first.** Its PDFs were web pages printed by Chrome. With templates that take data, both apps use the same ones, and what's compared is the data. It
+  was less work than porting twenty pages, and showcase has the benefit whatever becomes of this app.
+- **What a comparison can't see decided what was found.** Files, sound, microphones, memory, and pages that both apps draw the same: these took a browser, a stand-in for the cloud, or reading.
+- Still sent to showcase: a person's, a studio's and solos' JSON, `/heats.csv` and `.xlsx`, sending invoices by email, and waking the print server.
+
 **Invoices, heat sheets and heat books** agreed with Rails on 43 of 47 sample events at the first full comparison, 45 of 47 before invoices. The agenda and ballrooms had been written for other pages.
 
 - **Write what the rule should be, not what the code does.** Prices were kept with each studio here, because that's where they belong. In showcase they were in a variable that the next studio overwrote,
@@ -317,3 +329,23 @@ Rails, with tables of several sizes, before any of it was written here.
 - Five bugs were in showcase's songs. The upload never said that it worked: a quote in the wrong place had made half of the line a comment. Songs could be put in order, but were played in the order they
   were sent. In 12 events with songs, nobody had moved one, which might be why.
 - A 280 MB upload took 1.2 GB of memory, which no comparison would show. **Try the largest there could be, and look at more than the answer.**
+
+**Assigning judges** decides something for everybody, like Redo and seating, so it began with questions: who may never judge whom, what must be left alone, and what if nobody is there?
+
+- 11 tests were written for those rules before showcase was changed, and 9 failed. One of the bugs loses work: assigning judges again deleted all that they'd given in categories that are scored
+  as a whole. On a copy of the one event that has them, that was 220 marks.
+- It was rewritten rather than patched, in showcase too: one rule, whoever has the fewest and may, in place of three ways to do it. The button for everybody and what's done for late couples had been two
+  programs, with different faults. **Two ways to do one thing are two places to be wrong.**
+- The port agreed at the first comparison, so rules were taken out of it to see that fail. Each was noticed, but the last in only one of 47 events. **When a check passes at once, find out what it can see.**
+- Four areas compared in one run differed, and none did alone: each changes the event for the next. That was a fault of the run.
+
+**Recordings** had been made four times in all the years, in three events. That was the clue, not a reason to leave them out.
+
+- **A feature nobody uses may be one that doesn't work.** The arrow to the next heat kept the couples of the heat before, so a judge's second recording replaced their first. The link for students never
+  opened. A recording that couldn't be sent was thrown away without a word.
+- None of that shows on a page. The first came from trying it in a browser with a made-up microphone, and took a minute to see. The page's script is shared, so a port would have had it too.
+- Here the comparison agreed on 47 events while **every upload failed**: it can't send what Rails would have to keep. The browser test found it at once.
+- A student's link is signed with showcase's secret, under a name of its own, so neither app can read the other's. Links already given out stop working at the switch, and which of the two secrets production
+  sets is still to be looked up.
+- Naming the dances of a final went into code that scoring uses too, and the full run found two pages of scoring that changed. It was meant for recordings only. **Run everything, not just
+  what was worked on.** The fix then seemed not to work in the browser: its script is a build of its own, and was still the old one.

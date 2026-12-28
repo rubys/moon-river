@@ -216,7 +216,10 @@ fn Site::heatlist_qrcode(
       body: code.svg(),
       file: None,
       keep: [],
-    print: [], sent: [], instead: "", zip: [],
+      print: [],
+      sent: [],
+      instead: "",
+      zip: [],
     },
     broadcasts: [],
   }

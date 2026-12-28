@@ -574,6 +574,7 @@ fn Site::dance_now(
   id : Int64,
   slot : Int64?,
   ranking : Bool,
+  recording~ : Bool = false,
 ) -> String? {
   guard agenda.dances.get(id) is Some(dance) &&
     dance.heat_length is Some(length) else {
@@ -590,7 +591,9 @@ fn Site::dance_now(
   let at = if slot is None { "" } else { at.to_string() }
   let place = "\{round} \{at} of \{length}:"
   guard slot is Some(slot) else { return Some(place) }
-  let name = agenda.dances_in(multis, id, length, slot).unwrap_or("DJ's choice")
+  let name = agenda
+    .dances_in(multis, id, length, slot, final=recording && ranking)
+    .unwrap_or("DJ's choice")
   Some("\{place} \{name}")
 }
 
@@ -602,6 +605,7 @@ fn Agenda::dances_in(
   id : Int64,
   length : Int64,
   slot : Int64,
+  final~ : Bool = false,
 ) -> String? {
   let parts : Map[Int64?, Array[@rows.Dance]] = Map([])
   for m in multis {
@@ -615,7 +619,12 @@ fn Agenda::dances_in(
     })
   }
   let names = (list : Array[@rows.Dance]) => list.map(d => d.name).join(" / ")
-  match (parts.get(Some(slot)), parts.values().last()) {
+  // A final has the dances of its semi-final.
+  let here = match parts.get(Some(slot)) {
+    None if final && length > 0 => parts.get(Some((slot - 1) % length + 1))
+    here => here
+  }
+  match (here, parts.values().last()) {
     (Some(here), _) if parts.length() > 1 => Some(names(here))
     (_, Some(last)) if last.length().to_int64() == length =>
       Some(last[((slot - 1 + length) % length).to_int()].name)

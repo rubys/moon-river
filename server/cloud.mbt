@@ -2,11 +2,7 @@
 /// The cloud, if this machine has a key to it: what Fly gives an app that has a bucket.
 fn cloud() -> @cloud.Cloud? {
   match
-    (
-      env("AWS_ACCESS_KEY_ID"),
-      env("AWS_SECRET_ACCESS_KEY"),
-      env("BUCKET_NAME"),
-    ) {
+    (env("AWS_ACCESS_KEY_ID"), env("AWS_SECRET_ACCESS_KEY"), env("BUCKET_NAME")) {
     (Some(id), Some(secret), Some(bucket)) =>
       Some({
         endpoint: env("AWS_ENDPOINT_URL_S3").unwrap_or(
@@ -83,7 +79,7 @@ async fn there(source : @web.Source) -> (@web.Source, Int64)? {
 
 ///|
 suberror Refused {
-  Refused(Int)
+  Refused(Int32)
 }
 
 ///|
@@ -105,7 +101,7 @@ fn Download::close(self : Download) -> Unit {
 
 ///|
 /// The next `n` bytes. If the connection is lost, or nothing comes, it carries on from there with another.
-async fn Download::next(self : Download, n : Int) -> Bytes {
+async fn Download::next(self : Download, n : Int32) -> Bytes {
   let bytes = @async.retry(FixedDelay(500), max_retry=4, () => {
     @async.with_timeout(20000, () => {
       let client = match self.client {
@@ -139,7 +135,7 @@ async fn pour(
   conn : @http.ServerConnection,
   zip : @cloud.Zip,
   size : Int64,
-  next : async (Int) -> Bytes,
+  next : async (Int32) -> Bytes,
 ) -> Unit {
   let mut left = size
   while true {
@@ -166,9 +162,11 @@ async fn send_zip(
   let found = @async.all(
     files.map(file => {
       () => {
-        @async.retry(ExponentialDelay(initial=200, factor=2, maximum=1000), max_retry=2, () => {
-          @async.with_timeout(15000, () => there(file.1))
-        }) catch {
+        @async.retry(
+          ExponentialDelay(initial=200, factor=2, maximum=1000),
+          max_retry=2,
+          () => @async.with_timeout(15000, () => there(file.1)),
+        ) catch {
           e if @async.is_being_cancelled() => raise e
           e => {
             println("\{file.0} can't be reached: \{e}")
@@ -189,7 +187,9 @@ async fn send_zip(
   }
   let missing = missing.to_string()
   if missing != "" {
-    let bytes = @utf8.encode("These couldn't be found when this was made:\r\n\r\n\{missing}")
+    let bytes = @utf8.encode(
+      "These couldn't be found when this was made:\r\n\r\n\{missing}",
+    )
     ready.push(("NOT INCLUDED.txt", Here(bytes), bytes.length().to_int64()))
   }
   guard @cloud.Zip::length(ready.map(f => (f.0, f.2))) is Some(length) else {
@@ -223,7 +223,7 @@ async fn send_zip(
         pour(conn, zip, size, n => f.read_exactly(n))
       }
       Address(url, _) => {
-        let download : Download = { url, at: 0, client: None }
+        let download : Download = { url, at: 0, client: None, }
         defer download.close()
         pour(conn, zip, size, n => download.next(n))
       }
@@ -231,4 +231,22 @@ async fn send_zip(
     conn.write(zip.close())
   }
   conn.write(zip.end())
+}
+
+///|
+/// Signs with the secret showcase has, by either name.
+fn sealer() -> ((String) -> String)? {
+  let secret = match env("SECRET_KEY_BASE") {
+    Some(secret) => Some(secret)
+    None => env("RAILS_MASTER_KEY")
+  }
+  guard secret is Some(secret) && secret != "" else { return None }
+  let key = @cloud.hmac(@utf8.encode(secret), b"moon river's links")
+  Some(text => {
+    let out = StringBuilder::new()
+    for byte in @cloud.hmac(key, @utf8.encode(text)) {
+      out.write_string(byte.to_hex())
+    }
+    out.to_string()
+  })
 }

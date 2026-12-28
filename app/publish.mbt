@@ -66,10 +66,7 @@ fn Site::printed(
 
 ///|
 /// Where the public pages are, and a QR code for the heats there.
-fn Site::public_code(
-  self : Site,
-  page : Page,
-) -> (String, @web.Html) raise {
+fn Site::public_code(self : Site, page : Page) -> (String, @web.Html) raise {
   let at = "\{page.origin}\{self.root}/public"
   guard @qr.encode("\{at}/heats") is Some(code) else {
     raise @web.BadRequest("too long for a QR code")
@@ -86,7 +83,7 @@ fn Site::publish(self : Site, page : Page) -> Page raise {
     questions: any("questions"),
     scores: any("scores"),
   }
-  let form : @web.Form = { model: "event", errors: [] }
+  let form : @web.Form = { model: "event", errors: [], }
   page.showing(publish_page(self, self.event(), form, at, code, has))
 }
 
@@ -108,9 +105,7 @@ fn Site::qrcode(self : Site, page : Page) -> Page raise {
 /// How the public pages look, which the Publish page saves as soon as it's changed.
 fn Site::save_public_pages(self : Site, form : @web.Fields) -> Answer raise {
   let was = self.event()
-  let flag = (name, was) => {
-    form.text(name).map(v => v == "1").unwrap_or(was)
-  }
+  let flag = (name, was) => form.text(name).map(v => v == "1").unwrap_or(was)
   ignore(
     @rows.update(
       self.db,

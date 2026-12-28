@@ -28,7 +28,8 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
 | What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event |
 | The Publish page, its QR code, the heats that anyone may see, and what people answered to questions | ported, compared with Rails for every live event and tried in a browser |
-| Judges: who's there, and sharing couples out among them | yes |
+| Judges: who's there, and sharing couples out among them | ported, compared with Rails for every live event |
+| Judges' recordings, and the page where a student hears them | ported, compared with Rails for every live event and tried in a browser with a made-up microphone |
 | The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 
@@ -203,15 +204,15 @@ Not done yet, here or in showcase:
 
 - When an entry's partner is changed, whether that's too many heats for the new one isn't checked.
 
-Not done yet:
+Files and links, and what's not done yet:
 
-- A student's page has no link to their recordings: it has a token that only Rails can make. (Phase 5.)
-- Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
+- A student's link to their recordings is signed with `SECRET_KEY_BASE`, or else `RAILS_MASTER_KEY`, and lasts 30 days, as in showcase. Links that showcase made don't work here. With neither set, there's no link.
+- Recordings are sent and played from this app's own addresses, as songs are. The pages to list and edit them all by hand aren't here, as nothing links to them.
+- Files belonging to removed or replaced recordings and songs stay where they are. Rails removes them in a job.
 - A song's address is this app's, which sends the browser to a signed address in the cloud (`cloud/`) when it's played. Rails signs them in the page, so
   a page that's been open for an hour can't play any that weren't loaded by then. The keys are those that Fly gives an app with a bucket: `BUCKET_NAME`,
   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_ENDPOINT_URL_S3`. Without them only what's in `RAILS_STORAGE` plays.
 - A song that's sent here goes to this machine's disk under Rails' names, and then, on Fly.io, to the cloud, as in showcase.
-- The pages to print are sent to showcase. (Phase 5.)
 - The DJ's copy of the playlist is a ZIP that's sent as it's made, with each song as a file of its own, named by heat. In showcase a job makes one page with the
   songs inside it, half as large again, and the page is told when it's ready; that page has to be loaded whole before anything plays. The ZIP has to be
   extracted first. A song that can't be found is listed in `NOT INCLUDED.txt`.
@@ -313,6 +314,13 @@ The agenda's settings, fixed in showcase (7ae5745b to 2a833fe9):
 
 - Locking the agenda only took buttons away. A page from before that could still redo, renumber, undo and clean, and saving its settings could redo everything. Dragging a category was already refused.
 - Settings that couldn't be saved led to an error page. They're saved here: all that could be wrong is the event's date or its counter's file, which aren't on that form.
+
+Recordings, fixed in showcase (e36df9cf to c9f8e970):
+
+- Going on to the next heat kept the first heat's couples in the menu, so what was recorded went to them, in place of what they had, and wasn't shown.
+- A student's link always said that the student wasn't found.
+- A recording that couldn't be sent was thrown away without saying so. Deleting a new one only took it off the page.
+- The arrows went by category instead of number, skipped finals, or offered a round there isn't. A heat of several dances was named after one of them.
 
 Assigning judges, fixed in showcase (cfd4d53a to d8cd4911). It's used by a third of the live events:
 

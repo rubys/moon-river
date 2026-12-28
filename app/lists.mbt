@@ -80,7 +80,10 @@ fn Site::print_tables(self : Site, papersize : String?) -> Answer raise {
 
 ///|
 /// Which tables each studio has.
-fn Site::print_tables_by_studio(self : Site, papersize : String?) -> Answer raise {
+fn Site::print_tables_by_studio(
+  self : Site,
+  papersize : String?,
+) -> Answer raise {
   let lists = self
     .laid_out()
     .filter_map(list => {
@@ -131,11 +134,11 @@ fn Site::print_staff(
 ) -> Answer raise {
   let studios = names_by_id(self.db, "SELECT id, name FROM studios", [])
   let professionals = sorted_people(
-      self.db,
-      "WHERE people.type = 'Professional'",
-      [],
-      sort,
-    ).map(p => {
+    self.db,
+    "WHERE people.type = 'Professional'",
+    [],
+    sort,
+  ).map(p => {
     let shown : Json = {
       "name": p.name,
       "studio": json_text(p.studio_id.bind(id => studios.get(id))),
@@ -145,11 +148,11 @@ fn Site::print_staff(
   })
   let studio : @rows.Studio = find(self.db, 0)
   let staff = sorted_people(
-      self.db,
-      "WHERE people.studio_id = 0",
-      [],
-      Some("name"),
-    ).map(p => {
+    self.db,
+    "WHERE people.studio_id = 0",
+    [],
+    Some("name"),
+  ).map(p => {
     let shown : Json = { "name": p.name, "role": json_text(p.type_) }
     shown
   })
@@ -242,7 +245,7 @@ fn Site::print_answers(self : Site, papersize : String?) -> Answer raise {
     let asked : Array[Json] = []
     for x in x.questions {
       let (question, answers) = x
-      let counts : Map[String, Int] = Map([])
+      let counts : Map[String, Int32] = Map([])
       let choice = question.question_type == "radio"
       if choice {
         let choices = @json.parse(question.choices.unwrap_or("[]")) catch {
@@ -352,18 +355,23 @@ fn Agenda::to_play(
     return heats.map(c => {
       let combo = c.solo.bind(s => s.combo_dance_id).map(name)
       let song = [c.solo.bind(s => s.song), c.solo.bind(s => s.artist)].filter_map(text => {
-        if blank(text) {
-          None
-        } else {
-          text
-        }
-      })
+          if blank(text) {
+            None
+          } else {
+            text
+          }
+        },
+      )
       row(
         None,
         c.heat.category,
         [Some(name(c.heat.dance_id)), combo].filter_map(n => n).join(" / "),
         None,
-        if song.is_empty() { None } else { Some(song.join(" - ")) },
+        if song.is_empty() {
+          None
+        } else {
+          Some(song.join(" - "))
+        },
       )
     })
   }
@@ -417,7 +425,11 @@ fn Agenda::to_play(
         row(
           Some("\{round.0} \{slot}"),
           kind,
-          if play.is_empty() { "DJ's choice" } else { play.join(" / ") },
+          if play.is_empty() {
+            "DJ's choice"
+          } else {
+            play.join(" / ")
+          },
           Some(names),
           None,
         ),

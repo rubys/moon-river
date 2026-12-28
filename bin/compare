@@ -19,6 +19,7 @@
 ENV['TZ'] = 'UTC'
 require 'digest'
 require 'json'
+require 'openssl'
 require 'open3'
 require 'net/http'
 require 'fileutils'
@@ -213,7 +214,7 @@ check = lambda do |run|
   rescue IOError
     nil
   end
-  pid = spawn({ 'RAILS_DB_VOLUME' => File.dirname(run[:mine]), 'RAILS_APP_DB' => run[:name], 'PORT' => port.to_s, 'RAILS_LOCALE' => locale,
+  pid = spawn({ 'RAILS_DB_VOLUME' => File.dirname(run[:mine]), 'RAILS_APP_DB' => run[:name], 'PORT' => port.to_s, 'RAILS_LOCALE' => locale, 'SECRET_KEY_BASE' => 'compared',
     'TURBO_CABLE_BROADCAST_URL' => "http://127.0.0.1:#{sink.addr[1]}/_broadcast" }, server, '--no-login', '--deal-in-order',
     chdir: work, %i[out err] => File.join(work, "#{run[:name]}.mine.log"))
   100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }

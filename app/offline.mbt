@@ -70,6 +70,7 @@ pub fn Setup::site(
     deal,
     read_only: self.read_only,
     storage: None,
+    seal: None,
     new_key: () => "",
     auth: None,
     started: "",

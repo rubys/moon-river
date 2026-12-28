@@ -91,6 +91,7 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     read_only: env("SHOWCASE_READONLY") is Some(_),
     storage: env("RAILS_STORAGE"),
     cloud: cloud().map(signer),
+    seal: sealer(),
     host: env("RAILS_PROXY_HOST"),
     new_key,
     auth,
@@ -300,7 +301,10 @@ fn sheets(data : Json) -> Array[@xlsx.Sheet] {
         None
       }
     })
-    Some({ name: sheet.0, rows: [headings.map(h => @xlsx.Cell::Text(h)), ..rows], })
+    Some({
+      name: sheet.0,
+      rows: [headings.map(h => @xlsx.Cell::Text(h)), ..rows],
+    })
   })
 }
 
@@ -361,113 +365,113 @@ async fn main {
   println("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
   // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.
   let sending = if env("FLY_REGION") is Some(_) { site.cloud } else { None }
-  @async.with_task_group() <| (background => {
-  server.run_forever(allow_failure=true) <| ((request, body, conn) => {
-    let path = @web.cut(request.path, "?").0
-    if request.meth is Get &&
-      static_file(site, path) is Some((file, kind)) &&
-      @fs.exists(file) {
-      let f = @fs.open(file, mode=ReadOnly)
-      defer f.close()
-      conn
-      ..send_response(200, "OK", extra_headers={ "Content-Type": kind })
-      ..write_reader(f)
-      .end_response()
-      return
-    }
-    let headers : Map[String, String] = Map([])
-    for name, value in request.headers {
-      headers[name.to_string().to_lower()] = value
-    }
-    let answer = answer(site, logins, request, path, headers, body)
-    // Such as a picture that was never copied to this machine.
-    let missing = answer.response.file is Some(file) && !@fs.exists(file)
-    let answer = if missing {
-      { ..answer, response: @web.Response::text("Not found", status=404), }
-    } else {
-      answer
-    }
-    let answer = keep(answer)
-    if !answer.response.print.is_empty() && !path.has_suffix(".typst") {
-      let tagged = request.path.contains("tagged=true")
-      try pdf(answer.response, tagged~) catch {
-        e if @async.is_being_cancelled() => raise e
-        Unprintable(why) if answer.response.instead != "" => {
-          println("\{path} not printed: \{why}")
-          conn
-          ..send_response(422, "", extra_headers={
-            "Content-Type": "text/html; charset=utf-8",
-          })
-          ..write_string(answer.response.instead)
-          .end_response()
-        }
-        e => {
-          println("\{path} not printed: \{e}")
-          conn
-          ..send_response(500, "", extra_headers={
-            "Content-Type": "text/plain; charset=utf-8",
-          })
-          ..write_string("This couldn't be printed. Is Typst installed here?")
-          .end_response()
-        }
-      } noraise {
-        bytes =>
-          conn
-          ..send_response(200, "", extra_headers={
-            "Content-Type": "application/pdf",
-            "Cache-Control": "no-store",
-          })
-          ..write(bytes)
-          .end_response()
+  @async.with_task_group() <| background => {
+    server.run_forever(allow_failure=true) <| ((request, body, conn) => {
+      let path = @web.cut(request.path, "?").0
+      if request.meth is Get &&
+        static_file(site, path) is Some((file, kind)) &&
+        @fs.exists(file) {
+        let f = @fs.open(file, mode=ReadOnly)
+        defer f.close()
+        conn
+        ..send_response(200, "OK", extra_headers={ "Content-Type": kind })
+        ..write_reader(f)
+        .end_response()
+        return
       }
-      return
-    }
-    if path.has_suffix(".xlsx") && answer.response.status == 200 {
-      let bytes = @xlsx.write(sheets(@json.parse(answer.response.body)))
-      conn
-      ..send_response(200, "", extra_headers={
-        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Cache-Control": "no-store",
-      })
-      ..write(bytes)
-      .end_response()
-      return
-    }
-    let answer = if answer.response.print.is_empty() {
-      answer
-    } else {
-      { ..answer, response: bundle(answer.response), }
-    }
-    let out : Map[@http.CaseInsensitiveString, String] = Map([])
-    for h in answer.response.headers {
-      out[h.0] = h.1
-    }
-    if !answer.response.zip.is_empty() {
-      send_zip(conn, request.meth is Head, answer.response.zip, out)
-    } else if answer.response.file is Some(file) {
-      send_file(conn, request.meth is Head, file, headers.get("range"), out)
-    } else {
-      conn.send_response(answer.response.status, "", extra_headers=out)
-      if !(request.meth is Head) {
-        conn.write_string(answer.response.body)
+      let headers : Map[String, String] = Map([])
+      for name, value in request.headers {
+        headers[name.to_string().to_lower()] = value
       }
-    }
-    conn.end_response()
-    if sending is Some(sign) && !answer.response.keep.is_empty() {
-      background.spawn_bg(allow_failure=true, () => {
-        upload(site, sign) catch {
+      let answer = answer(site, logins, request, path, headers, body)
+      // Such as a picture that was never copied to this machine.
+      let missing = answer.response.file is Some(file) && !@fs.exists(file)
+      let answer = if missing {
+        { ..answer, response: @web.Response::text("Not found", status=404), }
+      } else {
+        answer
+      }
+      let answer = keep(answer)
+      if !answer.response.print.is_empty() && !path.has_suffix(".typst") {
+        let tagged = request.path.contains("tagged=true")
+        try pdf(answer.response, tagged~) catch {
           e if @async.is_being_cancelled() => raise e
-          e => println("songs not sent to the cloud: \{e}")
+          Unprintable(why) if answer.response.instead != "" => {
+            println("\{path} not printed: \{why}")
+            conn
+            ..send_response(422, "", extra_headers={
+              "Content-Type": "text/html; charset=utf-8",
+            })
+            ..write_string(answer.response.instead)
+            .end_response()
+          }
+          e => {
+            println("\{path} not printed: \{e}")
+            conn
+            ..send_response(500, "", extra_headers={
+              "Content-Type": "text/plain; charset=utf-8",
+            })
+            ..write_string("This couldn't be printed. Is Typst installed here?")
+            .end_response()
+          }
+        } noraise {
+          bytes =>
+            conn
+            ..send_response(200, "", extra_headers={
+              "Content-Type": "application/pdf",
+              "Cache-Control": "no-store",
+            })
+            ..write(bytes)
+            .end_response()
         }
-      })
-    }
-    if broadcast_url is Some(url) {
-      for b in answer.broadcasts {
-        send(url, b)
+        return
       }
-    }
-  })
-  })
+      if path.has_suffix(".xlsx") && answer.response.status == 200 {
+        let bytes = @xlsx.write(sheets(@json.parse(answer.response.body)))
+        conn
+        ..send_response(200, "", extra_headers={
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Cache-Control": "no-store",
+        })
+        ..write(bytes)
+        .end_response()
+        return
+      }
+      let answer = if answer.response.print.is_empty() {
+        answer
+      } else {
+        { ..answer, response: bundle(answer.response), }
+      }
+      let out : Map[@http.CaseInsensitiveString, String] = Map([])
+      for h in answer.response.headers {
+        out[h.0] = h.1
+      }
+      if !answer.response.zip.is_empty() {
+        send_zip(conn, request.meth is Head, answer.response.zip, out)
+      } else if answer.response.file is Some(file) {
+        send_file(conn, request.meth is Head, file, headers.get("range"), out)
+      } else {
+        conn.send_response(answer.response.status, "", extra_headers=out)
+        if !(request.meth is Head) {
+          conn.write_string(answer.response.body)
+        }
+      }
+      conn.end_response()
+      if sending is Some(sign) && !answer.response.keep.is_empty() {
+        background.spawn_bg(allow_failure=true, () => {
+          upload(site, sign) catch {
+            e if @async.is_being_cancelled() => raise e
+            e => println("songs not sent to the cloud: \{e}")
+          }
+        })
+      }
+      if broadcast_url is Some(url) {
+        for b in answer.broadcasts {
+          send(url, b)
+        }
+      }
+    })
+  }
 }
 
 ///|
@@ -498,7 +502,12 @@ async fn answer(
     None
   }
   guard read_body(body, headers.get("content-length")) is Some(bytes) else {
-    return plain(@web.Response::text("That's too large to send: 150 MB at most, so send songs a few at a time.", status=413))
+    return plain(
+      @web.Response::text(
+        "That's too large to send: 150 MB at most, so send songs a few at a time.",
+        status=413,
+      ),
+    )
   }
   let request = @web.Request::new(
     method_name(request.meth),

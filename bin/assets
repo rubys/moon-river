@@ -37,6 +37,8 @@ mkdir -p "$here/public"
 if [ -d "$here/public/assets" ]; then mv "$here/public/assets" "$work/old-assets"; fi
 mv public/assets "$here/public/assets"
 cp public/intertwingly.png "$here/public/"
+# The one stylesheet that only its own page asks for.
+cp app/assets/stylesheets/dictaphone.css "$here/public/"
 # What PDFs are made with. The templates, in typst/, are kept here.
 mkdir -p "$here/public/fonts"
 cp app/typst/fonts/*.ttf public/fonts/*.ttf "$here/public/fonts/"

@@ -38,6 +38,9 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       | ["public" | "event", "counter"]
       | ["public", "counter-art", _]
       | ["public", "tables" | "heats"]
+      // For those who have the link.
+      | ["public", "recordings", "student", _]
+      | ["public", "recordings", "student", _, _]
       // Only code: a browser may fetch its worker without the password it has.
       | ["offline", _],
     ) => Anyone
@@ -47,8 +50,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       "GET",
       ["studios", id]
       | ["studios", id, "solos" | "invoice" | "student-invoices" | "scores"],
-    ) =>
-      Owners(Some([id_of(id)]), trust=25)
+    ) => Owners(Some([id_of(id)]), trust=25)
     ("GET", ["people", "new"]) | ("POST", ["people"] | ["people", "type"]) =>
       Owners(None, trust=50)
     // The other lists.
@@ -119,6 +121,7 @@ pub fn Site::is_public(self : Site, path : String) -> Bool {
       true
     Some(rest) =>
       rest.has_prefix("/public/counter-art/") ||
+      rest.has_prefix("/public/recordings/student/") ||
       (
         rest.strip_prefix("/offline/") is Some(file) &&
         offline_files.contains(file.to_owned())

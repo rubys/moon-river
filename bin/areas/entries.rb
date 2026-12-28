@@ -111,7 +111,7 @@ if first && level && age
   end
   chosen.first(4).each_with_index do |id, i|
     save.(id, 'entry[level]' => i.even? ? (other_level || level) : level)
-    get "/people/#{subject.(id)}", mask: [['<a class="btn-purple" href="/public/recordings/student/[^"]*">Recordings</a>', '']]
+    get "/people/#{subject.(id)}", mask: [['/public/recordings/student/\d[^"]*', '/public/recordings/student/TOKEN']]
   end
   chosen[4..]&.first(3)&.each do |id|
     another = who.("type = 'Professional' AND role = 'Both'", 1).first

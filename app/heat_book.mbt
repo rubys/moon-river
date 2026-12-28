@@ -53,8 +53,7 @@ fn Book::combo(self : Book, c : Couple) -> String {
 /// A judge's own book has only the couples they're to score.
 fn Book::to_score(self : Book, couples : Array[Couple]) -> Array[Couple] {
   match (self.judge, couples) {
-    (Some(judge), [first, ..]) if first.heat.category
-      is Some("Open" | "Closed") => {
+    (Some(judge), [first, ..]) if first.heat.category is Some("Open" | "Closed") => {
       let name = display_name(judge.name)
       couples.filter(c => self.assigned.get(c.heat.id) == Some(name))
     }
@@ -163,7 +162,9 @@ fn Book::row(self : Book, c : Couple, number : Double) -> Json {
     "scratched": c.number() < 0,
     "judge": if self.kind == "judge" && self.judge is None {
       let name = self.assigned.get(c.heat.id).unwrap_or("")
-      Json::string(String::from_iter(name.iter().filter(c => c is ('A'..='Z'))))
+      Json::string(
+        String::from_iter(name.iter().filter(c => c is ('A'..<='Z'))),
+      )
     } else {
       Json::null()
     },
@@ -226,10 +227,7 @@ fn Book::solo(self : Book, c : Couple) -> Json {
     [c.follow, c.lead]
   }
   let studio = pair[0].studio_id.bind(id => self.studios.get(id))
-  let dancers = [
-    ..pair,
-    ..c.formation.filter(f => f.0.on_floor).map(f => f.1),
-  ]
+  let dancers = [..pair, ..c.formation.filter(f => f.0.on_floor).map(f => f.1)]
   let names = if dancers is [one, two] {
     joined(one, two)
   } else {
@@ -240,7 +238,13 @@ fn Book::solo(self : Book, c : Couple) -> Json {
   let teacher = match c.entry.instructor_id {
     Some(id) => self.instructors.get(id)
     None =>
-      Some(if c.follow.id == c.subject.id { c.lead.name } else { c.follow.name })
+      Some(
+        if c.follow.id == c.subject.id {
+          c.lead.name
+        } else {
+          c.follow.name
+        },
+      )
   }
   {
     "dance": "\{self.dance_name(c.heat.dance_id)}\{self.combo(c)}",

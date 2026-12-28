@@ -21,8 +21,8 @@ dancing = ['id IN (SELECT person_id FROM formations)', 'id IN (SELECT person_id 
   'id IN (SELECT invoice_to_id FROM people)', "role = 'Both'", "type = 'Emcee'", "type = 'DJ'", "type = 'Student'", "type = 'Professional'",
   "type = 'Judge' AND name IN (SELECT name FROM people WHERE type = 'Professional')"].flat_map { |where| some.(where, 2) }
 busiest = ids('SELECT lead_id FROM entries JOIN heats ON entry_id = entries.id WHERE lead_id <> 0 GROUP BY 1 ORDER BY count(*) DESC LIMIT 1')
-# The link to a student's recordings has a token that only Rails can make.
-recordings = [['<a class="btn-purple" href="/public/recordings/student/[^"]*">Recordings</a>', '']]
+# The link to a student's recordings is signed, each app for itself.
+recordings = [['/public/recordings/student/\d[^"]*', '/public/recordings/student/TOKEN']]
 look = ->(id) { get "/people/#{id}", mask: recordings }
 (interesting + dancing + busiest).uniq.each(&look)
 get '/people/99999999'

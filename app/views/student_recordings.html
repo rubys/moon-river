@@ -1,0 +1,50 @@
+<%! student_recordings(page : Page, student : @rows.Person, heard : Array[Heard], link : String, code : @web.Html) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <div class="mx-auto">
+    <%= notice(page) %>
+
+    <h1 class="font-bold text-4xl">Recordings for <%= display_name(student.name) %></h1>
+
+    <% if !heard.is_empty() { %>
+      <div class="min-w-full overflow-hidden overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-300">
+          <thead>
+            <tr>
+              <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">Heat</th>
+              <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Partner</th>
+              <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Judge</th>
+              <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Recording</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            <% for h in heard { %>
+              <tr>
+                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-0"><%= number_text(h.heat) %></td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500"><%= display_name(h.partner.name) %></td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500"><%= display_name(h.judge.name) %></td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                  <% if h.file is Some((file, kind)) { %>
+                    <audio controls preload="none" class="w-full max-w-xs">
+                      <source src="<%= file %>" type="<%= kind %>">
+                      Your browser does not support the audio element.
+                    </audio>
+                  <% } else { %>
+                    <span class="text-gray-400">No recording</span>
+                  <% } %>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="mt-8 text-center">
+        <p class="text-gray-500 text-lg">No recordings found for this student.</p>
+      </div>
+    <% } %>
+
+    <div class="mt-8 text-center">
+      <div class="inline-block w-60" title="<%= link %>"><%= code %></div>
+    </div>
+  </div>
+</div>

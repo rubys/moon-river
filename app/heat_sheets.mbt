@@ -42,10 +42,7 @@ fn Site::program(self : Site) -> Program raise {
   let (heats, _) = couples(self.db, "1 = 1", [])
   heats.stable_sort_by(listed_before)
   let wanted = Map::from_iter(
-    heats
-    .iter()
-    .filter(c => c.number() != 0)
-    .map(c => (c.number().abs(), ())),
+    heats.iter().filter(c => c.number() != 0).map(c => (c.number().abs(), ())),
   )
   let floors = if wanted.is_empty() {
     Map([])
@@ -112,7 +109,11 @@ fn joined(one : @rows.Person, other : @rows.Person) -> String {
 /// `Heat#partners`: who else is dancing. A solo may have any number.
 fn Couple::others(self : Couple, person : @rows.Person) -> Array[@rows.Person] {
   if !self.is_solo() {
-    let other = if self.follow.id == person.id { self.lead } else { self.follow }
+    let other = if self.follow.id == person.id {
+      self.lead
+    } else {
+      self.follow
+    }
     return [other].filter(p => p.id != 0)
   }
   let list : Array[@rows.Person] = []
@@ -188,13 +189,15 @@ fn Sheets::section(
     let row : Json = {
       "time": if program.timed {
         let time = start.map(at => self.site.clock(at)).unwrap_or("")
-        Json::string(
-          time.trim_end(chars="apm").trim_end(chars=" ").to_owned(),
-        )
+        Json::string(time.trim_end(chars="apm").trim_end(chars=" ").to_owned())
       } else {
         Json::null()
       },
-      "number": if n == 0 { "–" } else { number_text(n.abs()) },
+      "number": if n == 0 {
+        "–"
+      } else {
+        number_text(n.abs())
+      },
       "room": json_text(self.room(c)),
       "dance": program.agenda.dances
       .get(c.heat.dance_id)
@@ -213,9 +216,7 @@ fn Sheets::section(
   let count = (kinds : Array[String]) => {
     heats
     .iter()
-    .filter(c => {
-      c.number() > 0 && kinds.contains(c.heat.category.unwrap_or(""))
-    })
+    .filter(c => c.number() > 0 && kinds.contains(c.heat.category.unwrap_or("")))
     .count()
   }
   let totals = [
@@ -280,9 +281,7 @@ fn Site::heat_sheets(
   let by_studio : Map[Int64, Array[Couple]] = Map([])
   for c in program.heats {
     if sheets.room_given(c) is None {
-      sheets.unplaced
-      .get_or_init(c.number().abs(), () => [])
-      .push(c.heat.id)
+      sheets.unplaced.get_or_init(c.number().abs(), () => []).push(c.heat.id)
     }
     let who = [c.lead.id, c.follow.id]
     for f in c.formation {
@@ -316,9 +315,7 @@ fn Site::heat_sheets(
     if is_professional(person) && taught.get(person.id) is Some(couples) {
       rows += couples.length()
       sections.push(
-        sheets.section(Some("Couples"), couples, c => [
-          joined(c.follow, c.lead),
-        ]),
+        sheets.section(Some("Couples"), couples, c => [joined(c.follow, c.lead)]),
       )
     }
     list.push({
@@ -333,10 +330,9 @@ fn Site::heat_sheets(
     for studio in studios {
       guard by_studio.get(studio.id) is Some(heats) else { continue }
       rows += heats.length()
-      let section = sheets.section(None, heats, c => [
-        display_name(c.lead.name),
-        display_name(c.follow.name),
-      ])
+      let section = sheets.section(None, heats, c => {
+        [display_name(c.lead.name), display_name(c.follow.name)]
+      })
       list.push({
         "name": studio.name,
         "back": Json::null(),

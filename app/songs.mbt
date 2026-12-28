@@ -138,9 +138,7 @@ fn Site::song_drop(self : Site, request : @web.Request) -> Answer raise {
     let places = between.map(s => s.order)
     for i, song in between {
       let place = if from > to { (i + 1) % n } else { (i + n - 1) % n }
-      ignore(
-        @rows.update(self.db, song, { ..song, order: places[place], }),
-      )
+      ignore(@rows.update(self.db, song, { ..song, order: places[place], }))
     }
   })
   let notice = "\{source.title.unwrap_or("")} was successfully moved."
@@ -171,7 +169,7 @@ fn Site::song_form(
   self : Site,
   song : @rows.Song,
   dance : Int64,
-  errors? : Array[@web.FieldError] = [],
+  errors~ : Array[@web.FieldError] = [],
 ) -> SongForm raise {
   {
     form: { model: "song", errors, },

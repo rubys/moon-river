@@ -71,17 +71,12 @@ fn Placing::runoff(
 fn places(
   marks : Map[Int64, Array[Int64]],
   majority : Int32,
-  first? : Int64 = 1,
+  first~ : Int64 = 1,
   last? : Int64,
 ) -> Map[Int64, Double] {
   let last = match last {
     Some(last) => last
-    None =>
-      marks
-      .values()
-      .flat_map(list => list.iter())
-      .maximum()
-      .unwrap_or(0)
+    None => marks.values().flat_map(list => list.iter()).maximum().unwrap_or(0)
   }
   let placing : Placing = {
     marks: marks.copy(),

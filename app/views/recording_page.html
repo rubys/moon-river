@@ -1,0 +1,66 @@
+<%! recording_page(site : Site, page : Page, event : @rows.Event, heat : RecordingPage) %>
+<link rel="stylesheet" href="<%= site.assets %>/dictaphone.css">
+<div class="flex flex-col h-screen max-h-screen w-full">
+  <%= notice(page) %>
+
+  <h1 class="grow font-bold text-4xl pt-1 pb-3 text-center mx-8">
+    <a rel="up" href="<%= site.heatlist_path(heat.judge.id, Some("recordings")) %>#heat_<%= heat.first.heat.id %>">
+      <span>Heat <%= number_text(heat.number) %>:<br class="block sm:hidden"> <%= heat.title %><%= heat.combo %>
+      </span>
+    </a>
+
+    <% if heat.dance is Some(dance) { %>
+    <div class="text-2xl font-normal"><%= dance %></div>
+    <% } %>
+  </h1>
+
+  <div class="h-full flex flex-col max-h-[85%] dictaphone-container" data-judge-id="<%= heat.judge.id %>" data-controller="recordings">
+    <div id="main-controls">
+      <section class="main-controls">
+        <canvas class="visualizer" height="60px"></canvas>
+        <div class="subject-selector">
+          <select id="subject-select" name="subject_id">
+            <% for c in heat.couples { %>
+              <option value="<%= c.heat.id %>" data-upload-path="<%= site.upload_recording_path(heat.judge.id, c.heat.id) %>"><%= c.called() %></option>
+            <% } %>
+          </select>
+        </div>
+        <div id="buttons">
+          <button class="record">Record</button>
+          <button class="stop">Stop</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="sound-clips">
+      <% for r in heat.recorded { %>
+        <article class="clip" id="recording_<%= r.id %>" data-heat="<%= r.couple.heat.id %>" data-path="<%= site.recording_path(r.id) %>">
+          <audio controls="" src="<%= r.file.unwrap_or("") %>" preload="none"></audio>
+          <p><%= r.couple.called() %></p>
+          <form class="delete" method="post" action="<%= site.recording_path(r.id) %>"><input type="hidden" name="_method" value="delete" autocomplete="off"><button class="delete" data-action="click-&gt;recordings#deleteRecording" type="submit">Delete</button></form>
+        </article>
+      <% } %>
+    </section>
+  </div>
+
+  <div class="flex flex-row w-full">
+    <div class="align-middle">
+      <% if heat.previous is Some(to) { %>
+      <a class="text-2xl lg:text-4xl" rel="prev" href="<%= to %>">&lt;&lt;</a>
+      <% } %>
+    </div>
+
+    <h1 class="font-bold text-2xl pt-1 pb-3 flex-1 text-center">
+      <a href="<%= site.person_path(heat.judge.id) %>"><%= display_name(heat.judge.name) %></a>
+      <a href="<%= site.root %>/">
+        <img class="absolute right-4 top-4 h-8" src="<%= "/\{site.logo}" %>">
+      </a>
+    </h1>
+
+    <div class="align-middle">
+      <% if heat.next is Some(to) { %>
+      <a class="text-2xl lg:text-4xl" rel="next" href="<%= to %>">&gt;&gt;</a>
+      <% } %>
+    </div>
+  </div>
+</div>

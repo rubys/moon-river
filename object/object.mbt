@@ -119,7 +119,7 @@ pub fn handle(
   body : Bytes,
 ) -> String {
   let site : @app.Site = {
-    db: { sql: Object::{ db, }, now: iso_now },
+    db: { sql: Object::{ db, }, now: iso_now, },
     name,
     root: "",
     assets: "",
@@ -132,6 +132,7 @@ pub fn handle(
     read_only: false,
     storage: None,
     cloud: None,
+    seal: None,
     host: None,
     deal: n => {
       let places = order(n)

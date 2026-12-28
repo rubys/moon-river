@@ -28,6 +28,8 @@ priv struct PersonPage {
   /// Whether there's anyone else to announce heats, or to play the music.
   no_emcee : Bool
   no_dj : Bool
+  /// Where a student's recordings are, if judges make any.
+  recordings : String?
 }
 
 ///|
@@ -405,6 +407,13 @@ fn Site::person_show(self : Site, page : Page, id : Int64) -> Page raise {
       },
       no_emcee: !any("SELECT 1 FROM people WHERE type = 'Emcee'"),
       no_dj: !any("SELECT 1 FROM people WHERE type = 'DJ'"),
+      recordings: if event.judge_recordings &&
+        is_student(person) &&
+        person.invoice_to_id is None {
+        self.student_recordings_path(id)
+      } else {
+        None
+      },
     }),
   )
 }

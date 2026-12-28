@@ -196,13 +196,12 @@ fn Site::share_out(
   for number, couples in heats {
     let free = judges.filter(j => {
       !(j.person.exclude_id is Some(own) &&
-        dancing.get(number).map(who => who.contains(own)).unwrap_or(false))
+      dancing.get(number).map(who => who.contains(own)).unwrap_or(false))
     })
     for c in couples {
       let near = match rooms.get(c.heat.id) {
-        Some(room) => {
+        Some(room) =>
           free.filter(j => j.ballroom is None || j.ballroom == Some(room))
-        }
         None => free
       }
       let able = if near.is_empty() { free } else { near }
@@ -256,8 +255,7 @@ fn Site::clear_assignments(
 ) -> Unit raise {
   let scores : Array[@rows.Score] = @rows.select(self.db, "ORDER BY id", [])
   let heats : Map[Int64, Double] = Map([])
-  for
-    r in self.db.query("SELECT id, coalesce(number, 0) FROM heats", []) {
+  for r in self.db.query("SELECT id, coalesce(number, 0) FROM heats", []) {
     if (r[0].int(), r[1].real()) is (Some(id), Some(number)) {
       heats[id] = number
     }

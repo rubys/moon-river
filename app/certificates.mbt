@@ -75,7 +75,9 @@ fn Site::certificates(
     .filter(part => part != "")
     .map(part => {
       let n = @web.cast_int(part.to_owned()).unwrap_or(0)
-      Json::number((if n < 0 { 0L } else if n > 255 { 255L } else { n }).to_double())
+      Json::number(
+        (if n < 0 { 0L } else if n > 255 { 255L } else { n }).to_double(),
+      )
     })
     .to_array()
   let answer = self.print("certificates", params.get("papersize"), {

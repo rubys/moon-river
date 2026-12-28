@@ -391,11 +391,11 @@ fn Ledger::invoice(
         (billed || taught) &&
         x.people().any(id => ids.contains(id)) &&
         // An instructor's own invoice leaves out what students pay for.
-        !(audience is Instructor(_) && (is_student(x.lead) || is_student(x.follow)))
+        !(audience is Instructor(_) &&
+        (is_student(x.lead) || is_student(x.follow)))
       None => {
         let together = within(x.lead) && within(x.follow)
-        (billed && together) ||
-        (taught && (x.professional() || !together))
+        (billed && together) || (taught && (x.professional() || !together))
       }
     }
   })
@@ -555,10 +555,8 @@ fn by_couple(
   let entries = entries.copy()
   let level = (x : Billed) => (x.entry.level_id, x.entry.age_id)
   entries.stable_sort_by((a, b) => level(a).compare(level(b)))
-  let groups : Map[
-    (Int64, Int64),
-    (@rows.Person, @rows.Person, Array[Billed]),
-  ] = Map([])
+  let groups : Map[(Int64, Int64), (@rows.Person, @rows.Person, Array[Billed])] = Map([],
+  )
   for x in entries {
     let (one, two) = if is_student(x.follow) {
       (x.follow, x.lead)
@@ -576,8 +574,7 @@ fn by_couple(
 /// Whether someone is on this invoice.
 fn Invoice::has(self : Invoice, p : @rows.Person) -> Bool {
   if self.audience.by_student() &&
-    !(p.type_
-    is Some("Student" | "Guest" | "Franchisee" | "Studio Staff")) {
+    !(p.type_ is Some("Student" | "Guest" | "Franchisee" | "Studio Staff")) {
     return false
   }
   match self.audience.person() {
@@ -689,11 +686,7 @@ fn Invoice::everybody(self : Invoice) -> Json {
   {
     "rows": Json::array(rows),
     "total": Json::object(
-      site.sums(
-        entries=all.dances,
-        dances=all.cost,
-        purchases=all.purchases,
-      ),
+      site.sums(entries=all.dances, dances=all.cost, purchases=all.purchases),
     ),
   }
 }
@@ -760,10 +753,7 @@ fn Invoice::entries(
   for c in heats {
     let dance = match c.solo.bind(s => s.combo_dance_id) {
       Some(id) if c.is_solo() => {
-        let other = ledger.agenda.dances
-          .get(id)
-          .map(d => d.name)
-          .unwrap_or("")
+        let other = ledger.agenda.dances.get(id).map(d => d.name).unwrap_or("")
         "\{ledger.dance_name(c)} / \{other}"
       }
       _ => ledger.dance_name(c)
@@ -808,7 +798,11 @@ fn Invoice::entries(
     rows.push({
       "category": category,
       "dance": dance,
-      "level": if pros && category == "Solo" { "Pro Solo" } else { level },
+      "level": if pros && category == "Solo" {
+        "Pro Solo"
+      } else {
+        level
+      },
       "age": age,
       "count": count_text(line.count),
       "amount": site.amount(cents(line.amount)),
@@ -1087,7 +1081,11 @@ fn Site::studio_invoice(
   let ledger = self.ledger()
   let invoice = ledger.invoice(
     find(self.db, id),
-    if students { Students } else { WholeStudio },
+    if students {
+      Students
+    } else {
+      WholeStudio
+    },
   )
   self.print_invoices(papersize, ledger.event, [invoice.shown([])])
 }
@@ -1105,11 +1103,9 @@ fn Site::person_invoice(
   let ledger = self.ledger()
   let studio : @rows.Studio = find(self.db, person.studio_id.unwrap_or(-1))
   let payments = if dancing {
-    @rows.select(
-      self.db,
-      "WHERE person_id = ? ORDER BY date DESC, id",
-      [Integer(id)],
-    )
+    @rows.select(self.db, "WHERE person_id = ? ORDER BY date DESC, id", [
+      Integer(id),
+    ])
   } else {
     []
   }
@@ -1164,10 +1160,8 @@ fn Site::all_invoices(self : Site, papersize : String?) -> Answer raise {
     purchases=all.purchases,
   )
   total["people"] = Json::string(people.to_string())
-  self.print_invoices(
-    papersize,
-    ledger.event,
-    invoices,
-    summary={ "rows": Json::array(rows), "total": Json::object(total) },
-  )
+  self.print_invoices(papersize, ledger.event, invoices, summary={
+    "rows": Json::array(rows),
+    "total": Json::object(total),
+  })
 }

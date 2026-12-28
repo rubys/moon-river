@@ -77,17 +77,20 @@ fn Site::other_hosts(self : Site) -> Array[(String, String, String)] {
 ///|
 /// What to call a song's file, so that they sort as they'll be danced and a DJ's own program can play them.
 fn song_name(number : Double, filename : String) -> String {
-  let safe = filename.iter().fold(init=StringBuilder(), (out, c) => {
-    out.write_char(
-      // What Windows won't have in a name.
-      if c < ' ' || c is ('/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
-        '_'
-      } else {
-        c
-      },
-    )
-    out
-  })
+  let safe = filename
+    .iter()
+    .fold(init=StringBuilder(), (out, c) => {
+      out.write_char(
+        // What Windows won't have in a name.
+        if c < ' ' ||
+          c is ('/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+          '_'
+        } else {
+          c
+        },
+      )
+      out
+    })
   let whole = number_text(number)
   let digits = whole.split(".").next().unwrap_or("").length()
   "Heat \{"0".repeat(@cmp.maximum(0, 3 - digits))}\{whole} - \{safe}"
@@ -131,11 +134,14 @@ fn Site::djlist_zip(self : Site) -> Answer raise {
     $|Keep that folder next to dj-playlist.html.
     $|
   {
-    response: @web.Response::zip("dj-playlist \{self.name}.zip", [
-      ("DJ Playlist/README.txt", Here(@utf8.encode(about))),
-      ("DJ Playlist/dj-playlist.html", Here(@utf8.encode(page))),
-      ..files,
-    ]),
+    response: @web.Response::zip(
+      "dj-playlist \{self.name}.zip",
+      [
+        ("DJ Playlist/README.txt", Here(@utf8.encode(about))),
+        ("DJ Playlist/dj-playlist.html", Here(@utf8.encode(page))),
+        ..files,
+      ],
+    ),
     broadcasts: [],
   }
 }

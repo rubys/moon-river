@@ -67,11 +67,7 @@ fn Couple::everyone(self : Couple, event : @rows.Event) -> String {
 }
 
 ///|
-fn Site::public_heats(
-  self : Site,
-  page : Page,
-  search : String?,
-) -> Page raise {
+fn Site::public_heats(self : Site, page : Page, search : String?) -> Page raise {
   let program = self.program()
   let heats : Array[(Double, Array[Couple])] = []
   for c in program.heats {

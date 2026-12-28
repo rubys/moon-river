@@ -72,7 +72,7 @@ fn parts_given(value : String) -> Array[(String, String)] {
 
 ///|
 fn is_number(text : String) -> Bool {
-  text != "" && text.iter().all(c => c is ('0'..='9'))
+  text != "" && text.iter().all(c => c is ('0'..<='9'))
 }
 
 ///|
@@ -191,7 +191,7 @@ fn ScoreSheets::heat(
       })
     }
   }
-  let together : Json = { "score": marks.join(" · "), "good": [], "bad": [], }
+  let together : Json = { "score": marks.join(" · "), "good": [], "bad": [] }
   let notes = []
   for s in scores {
     let parts = parts_given(@web.strip(s.value.unwrap_or("")))
@@ -206,7 +206,11 @@ fn ScoreSheets::heat(
   others.stable_sort_by((a, b) => a.name.lexical_compare(b.name))
   let n = c.number()
   {
-    "number": if n == 0 { "–" } else { number_text(n.abs()) },
+    "number": if n == 0 {
+      "–"
+    } else {
+      number_text(n.abs())
+    },
     "dance": self.dance_name(c.heat.dance_id),
     "type": json_text(c.heat.category),
     "who": Json::array(others.map(p => Json::string(display_name(p.name)))),
@@ -420,12 +424,10 @@ fn ScoreSheets::sheet(
   let categories = self.whole_categories(person, heats)
   let listed = heats.filter(c => {
     let whole = self.event.student_judge_assignments &&
-      self.agenda.category(c.placed()) is Some({ use_category_scoring: true, .. })
+      self.agenda.category(c.placed())
+      is Some({ use_category_scoring: true, .. })
     !whole &&
-    (
-      c.number() > 0 ||
-      self.scores.get(c.heat.id).unwrap_or([]).any(given)
-    )
+    (c.number() > 0 || self.scores.get(c.heat.id).unwrap_or([]).any(given))
   })
   if listed.is_empty() && categories.is_empty() {
     return None
@@ -442,7 +444,11 @@ fn ScoreSheets::sheet(
 ///|
 /// The feedback buttons judges have: the event's own, or else what's usual for how it's scored.
 fn Site::skills(self : Site, event : @rows.Event) -> Array[Skill] raise {
-  let own : Array[@rows.Feedback] = @rows.select(self.db, "ORDER BY \"order\"", [])
+  let own : Array[@rows.Feedback] = @rows.select(
+    self.db,
+    "ORDER BY \"order\"",
+    [],
+  )
   if !own.is_empty() {
     return own.map(f => (f.abbr.unwrap_or(""), f.value.unwrap_or("")))
   }
@@ -513,9 +519,7 @@ fn Site::all_sheets(
   let studios = names_by_id(self.db, "SELECT id, name FROM studios", [])
   people
   .filter(p => p.id != 0)
-  .filter_map(p => {
-    sheets.sheet(p, p.studio_id.bind(id => studios.get(id)))
-  })
+  .filter_map(p => sheets.sheet(p, p.studio_id.bind(id => studios.get(id))))
 }
 
 ///|

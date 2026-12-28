@@ -13,7 +13,7 @@ check() { name=$1; shift; "$@" >"$logs/$name" 2>&1; echo $? >"$logs/$name.exit";
 { check native bin/moon test --target native --release
   check javascript env NODE_OPTIONS="--import $PWD/offline/web/preload.mjs" bin/moon test --target js --release offline; } &
 # Each on copies of its own: what one area removes, another would miss.
-for area in studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs heatlist heat scores callbacks offline; do check "${area/offline/offline-routes}" bin/compare --workers 3 $area -- $(bin/sample) & done
+for area in studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings heatlist heat scores callbacks offline; do check "${area/offline/offline-routes}" bin/compare --workers 3 $area -- $(bin/sample) & done
 # What a judge's browser answers and sends: the JavaScript build, in halves as it's slower.
 halves=$(mktemp -d); bin/sample | awk -v d="$halves" '{ print > (d "/" NR % 2) }'
 for half in 0 1; do check "browser-scores-$half" bin/compare --workers 3 --browser scores -- $(cat "$halves/$half") & done
@@ -26,6 +26,7 @@ check browser-pages bin/compare --workers 3 --browser heatlist heat -- $(bin/sam
   check browser-entries node test/entries.mjs "$judged"
   check browser-solos node test/solos.mjs "$judged"
   check browser-songs node test/songs.mjs "$judged"
+  check browser-recordings node test/recordings.mjs "$judged"
   check browser-formations node test/formations.mjs "$judged"
   check browser-multis node test/multis.mjs "$judged"
   check browser-dances node test/dances.mjs "$judged"
@@ -40,7 +41,7 @@ check offline node test/offline.mjs "$couples" &
   check live node test/live.mjs "$couples"; } &
 wait
 failed=0
-for name in native javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live offline; do
+for name in native javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-recordings browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live offline; do
   code=$(cat "$logs/$name.exit")
   if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed|as they were' "$logs/$name" | tail -1)"
   else failed=1; echo "FAIL  $name ($logs/$name)"; tail -15 "$logs/$name"; fi

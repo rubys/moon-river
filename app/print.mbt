@@ -29,7 +29,9 @@ fn Site::print(
       lines_of(event.location.unwrap_or("")).map(line => Json::string(line)),
     ),
     "date": json_text(
-      event.date.filter(date => !@web.is_blank(date)).map(date => self.long_date(date)),
+      event.date
+      .filter(date => !@web.is_blank(date))
+      .map(date => self.long_date(date)),
     ),
     "paper": Json::string(paper),
     "scale": Json::number(scale(event.font_size)),
@@ -82,7 +84,7 @@ fn lines_of(text : String) -> Array[String] {
 fn scale(font_size : String) -> Double {
   guard @web.cut(@web.strip(font_size), "%") is (number, Some(_)) &&
     number != "" &&
-    number.iter().all(c => c is ('0'..='9' | '.')) else {
+    number.iter().all(c => c is ('0'..<='9' | '.')) else {
     return 1.0
   }
   (@string.parse_double(number) catch { _ => 100.0 }) / 100.0
@@ -125,7 +127,11 @@ fn Site::labels(self : Site, papersize : String?) -> Answer raise {
       "studio": json_text(
         person.studio_id.map(id => studios.get(id)).unwrap_or(None),
       ),
-      "back": if staff { Json::null() } else { json_int(person.back) },
+      "back": if staff {
+        Json::null()
+      } else {
+        json_int(person.back)
+      },
       "staff": json_text(if staff { person.type_ } else { None }),
     }
     shown

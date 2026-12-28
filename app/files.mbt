@@ -2,16 +2,17 @@
 // then in the cloud.
 
 ///|
-/// A record's song.
+/// A record's file: its song, unless it's another it has by `name`.
 fn Site::file_of(
   self : Site,
   record_type : String,
   id : Int64,
+  name~ : String = "song_file",
 ) -> @rows.ActiveStorageBlob? raise {
   @rows.first(
     self.db,
-    "WHERE id = (SELECT blob_id FROM active_storage_attachments WHERE record_type = ? AND name = 'song_file' AND record_id = ? ORDER BY id LIMIT 1)",
-    [Text(record_type), Integer(id)],
+    "WHERE id = (SELECT blob_id FROM active_storage_attachments WHERE record_type = ? AND name = ? AND record_id = ? ORDER BY id LIMIT 1)",
+    [Text(record_type), Text(name), Integer(id)],
   )
 }
 
@@ -72,12 +73,13 @@ fn Site::play(self : Site, blob : @rows.ActiveStorageBlob) -> Answer raise {
 }
 
 ///|
-/// Makes a file that was sent a record's song. Returns where to write it once that's saved.
+/// Makes a file that was sent a record's song, or what else it has by `name`. Returns where to write it once that's saved.
 fn Site::attach(
   self : Site,
   record_type : String,
   id : Int64,
   file : @web.Upload,
+  name~ : String = "song_file",
 ) -> (String, Bytes) raise {
   guard self.storage is Some(storage) else {
     raise Invalid("Files can't be kept here: RAILS_STORAGE isn't set.")
@@ -99,12 +101,12 @@ fn Site::attach(
     service_name: "local",
   })
   // As in Rails, the song that was there before stays in storage.
-  self.forget_file(record_type, id)
+  self.forget_file(record_type, id, name~)
   let attachment : @rows.ActiveStorageAttachment = @rows.Row::blank()
   ignore(
     @rows.insert(self.db, {
       ..attachment,
-      name: "song_file",
+      name,
       record_type,
       record_id: id,
       blob_id,
@@ -115,10 +117,15 @@ fn Site::attach(
 
 ///|
 /// A record no longer has a song. The file stays, since another copy of the event may still want it.
-fn Site::forget_file(self : Site, record_type : String, id : Int64) -> Unit raise {
+fn Site::forget_file(
+  self : Site,
+  record_type : String,
+  id : Int64,
+  name~ : String = "song_file",
+) -> Unit raise {
   self.db.exec(
-    "DELETE FROM active_storage_attachments WHERE record_type = ? AND name = 'song_file' AND record_id = ?",
-    [Text(record_type), Integer(id)],
+    "DELETE FROM active_storage_attachments WHERE record_type = ? AND name = ? AND record_id = ?",
+    [Text(record_type), Text(name), Integer(id)],
   )
 }
 

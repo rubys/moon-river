@@ -34,10 +34,12 @@ fn Site::export_labels(self : Site) -> Answer raise {
     "SELECT p.name, s.name FROM studios s JOIN people p ON p.studio_id = s.id ORDER BY s.name, s.id, p.name, p.id",
     [],
   )
-  let answer = csv_answer([
-    csv([Some("Name"), Some("Studio")]),
-    ..rows.map(r => csv([r[0].text().map(display_name), r[1].text()])),
-  ])
+  let answer = csv_answer(
+    [
+      csv([Some("Name"), Some("Studio")]),
+      ..rows.map(r => csv([r[0].text().map(display_name), r[1].text()])),
+    ],
+  )
   {
     ..answer,
     response: answer.response.with_header(
@@ -106,9 +108,7 @@ fn Site::exported(self : Site) -> Exported raise {
   let (heats, _) = couples(self.db, "1", [])
   heats.sort_by((a, b) => {
     let by_number = a.number().compare(b.number())
-    let by_back = a.lead.back
-      .unwrap_or(-1)
-      .compare(b.lead.back.unwrap_or(-1))
+    let by_back = a.lead.back.unwrap_or(-1).compare(b.lead.back.unwrap_or(-1))
     if by_number != 0 {
       by_number
     } else if by_back != 0 {
@@ -200,7 +200,7 @@ fn Site::export_event(self : Site) -> Answer raise {
     Json::object(row)
   })
   // By first names, unless two judges have the same.
-  let firsts : Map[String, Int] = Map([])
+  let firsts : Map[String, Int32] = Map([])
   for judge in it.judges {
     let first = first_name(judge.name)
     firsts[first] = firsts.get(first).unwrap_or(0) + 1
@@ -247,8 +247,8 @@ fn Site::export_judges(self : Site) -> Answer raise {
   let categories = names_by_id(self.db, "SELECT id, name FROM categories", [])
   let columns = if it.event.column_order == 1 {
     [
-      "Heat", "Back #", "Student", "Open or Closed", "Dance", "Lead", "Follow",
-      "Category", "Level", "Studio", "Score",
+      "Heat", "Back #", "Student", "Open or Closed", "Dance", "Lead", "Follow", "Category",
+      "Level", "Studio", "Score",
     ]
   } else {
     [
@@ -275,11 +275,7 @@ fn Site::export_judges(self : Site) -> Answer raise {
       })
     })
     // For all that a student danced in a category.
-    let whole = given
-      .to_array()
-      .filter(x => x.0 < 0)
-      .map(x => x.1)
-      .flatten()
+    let whole = given.to_array().filter(x => x.0 < 0).map(x => x.1).flatten()
     whole.sort_by((a, b) => a.id.compare(b.id))
     for score in whole {
       guard score.person_id.bind(id => students.get(id)) is Some(p) else {
@@ -348,17 +344,16 @@ fn Site::export_comments(self : Site) -> Answer raise {
   list.sort_by((a, b) => {
     let mut order = a.0.compare(b.0)
     for i = 1; order == 0 && i < 7; i = i + 1 {
-      order = a.1[i]
-        .unwrap_or("")
-        .lexical_compare(b.1[i].unwrap_or(""))
+      order = a.1[i].unwrap_or("").lexical_compare(b.1[i].unwrap_or(""))
     }
     order
   })
-  let headings = ["Heat", "Dance", "Student", "Partner", "Studio", "Judge", "Comments"]
-  csv_answer([
-    csv(headings.map(heading => Some(heading))),
-    ..list.map(row => csv(row.1)),
-  ])
+  let headings = [
+    "Heat", "Dance", "Student", "Partner", "Studio", "Judge", "Comments",
+  ]
+  csv_answer(
+    [csv(headings.map(heading => Some(heading))), ..list.map(row => csv(row.1))],
+  )
 }
 
 ///|

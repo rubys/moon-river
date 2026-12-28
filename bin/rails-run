@@ -33,6 +33,9 @@ require File.join(bin, 'broadcasts')
 # A song's address is signed, with keys to the cloud that aren't here.
 ActiveStorage::Blob.prepend(Module.new { def url(*) = 'SONG' })
 Rails.application.eager_load!
+# A student's link is signed, and neither app can sign for the other. This one takes the other's.
+RecordingsController.define_method(:decode_student_token) { |token| token[/\A\d+(?=-\d+-\h{64}\z)/]&.to_i or raise ActiveRecord::RecordNotFound }
+RecordingsController.define_singleton_method(:encode_student_token) { |_| 'TOKEN' }
 HeatScheduler.define_method(:rand) { |*| 0 }
 Rails.application.reload_routes_unless_loaded
 ActiveRecord::Base.connection_handler.clear_all_connections!

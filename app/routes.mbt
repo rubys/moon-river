@@ -216,6 +216,26 @@ fn Site::route(
     ("GET", ["solos", id]) => self.solo_show(page, id_of(id)).answer(self)
     ("GET", ["solos", id, "song"]) => self.solo_song(id_of(id))
     ("GET", ["solos", id, "song", key]) => self.solo_song(id_of(id), key~)
+    ("GET", ["recordings", judge, "heat", heat, .. slot]) if slot.length() < 2 =>
+      self.recording_heat(
+        page,
+        id_of(judge),
+        number_of(heat),
+        if slot is [slot] {
+          Some(id_of(slot))
+        } else {
+          None
+        },
+      )
+    ("POST", ["recordings", judge, "heat", heat, "upload"]) =>
+      self.upload_recording(id_of(judge), id_of(heat), request)
+    ("GET", ["recordings", id, "audio"]) =>
+      self.recording_audio(id_of(id), get("key"))
+    ("DELETE", ["recordings", id]) => self.recording_destroy(id_of(id), request)
+    ("GET", ["public", "recordings", "student", token]) =>
+      self.student_recordings(page, token)
+    ("GET", ["public", "recordings", "student", token, id]) =>
+      self.student_audio(token, id_of(id), get("key"))
     ("GET", ["dances", id, "songs"]) =>
       self.dance_songs(page, id_of(id)).answer(self)
     ("POST", ["dances", id, "upload-songs"]) =>
@@ -341,8 +361,7 @@ fn Site::route(
       self.print_staff(get("papersize"), get("sort"))
     ("GET", ["heats", "djlist.typst"]) =>
       self.print_dance_list(get("papersize"))
-    ("GET", ["answers", "report.typst"]) =>
-      self.print_answers(get("papersize"))
+    ("GET", ["answers", "report.typst"]) => self.print_answers(get("papersize"))
     ("GET", ["tables", "list.typst"]) => self.print_tables(get("papersize"))
     ("GET", ["tables", "by_studio.typst"]) =>
       self.print_tables_by_studio(get("papersize"))
@@ -362,7 +381,11 @@ fn Site::route(
       "GET",
       [
         "people",
-        "back-numbers" | "labels" | "heats" | "scores" | "guest-passes",
+        "back-numbers"
+        | "labels"
+        | "heats"
+        | "scores"
+        | "guest-passes",
       ]
       | ["people", _, "heats" | "scores" | "invoice" | "instructor_invoice"]
       | ["studios", "invoices"]
