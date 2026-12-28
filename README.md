@@ -222,7 +222,7 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-Limits, fixed in a copy of showcase, not yet in showcase itself:
+Limits, fixed in showcase (fbd1812e to d9d8539b):
 
 - Someone with as many open heats of a dance as closed had them in either order (six live events).
 - It listed professionals, whom nothing limits unless a dance has a limit of its own: 617 of the 743 lines in the live events. It lists those with a limit now, and so does a dance's own page.
