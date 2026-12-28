@@ -52,6 +52,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
         | "staff"
         | "couples"
         | "backs"
+        | "back-numbers.typst"
+        | "labels.typst"
         | "get_questions",
       ],
     ) => Staff

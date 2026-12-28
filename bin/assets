@@ -37,5 +37,9 @@ mkdir -p "$here/public"
 if [ -d "$here/public/assets" ]; then mv "$here/public/assets" "$work/old-assets"; fi
 mv public/assets "$here/public/assets"
 cp public/intertwingly.png "$here/public/"
+# What PDFs are made with. The templates, in typst/, are kept here.
+mkdir -p "$here/public/fonts"
+cp app/typst/fonts/*.ttf public/fonts/*.ttf "$here/public/fonts/"
+cp public/arthur-murray-logo-wide.png app/assets/images/arthur-murray-dance-studio.png "$here/public/"
 mv "$work/head.html" "$here/head.html"
 echo "built from showcase $(git -C "$showcase" log -1 --format='%h %s')"

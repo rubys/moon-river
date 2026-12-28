@@ -161,7 +161,12 @@ pub fn handle(
       }),
     ),
     "body": answer.response.body,
-    "file": answer.response.file.unwrap_or(""),
+    // The shell has no files to send, or to make PDFs with, yet.
+    "file": if answer.response.print.is_empty() {
+      answer.response.file.unwrap_or("")
+    } else {
+      "typst"
+    },
     "updates": Json::array(
       answer.broadcasts.map(b => {
         let update : Json = { "stream": b.stream, "data": b.markup() }

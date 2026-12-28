@@ -87,6 +87,24 @@ pub(all) struct Response {
   file : String?
   /// Files to write before answering, such as one just sent.
   keep : Array[(String, Bytes)]
+  /// Files that Typst needs besides `body`, its data.json: what each is called there, and where it is.
+  print : Array[(String, String)]
+}
+
+///|
+/// Everything needed to make a PDF, as showcase's TypstHelper has it: the server adds the files.
+pub fn Response::typst(
+  data : Json,
+  files : Array[(String, String)],
+) -> Response {
+  {
+    status: 200,
+    headers: [("Content-Type", "application/vnd.typst+json; charset=utf-8")],
+    body: data.stringify(),
+    file: None,
+    keep: [],
+    print: files,
+  }
 }
 
 ///|
@@ -97,6 +115,7 @@ pub fn Response::html(body : Html, status~ : Int32 = 200) -> Response {
     body: body.text(),
     file: None,
     keep: [],
+    print: [],
   }
 }
 
@@ -108,6 +127,7 @@ pub fn Response::text(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
+    print: [],
   }
 }
 
@@ -119,6 +139,7 @@ pub fn Response::json(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
+    print: [],
   }
 }
 
@@ -130,6 +151,7 @@ pub fn Response::file(file : String, kind : String) -> Response {
     body: "",
     file: Some(file),
     keep: [],
+    print: [],
   }
 }
 
@@ -141,6 +163,7 @@ pub fn Response::redirect(to : String, status~ : Int32 = 302) -> Response {
     body: "",
     file: None,
     keep: [],
+    print: [],
   }
 }
 

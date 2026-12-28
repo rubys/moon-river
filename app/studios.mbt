@@ -323,7 +323,8 @@ fn Site::studio_unpair(self : Site, id : Int64, name : String?) -> Answer raise 
     // Rails answers 204 when an action says nothing.
     None =>
       {
-        response: { status: 204, headers: [], body: "", file: None, keep: [], },
+        response: { status: 204, headers: [], body: "", file: None, keep: [],
+    print: [], },
         broadcasts: [],
       }
   }

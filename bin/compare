@@ -17,6 +17,7 @@
 # MOON_RIVER names another server to ask, such as bin/remote.
 # As on Fly, which has no summer time: an agenda that's past 2 am the night the clocks change isn't an hour off.
 ENV['TZ'] = 'UTC'
+require 'digest'
 require 'json'
 require 'net/http'
 require 'fileutils'
@@ -87,6 +88,8 @@ end
 
 FileUtils.mkdir_p(out)
 work = Dir.mktmpdir('run-', out)
+# What the server reads from where it's started: for what's printed.
+%w[typst public].each { |dir| File.symlink(File.join(here, dir), File.join(work, dir)) }
 %w[rails mine].each { |side| FileUtils.mkdir_p(File.join(work, side)) }
 FileUtils.cp(File.join(SHOWCASE, 'db/index.sqlite3'), File.join(work, 'rails'))
 runs = databases.reject { |d| File.basename(d) == 'index.sqlite3' }.map do |original|
@@ -141,6 +144,18 @@ def in_order(html, by)
 end
 
 # A saved row as JSON, but for its times.
+# What Typst is given: the data, a line for each part of it, and what each file has in it.
+def printed(text)
+  parts = lambda do |at, value|
+    case value
+    when Hash then value.sort.flat_map { |k, v| parts.("#{at}.#{k}", v) }.then { |list| list.empty? ? ["#{at}: {}"] : list }
+    when Array then value.each_with_index.flat_map { |v, i| parts.("#{at}[#{i}]", v) }.then { |list| list.empty? ? ["#{at}: []"] : list }
+    when Float then ["#{at}: #{value == value.floor ? value.to_i : value}"]
+    else ["#{at}: #{value.inspect}"]
+    end
+  end
+  JSON.parse(text).sort.flat_map { |name, content| name == 'data.json' ? parts.('data', JSON.parse(content.unpack1('m'))) : ["#{name}: #{Digest::SHA256.hexdigest(content.unpack1('m'))}"] }
+end
 def data(text) = JSON.parse(text).then { |row| row.is_a?(Hash) ? row.to_h { |k, v| [k, k.end_with?('_at') ? v.to_s.gsub(/\d/, '0') : v] }.sort.map(&:inspect) : [row.inspect] }
 
 # Every table's rows; a row's times as what became of them.
@@ -239,6 +254,11 @@ check = lambda do |run|
         next lock.synchronize { counts[:meant] += 1 } if q['differs']
         kind = res['content-type'].to_s[/[^;]+/]
         note.('content type', rails['type'], kind) if rails['type'] != kind
+        if kind == 'application/vnd.typst+json'
+          theirs, mine = [rails['body'], res.body].map { |body| printed(body) }
+          note.('what is printed', theirs, mine) if theirs != mine
+          next
+        end
         if kind == 'application/json'
           theirs, mine = data(rails['body']), data(res.body.force_encoding('utf-8'))
           [theirs, mine].each { |fields| fields.reject! { |f| f.start_with?('["id"') } } if browser

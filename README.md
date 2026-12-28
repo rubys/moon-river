@@ -22,6 +22,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
+| Back numbers and labels, as PDFs | ported: the same templates and data as showcase, compared with Rails |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | The rest of people's pages: heat sheets, scores, invoices, labels, certificates, assigning judges, and JSON | not yet: Navigator should send these to Rails |
@@ -52,8 +53,15 @@ instead of `bin/build` run what that does after `bin/templates`.
 
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
-`RAILS_STORAGE`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`. It listens on
+`RAILS_STORAGE`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
+`TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 only, and asks for a password unless it's given `--no-login`.
+
+PDFs are made by [Typst](https://typst.app), 0.15 or later. A path ending in `.typst` answers with a template
+and its data, for showcase's print server (`smooth-pdf`), which Navigator sends `.pdf` to. Without one in front,
+this server runs Typst itself. There's no web page behind a PDF as there is in showcase, so the print
+server can't fall back to Chrome. The templates in `typst/` are showcase's `app/typst`; `bin/compare print` fails if
+they, the fonts or the pictures differ.
 
 ## Checking
 

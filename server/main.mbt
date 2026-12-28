@@ -256,6 +256,42 @@ async fn send_file(
 }
 
 ///|
+/// What Typst needs, as the print server asks for it: each file's name and its contents in base 64.
+async fn bundle(response : @web.Response) -> @web.Response {
+  let files : Map[String, Json] = {
+    "data.json": Json::string(@base64.encode(@utf8.encode(response.body))),
+  }
+  for name, path in Map::from_array(response.print) {
+    files[name] = Json::string(@base64.encode(@fs.read_file(path).binary()))
+  }
+  { ..response, body: Json::object(files).stringify(), print: [], }
+}
+
+///|
+/// The PDF itself, for when there's no print server in front.
+async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
+  let dir = @fs.tmpdir(prefix="moon-river-")
+  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  @fs.write_file("\{dir}/data.json", @utf8.encode(response.body))
+  for name, path in Map::from_array(response.print) {
+    @fs.write_file("\{dir}/\{name}", @fs.read_file(path).binary())
+  }
+  let args = ["compile", "--root", dir, "--font-path", dir]
+  if !tagged {
+    args.push("--no-pdf-tags")
+  }
+  args.append(["\{dir}/main.typ", "\{dir}/output.pdf"])
+  let (code, said) = @process.collect_output_merged(
+    env("TYPST").unwrap_or("typst"),
+    args,
+  )
+  if code != 0 {
+    fail(said.text())
+  }
+  @fs.read_file("\{dir}/output.pdf").binary()
+}
+
+///|
 async fn main {
   let args = @env.args()
   if args.contains("--help") {
@@ -299,6 +335,36 @@ async fn main {
       answer
     }
     let answer = keep(answer)
+    if !answer.response.print.is_empty() && path.has_suffix(".pdf") {
+      let tagged = request.path.contains("tagged=true")
+      try pdf(answer.response, tagged~) catch {
+        e if @async.is_being_cancelled() => raise e
+        e => {
+          println("\{path} not printed: \{e}")
+          conn
+          ..send_response(500, "", extra_headers={
+            "Content-Type": "text/plain; charset=utf-8",
+          })
+          ..write_string("This couldn't be printed. Is Typst installed here?")
+          .end_response()
+        }
+      } noraise {
+        bytes =>
+          conn
+          ..send_response(200, "", extra_headers={
+            "Content-Type": "application/pdf",
+            "Cache-Control": "no-store",
+          })
+          ..write(bytes)
+          .end_response()
+      }
+      return
+    }
+    let answer = if answer.response.print.is_empty() {
+      answer
+    } else {
+      { ..answer, response: bundle(answer.response), }
+    }
     let out : Map[@http.CaseInsensitiveString, String] = Map([])
     for h in answer.response.headers {
       out[h.0] = h.1
@@ -352,7 +418,12 @@ async fn answer(
   }
   let request = @web.Request::new(
     method_name(request.meth),
-    request.path,
+    // A PDF is made from what Typst needs for it, which is what the site knows.
+    if request.meth is Get && path.strip_suffix(".pdf") is Some(page) {
+      "\{page}.typst\{request.path[path.length():]}"
+    } else {
+      request.path
+    },
     headers,
     bytes,
   ) catch {

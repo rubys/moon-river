@@ -292,6 +292,9 @@ fn Site::route(
     ("GET", ["people", "package", id]) =>
       self.people_with(page, id_of(id), get("sort")).answer(self)
     ("GET", ["people", "backs"]) => self.backs_page(page).answer(self)
+    ("GET", ["people", "back-numbers.typst"]) =>
+      self.back_numbers(get("papersize"))
+    ("GET", ["people", "labels.typst"]) => self.labels(get("papersize"))
     ("POST", ["people", "backs"]) => self.assign_backs(request.params)
     ("POST", ["people", "type"]) =>
       self.person_parts(request.params, type_only=true)
