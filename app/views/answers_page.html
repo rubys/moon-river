@@ -1,0 +1,80 @@
+<%! answers_page(site : Site, notice : String?, options : Array[Questioned]) %>
+<div class="w-full mx-auto">
+  <% if notice is Some(notice) { %>
+    <p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block" id="notice"><%= notice %></p>
+  <% } %>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <li>This page summarizes all responses to custom questions associated with optional packages and add-ons.</li>
+      <li>Questions are organized by the option they're associated with (meals, social events, special packages, etc.).</li>
+      <li>Each question shows a table with person name, studio, and their answer.</li>
+      <li><strong>Gray italicized text</strong>: "No answer provided" means the person selected the option but didn't answer the question.</li>
+      <li>Click on a person's name to view their full profile and edit their information.</li>
+      <li>Questions can be added or edited from the <a class="text-blue-600 underline" href="<%= site.billables_path() %>">Billables/Options page</a> in Settings → Prices.</li>
+      <li>Use "Download PDF Report" to generate a printable version for event planning (e.g., meal counts, T-shirt sizes, dietary restrictions).</li>
+      <li>This helps track participant preferences and logistical needs for your event.</li>
+    </ul>
+  </div>
+
+  <h1 class="text-center font-bold text-4xl mb-4">Question Answers Summary</h1>
+
+  <% if options.is_empty() { %>
+    <p class="text-center mt-8">No questions have been defined yet.</p>
+    <p class="text-center mt-4">
+      To add questions, edit an <a class="text-blue-600 underline" href="<%= site.billables_path() %>">option</a>
+      and add questions in the "Questions for this option" section.
+    </p>
+  <% } else { %>
+    <% for asked in options { %>
+      <div class="mt-8 mb-12">
+        <h2 class="font-bold text-2xl mb-4"><%= asked.option.name %></h2>
+
+        <% for x in asked.questions { %>
+          <% let (question, answers) = x %>
+          <div class="mb-6">
+            <h3 class="font-semibold text-xl mb-3"><%= question.question_text %></h3>
+
+            <% if answers.is_empty() { %>
+              <p class="text-gray-500 italic ml-4">No answers yet for this question.</p>
+            <% } else { %>
+              <table class="table-auto mx-auto w-full max-w-4xl border-collapse">
+                <thead>
+                  <tr class="bg-gray-100">
+                    <th class="border border-gray-300 px-4 py-2 text-left">Person</th>
+                    <th class="border border-gray-300 px-4 py-2 text-left">Studio</th>
+                    <th class="border border-gray-300 px-4 py-2 text-left">Answer</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% for a in answers { %>
+                    <tr>
+                      <td class="border border-gray-300 px-4 py-2">
+                        <a class="text-blue-600 hover:underline" href="<%= site.root %>/people/<%= a.person %>"><%= a.name %></a>
+                      </td>
+                      <td class="border border-gray-300 px-4 py-2">
+                        <%= a.studio.unwrap_or("N/A") %>
+                      </td>
+                      <td class="border border-gray-300 px-4 py-2">
+                        <% if a.answer is Some(answer) && !blank(Some(answer)) { %>
+                          <%= answer %>
+                        <% } else { %>
+                          <span class="text-gray-400 italic">No answer provided</span>
+                        <% } %>
+                      </td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    <% } %>
+
+    <div class="mt-8 text-center">
+      <a class="inline-block px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium" href="<%= site.pdf_path("/answers/report", tagged=true, typst=true) %>">Download PDF Report</a>
+    </div>
+  <% } %>
+</div>

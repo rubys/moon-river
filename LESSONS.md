@@ -301,3 +301,7 @@ Rails, with tables of several sizes, before any of it was written here.
 - MoonBit's `sort_by` doesn't keep ties in their order. Ruby's doesn't promise to, either. An order that matters has to end in an id.
 - A spreadsheet is a ZIP of XML and doesn't have to be compressed, so a writer took 300 lines and no package. Reading 1,092 of them back with the library that showcase uses was the test.
 - The comparison ran the exported SQL and dumped what it made. That found carriage returns that `sqlite3` drops when it reads a file. The text itself looked the same.
+
+**The Publish page.** Nine reports have a web page that nothing links to. They were how a PDF was made. Asking who links to a page, before porting it, saved about 1,500 lines of templates.
+
+- Following every link on the finished page found one more to port, that the QR code goes to. The page itself had matched Rails for every event: **a page can be the same and still lead nowhere.**

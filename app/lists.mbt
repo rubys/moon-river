@@ -180,26 +180,68 @@ fn Site::guest_passes(self : Site, papersize : String?) -> Answer raise {
 }
 
 ///|
-/// What people answered to the questions about options, and how many gave each answer where there's a choice.
-fn Site::print_answers(self : Site, papersize : String?) -> Answer raise {
+/// What someone answered to a question.
+priv struct Answered {
+  person : Int64
+  name : String
+  studio : String?
+  answer : String?
+}
+
+///|
+/// An option with its questions, and what people answered to each.
+priv struct Questioned {
+  option : @rows.Billable
+  questions : Array[(@rows.Question, Array[Answered])]
+}
+
+///|
+fn Site::asked(self : Site) -> Array[Questioned] raise {
   let options : Array[@rows.Billable] = @rows.select(
     self.db,
     "WHERE type = 'Option' AND id IN (SELECT billable_id FROM questions) ORDER BY \"order\"",
     [],
   )
-  let shown = []
-  for option in options {
+  options.map(option => {
     let questions : Array[@rows.Question] = @rows.select(
       self.db,
       "WHERE billable_id = ? ORDER BY \"order\"",
       [Integer(option.id)],
     )
-    let asked : Array[Json] = []
-    for question in questions {
+    let questions = questions.map(question => {
       let answers = self.db.query(
-        "SELECT p.name, s.name, a.answer_value FROM answers a JOIN people p ON p.id = a.person_id LEFT JOIN studios s ON s.id = p.studio_id WHERE a.question_id = ? ORDER BY p.name",
+        "SELECT p.id, p.name, s.name, a.answer_value FROM answers a JOIN people p ON p.id = a.person_id LEFT JOIN studios s ON s.id = p.studio_id WHERE a.question_id = ? ORDER BY p.name",
         [Integer(question.id)],
       )
+      let answers = answers.map(r => {
+        let given : Answered = {
+          person: r[0].int().unwrap_or(0),
+          name: r[1].text().unwrap_or(""),
+          studio: r[2].text(),
+          answer: r[3].text(),
+        }
+        given
+      })
+      (question, answers)
+    })
+    { option, questions, }
+  })
+}
+
+///|
+fn Site::answers(self : Site, page : Page) -> Page raise {
+  page.showing(answers_page(self, page.notice, self.asked()))
+}
+
+///|
+/// What people answered to the questions about options, and how many gave each answer where there's a choice.
+fn Site::print_answers(self : Site, papersize : String?) -> Answer raise {
+  let shown = []
+  for x in self.asked() {
+    let option = x.option
+    let asked : Array[Json] = []
+    for x in x.questions {
+      let (question, answers) = x
       let counts : Map[String, Int] = Map([])
       let choice = question.question_type == "radio"
       if choice {
@@ -215,14 +257,14 @@ fn Site::print_answers(self : Site, papersize : String?) -> Answer raise {
         }
       }
       let given : Array[Json] = []
-      for r in answers {
-        let answer = r[2].text()
+      for one in answers {
+        let answer = one.answer
         if choice && !blank(answer) && answer is Some(answer) {
           counts[answer] = counts.get(answer).unwrap_or(0) + 1
         }
         given.push({
-          "name": json_text(r[0].text()),
-          "studio": json_text(r[1].text()),
+          "name": Json::string(one.name),
+          "studio": json_text(one.studio),
           "answer": present(answer),
         })
       }

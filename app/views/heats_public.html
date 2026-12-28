@@ -1,0 +1,55 @@
+<%! heats_public(site : Site, program : Program, heats : Array[(Double, Array[Couple])], now : @web.Html, search : String) %>
+<div class="h-screen flex flex-col w-full" data-controller="heat-search">
+
+<div class="flex flex-col">
+  <%= live("current-heat-\{site.name}") %>
+  <div class="bg-orange-300 text-center text-3xl">Current:
+    <span class="text-sky-500 font-bold">
+      <%= now %>
+    </span>
+  </div>
+
+  <div class="text-center my-2">
+    Search:
+    <input class="border" data-heat-search-target="input" value="<%= search %>">
+  </div>
+</div>
+
+<div class="flex flex-1 w-screen overflow-y-auto">
+<table class="w-full table-auto">
+  <% for heat in heats { %>
+  <% let (number, couples) = heat %>
+  <thead>
+  <tr class="bg-slate-200">
+    <td colspan="3" class="px-4 py-2 font-bold text-xl">
+      <span class="text-sky-500"><%= number_text(number) %></span>:
+      <%= program.called(couples[0]) %>
+      <% if program.timed { %>
+      <span class="text-base text-slate-600">- <%= program.start(number).map(at => site.clock(at)).unwrap_or("") %></span>
+      <% } %>
+    </td>
+  </tr>
+  </thead>
+  <tbody>
+  <% for c in program.by_room(couples) { %>
+  <tr>
+    <% if c.is_solo() { %>
+    <td></td>
+    <% } else { %>
+    <td class="px-2 text-center"><%= c.lead.back.map(n => n.to_string()).unwrap_or("") %></td>
+    <% } %>
+    <td class="px-2 border-x" data-index><%= c.everyone(program.event) %></td>
+    <td class="px-2 text-center"><%= program.room(c) %></td>
+  </tr>
+  <% } %>
+  </tbody>
+  <% } %>
+</table>
+</div>
+
+<ul class="flex mx-auto" data-heat-search-target="nav">
+<li><div class="border p-2" rel="prev">Previous</div></li>
+<li class="mx-4"><div class="border p-2">1</div></li>
+<li><div class="border p-2" rel="next">Next</div></li>
+</ul>
+</div>

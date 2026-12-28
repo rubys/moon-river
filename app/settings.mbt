@@ -18,7 +18,7 @@ fn put_right(event : @rows.Event) -> @rows.Event {
 }
 
 ///|
-/// Saves some of the event's settings: those on the agenda, how many a table seats, or its prices. The others are still
+/// Saves some of the event's settings: those on the agenda, how many a table seats, how public pages look, or its prices. The others are still
 /// showcase's.
 fn Site::save_event(self : Site, params : @web.Params) -> Answer raise {
   let form = params.expect("event")
@@ -28,6 +28,8 @@ fn Site::save_event(self : Site, params : @web.Params) -> Answer raise {
     let was = self.event()
     ignore(@rows.update(self.db, was, put_right({ ..was, table_size, })))
     self.redirect(self.tables_path(), notice="Default table size updated.")
+  } else if form.text("font_size") is Some(_) {
+    self.save_public_pages(form)
   } else {
     self.save_prices(form)
   }

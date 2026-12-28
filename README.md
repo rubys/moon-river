@@ -22,12 +22,13 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
-| Everything that Publish prints, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. As web pages, not yet |
+| Everything that Publish prints, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. Their web pages were only for Chrome to print, so here those addresses go to the PDFs |
 | Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
-| What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event. The Publish page itself, not yet |
-| The rest of people's pages: sending invoices, assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event |
+| The Publish page, its QR code, the heats that anyone may see, and what people answered to questions | ported, compared with Rails for every live event and tried in a browser |
+| The rest of people's pages: assigning judges, and JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -414,11 +415,14 @@ Not changed:
   the export of all comments fail (two events). Where a judge scores each dance of a heat, both spreadsheets had one score, and not the same one
   (8,730, in 66 events). Scores for a whole category weren't in the judges'. Categories had ages where they aren't tracked. And two judges with the
   same first name would have shared a column, which no live event has. All are fixed there.
+- "Include times" on the Publish page did nothing: the public list of heats always had them. 37 live events with times had turned it off. Fixed there.
 - `/heats.csv` and `/heats.xlsx` have failed since the agenda has had ballrooms. Nothing links to them, so they aren't here.
 - `/event.sqlite3` is SQL that makes the database, not the database, though the Publish page calls it SQLite format. The same here.
 
 ## Different on purpose
 
+- An invoice can't be sent by email. Nothing in showcase links to that page, and it prints the invoice with a Chrome that isn't signed in.
+- The Publish page doesn't wake the print server.
 - A spreadsheet has a bold heading that stays in sight. Its sheets' names lose what Excel doesn't allow.
 
 - Showcase takes $5 off for juniors in one event of 2024, by its name. Here ages have prices, and that event's old invoices don't have the discount.

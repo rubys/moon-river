@@ -340,6 +340,21 @@ fn Site::route(
       self.person_invoice(get("papersize"), id_of(id), dancing=false)
     ("GET", ["heats", "book.typst"]) =>
       self.heat_book(get("papersize"), get("type"), get("judge"), get("solos"))
+    (
+      "GET",
+      [
+        "people",
+        "back-numbers" | "labels" | "heats" | "scores" | "guest-passes",
+      ]
+      | ["people", _, "heats" | "scores" | "invoice" | "instructor_invoice"]
+      | ["studios", "invoices"]
+      | ["studios", _, "heats" | "scores" | "invoice" | "student-invoices"]
+      | ["heats", "book" | "djlist"]
+      | ["answers", "report"],
+    ) => self.to_pdf(parts, request.params)
+    ("GET", ["answers"]) => self.answers(page).answer(self)
+    ("GET", ["event", "publish"]) => self.publish(page).answer(self)
+    ("GET", ["event", "qrcode"]) => self.qrcode(page).answer(self)
     ("POST", ["people", "backs"]) => self.assign_backs(request.params)
     ("POST", ["people", "type"]) =>
       self.person_parts(request.params, type_only=true)
@@ -424,6 +439,16 @@ fn Site::route(
       self.give_package(id_of(id), request.params)
     ("GET", ["billables", id, "missing"]) =>
       self.missing_people(page, id_of(id)).answer(self)
+    ("GET", ["public", "heats"]) =>
+      self
+      .public_heats(
+        page,
+        match get("q") {
+          Some(q) => Some(q)
+          None => get("search")
+        },
+      )
+      .answer(self)
     ("GET", ["public", "tables"]) =>
       self
       .public_tables(page, get("option_id"), get("q"), get("search"))

@@ -37,7 +37,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       ["up"]
       | ["public" | "event", "counter"]
       | ["public", "counter-art", _]
-      | ["public", "tables"]
+      | ["public", "tables" | "heats"]
       // Only code: a browser may fetch its worker without the password it has.
       | ["offline", _],
     ) => Anyone

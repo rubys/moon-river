@@ -1,0 +1,22 @@
+<%! event_qrcode(event : @rows.Event, date : String, at : String, code : @web.Html) %>
+<div>
+  <h1 class="font-bold text-center text-4xl"><%= event.name %></h1>
+
+  <% if event.theme is Some(theme) { %>
+  <p class="mt-2 text-2xl text-center"><%= theme %></p>
+  <% } %>
+
+  <% if event.location is Some(location) && !blank(Some(location)) { %>
+  <p class="mt-4 text-center"><%= @web.cut(location, "\n").0 %></p>
+  <% } %>
+
+  <p class="mt-2 text-center"><%= date %></p>
+
+  <a href="<%= at %>/heats">
+  <div class="mx-auto w-1/2 my-12">
+  <%= code %>
+  </div>
+  </a>
+
+  <div class="text-center">Scan QRCode to see list of heats</div>
+</div>
