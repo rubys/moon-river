@@ -423,6 +423,9 @@ fn Site::route(
         ("ballroom", Json::string(judge.ballroom))
       })
     }
+    ("POST", ["people", id, "assign_judges"]) => self.assign_judges(id_of(id))
+    ("POST", ["people", id, "reset_assignments"]) =>
+      self.reset_assignments(id_of(id))
     ("POST", ["people", id, "review_solos"]) => {
       let review_solos = get("review_solos").unwrap_or("Both")
       self.judge_answer(id_of(id), judge => { ..judge, review_solos, }, judge => {

@@ -28,7 +28,8 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
 | What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event |
 | The Publish page, its QR code, the heats that anyone may see, and what people answered to questions | ported, compared with Rails for every live event and tried in a browser |
-| The rest of people's pages: assigning judges, and JSON | not yet: Navigator should send these to Rails |
+| Judges: who's there, and sharing couples out among them | yes |
+| The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 
 ## Set up
@@ -312,6 +313,13 @@ The agenda's settings, fixed in showcase (7ae5745b to 2a833fe9):
 
 - Locking the agenda only took buttons away. A page from before that could still redo, renumber, undo and clean, and saving its settings could redo everything. Dragging a category was already refused.
 - Settings that couldn't be saved led to an error page. They're saved here: all that could be wrong is the event's date or its counter's file, which aren't on that form.
+
+Assigning judges, fixed in showcase (cfd4d53a to d8cd4911). It's used by a third of the live events:
+
+- Assigning again deleted what judges had given in categories scored as a whole (220 marks, tried on a copy of the one live event that has them).
+- It failed when judges have ballrooms and only a category has several (one live event), and when a judge was also dancing. If every judge was, it never finished.
+- With no judge there, the assignments were cleared anyway. Reset assignments left those for whole categories.
+- Couples entered late could get a judge who was dancing with them, or one from the other ballroom.
 
 Heats, fixed in showcase (bedeea1e to 94de1f25):
 

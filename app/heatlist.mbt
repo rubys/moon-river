@@ -90,19 +90,26 @@ fn listed_heats(db : @db.Db, both : Bool) -> Array[ListedHeat] raise {
 ///|
 /// The numbers of heats with couples no judge was given.
 fn unassigned_heats(db : @db.Db, event : @rows.Event) -> Array[Double] raise {
-  // Categories scored as a whole have no scores by heat.
-  let by_heat = if event.student_judge_assignments &&
-    db.count("SELECT count(*) FROM categories WHERE use_category_scoring", []) >
-    0 {
-    "AND d.closed_category_id NOT IN (SELECT id FROM categories WHERE use_category_scoring)"
-  } else {
-    ""
+  let none = "category IN ('Open', 'Closed') AND number > 0 AND id NOT IN (SELECT heat_id FROM scores WHERE heat_id IS NOT NULL)"
+  if !event.student_judge_assignments {
+    return numbers(
+      db,
+      "SELECT DISTINCT number FROM heats WHERE \{none} ORDER BY number",
+      [],
+    )
   }
-  numbers(
-    db,
-    "SELECT DISTINCT h.number FROM heats h JOIN dances d ON d.id = h.dance_id WHERE h.category IN ('Open', 'Closed') AND h.number > 0 AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.heat_id = h.id) \{by_heat} ORDER BY h.number",
-    [],
+  // Categories judged as a whole have no scores by heat.
+  let agenda = agenda(db)
+  let (all, _) = couples(db, none, [])
+  let found = Map::from_iter(
+    all
+    .iter()
+    .filter(c => agenda.judged_whole(event, c) is None)
+    .map(c => (c.number(), ())),
   )
+  let found = found.keys().to_array()
+  found.sort()
+  found
 }
 
 ///|
