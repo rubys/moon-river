@@ -1,4 +1,6 @@
 # A judge's heat page: each way of scoring, each style, ballrooms, finals, and the emcee's.
+# Rails signs a song's address in the page; here the page asks for it when it's played.
+song = [['/songs/\d+/file', 'SONG']]
 # Opening a final saves the ranks it deals out, so finals keep what they do.
 judges = ids("SELECT person_id FROM judges WHERE sort = 'level' OR show_assignments <> 'first' OR review_solos <> 'All'").sample(2, random: rng) +
   ids('SELECT judge_id FROM scores WHERE heat_id > 0 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 2') +
@@ -29,7 +31,6 @@ SQL
 heats += numbers.("SELECT number FROM heats WHERE number > 0 AND category = 'Solo' GROUP BY number HAVING count(*) > 1")
 heats = (heats - [0]).uniq
 unfinal = heats - finals
-no_player = "the song's player: this app doesn't serve the files yet"
 # A formation without dancers: Rails shows [] for their names.
 nobody = numbers.("SELECT number FROM heats JOIN entries e ON e.id = entry_id JOIN solos s ON s.heat_id = heats.id WHERE number > 0 AND category = 'Solo' AND lead_id = 0 AND NOT EXISTS (SELECT 1 FROM formations WHERE solo_id = s.id AND on_floor)")
 odd = ->(heat) { 'a solo with nobody in it' if nobody.include?(heat) }
@@ -37,7 +38,7 @@ judges.each_with_index do |judge, i|
   (i.zero? ? unfinal : unfinal.sample(8, random: rng)).each do |heat|
     get "/scores/#{judge}/heat/#{heat}", differs: odd.(heat)
     get "/scores/#{judge}/heat/#{heat}?style=cards", differs: odd.(heat) if i < 3
-    get "/scores/#{judge}/heat/#{heat}?style=emcee", differs: odd.(heat) || (no_player if songs.include?(heat)) if i < 2
+    get "/scores/#{judge}/heat/#{heat}?style=emcee", differs: odd.(heat), mask: song if i < 2
   end
 end
 if (judge = judges.first)
@@ -53,6 +54,6 @@ finals.sample(4, random: rng).each do |heat|
   judges.first(3).each do |judge|
     [nil, *1..length * 2].each { |slot| get "/scores/#{judge}/heat/#{heat}#{"/#{slot}" if slot}", keep: true, differs: odd.(heat) }
     get "/scores/#{judge}/heat/#{heat}/#{length + 1}?style=cards", keep: true, differs: odd.(heat)
-    get "/scores/#{judge}/heat/#{heat}/#{length + 1}?style=emcee", keep: true, differs: (no_player if songs.include?(heat))
+    get "/scores/#{judge}/heat/#{heat}/#{length + 1}?style=emcee", keep: true, mask: song
   end
 end

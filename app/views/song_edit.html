@@ -1,0 +1,39 @@
+<%! song_edit(site : Site, f : SongForm) %>
+<% let (form, song) = (f.form, f.song) %>
+<% let class = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="font-bold text-4xl">Editing song</h1>
+
+  <%= form.open(action=site.song_path(song.id), id="song-form", patch=true) %>
+  <%= form.error_list("song") %>
+
+  <div class="my-5">
+    <%= form.label("dance_id") %>
+    <%= form.select("dance_id", f.dances, Some(song.dance_id.to_string()), blank=None, class~) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("title") %>
+    <%= form.text_field("title", song.title, class~) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("artist") %>
+    <%= form.text_field("artist", song.artist, class~) %>
+  </div>
+
+  <% if f.kind is Some(kind) { %>
+  <div class="my-5">
+    <audio controls preload="auto" style="display: inline">
+      <source src="<%= site.song_path(song.id, what="file") %>" type="<%= kind %>">
+    </audio>
+  </div>
+  <% } %>
+</form>
+
+<div class="mx-auto flex">
+  <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="song-form" value="Update Song">
+  <%= site.up_button("Remove this song", site.song_path(song.id), "delete", class="btn-grey my-0", disabled=false, confirm="Are you sure?") %>
+  <a class="text-center rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.dance_songs_path(f.dance) %>">Back to dance</a>
+</div>
+</div>

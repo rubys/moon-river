@@ -3,18 +3,20 @@
 priv struct Art {
   kind : String
   key : String
+  /// `local` if it's on this machine's disk.
+  service : String
 }
 
 ///|
 fn Site::art(self : Site) -> Art? raise {
   match
     self.db.query(
-      "SELECT content_type, key FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id WHERE a.name = 'counter_art' AND record_type = 'Event' ORDER BY a.id LIMIT 1",
+      "SELECT content_type, key, service_name FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id WHERE a.name = 'counter_art' AND record_type = 'Event' ORDER BY a.id LIMIT 1",
       [],
     ) {
-    [[Text(kind), Text(key), ..], ..] if key.length() > 4 &&
+    [[Text(kind), Text(key), Text(service), ..], ..] if key.length() > 4 &&
       key.iter().all(c => c is ('a'..<='z' | '0'..<='9')) =>
-      Some({ kind, key, })
+      Some({ kind, key, service, })
     _ => None
   }
 }
@@ -22,13 +24,13 @@ fn Site::art(self : Site) -> Art? raise {
 ///|
 /// What to put behind the counter, for its address: a picture of an earlier event's, say, is gone.
 fn Site::counter_art(self : Site, key : String) -> Answer raise {
-  guard self.storage is Some(storage) &&
-    self.art() is Some(art) &&
-    art.key == key else {
+  guard self.art() is Some(art) && art.key == key else { raise NotFound }
+  if self.cloud is Some(sign) && art.service != "local" {
+    return elsewhere(sign("GET", key))
+  }
+  guard self.storage is Some(storage) && stored(storage, key) is Some(file) else {
     raise NotFound
   }
-  // As Active Storage keeps them.
-  let file = "\{storage}/\{key[:2]}/\{key[2:4]}/\{key}"
   {
     response: @web.Response::file(file, art.kind).with_header(
       "Cache-Control", "public, max-age=31536000, immutable",
@@ -116,7 +118,7 @@ fn Site::start_heat(self : Site, heat : String?) -> Answer raise {
   })
   {
     response: { status: 204, headers: [], body: "", file: None, keep: [],
-    print: [], sent: [], instead: "", },
+    print: [], sent: [], instead: "", zip: [], },
     broadcasts: [self.counter_update(event)],
   }
 }

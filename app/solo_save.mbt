@@ -94,42 +94,10 @@ fn Site::attach_song(
   solo : Int64,
   form : @web.Fields,
 ) -> Array[(String, Bytes)] raise {
-  guard form.file("song_file") is Some(file) else { return [] }
-  guard self.storage is Some(storage) else {
-    raise Invalid("Files can't be kept here: RAILS_STORAGE isn't set.")
+  match form.file("song_file") {
+    Some(file) => [self.attach("Solo", solo, file)]
+    None => []
   }
-  let key = (self.new_key)()
-  guard stored(storage, key) is Some(path) else {
-    raise Invalid("The file can't be kept.")
-  }
-  let blob : @rows.ActiveStorageBlob = @rows.Row::blank()
-  let blob_id = @rows.insert(self.db, {
-    ..blob,
-    key,
-    filename: file.filename,
-    content_type: Some(file.content_type),
-    byte_size: file.data.length().to_int64(),
-    checksum: Some(@base64.encode(@web.md5(file.data))),
-    metadata: Some("{\"identified\":true}"),
-    // On this machine's disk. showcase moves those to the cloud when it next saves a song.
-    service_name: "local",
-  })
-  // As in Rails, the song that was there before stays in storage.
-  self.db.exec(
-    "DELETE FROM active_storage_attachments WHERE record_type = 'Solo' AND name = 'song_file' AND record_id = ?",
-    [Integer(solo)],
-  )
-  let attachment : @rows.ActiveStorageAttachment = @rows.Row::blank()
-  ignore(
-    @rows.insert(self.db, {
-      ..attachment,
-      name: "song_file",
-      record_type: "Solo",
-      record_id: solo,
-      blob_id,
-    }),
-  )
-  [(path, file.data)]
 }
 
 ///|

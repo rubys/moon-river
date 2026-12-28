@@ -56,7 +56,7 @@ instead of `bin/build` run what that does after `bin/templates`.
 
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
-`RAILS_STORAGE`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
+`RAILS_STORAGE`, `RAILS_PROXY_HOST`, `BUCKET_NAME`, `AWS_*`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 only, and asks for a password unless it's given `--no-login`.
 
@@ -89,6 +89,7 @@ they, the fonts or the pictures differ.
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
+| `node test/songs.mjs DATABASE` | the DJ's list and a dance's songs in Chromium, with a stand-in for the cloud that checks signatures and loses connections |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
@@ -113,6 +114,7 @@ Everything works on copies. No event data is committed.
   service worker, and the script that shows how it's going.
 - `seating/`: who sits where, given the people, the pairs of studios and the tables that are locked. It knows nothing of the database.
 - `xlsx/`: spreadsheets, without a library: plain tables, uncompressed.
+- `cloud/`: signed addresses for files in the cloud, and a ZIP that's written as it's sent.
 - `props/`: the sync's properties, run natively and in JavaScript.
 
 Templates are ERB with MoonBit inside. Text is escaped unless its type is `Html`, and a template can't
@@ -204,10 +206,17 @@ Not done yet:
 
 - A student's page has no link to their recordings: it has a token that only Rails can make. (Phase 5.)
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
-- Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
-  on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
+- A song's address is this app's, which sends the browser to a signed address in the cloud (`cloud/`) when it's played. Rails signs them in the page, so
+  a page that's been open for an hour can't play any that weren't loaded by then. The keys are those that Fly gives an app with a bucket: `BUCKET_NAME`,
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_ENDPOINT_URL_S3`. Without them only what's in `RAILS_STORAGE` plays.
+- A song that's sent here goes to this machine's disk under Rails' names, and then, on Fly.io, to the cloud, as in showcase.
 - The pages to print are sent to showcase. (Phase 5.)
-- The DJ's list and its download, and solos as JSON. (Phase 5.)
+- The DJ's copy of the playlist is a ZIP that's sent as it's made, with each song as a file of its own, named by heat. In showcase a job makes one page with the
+  songs inside it, half as large again, and the page is told when it's ready; that page has to be loaded whole before anything plays. The ZIP has to be
+  extracted first. A song that can't be found is listed in `NOT INCLUDED.txt`.
+- Solos as JSON aren't here, nor a page for a single song or for every dance's songs: nothing linked to those but each other. Saving a song goes back to its dance.
+- Removing a dance's song leaves its file in the cloud. Rails deletes it, even when what it was removed from is a copy of the event.
+- At most 150 MB can be sent at once, about 40 songs.
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
 - An event's file is taken out of WAL mode when it's opened, as showcase does, so that the file is all there is to copy. If another program has it open in WAL mode, the server doesn't start.
@@ -416,6 +425,8 @@ Not changed:
   (8,730, in 66 events). Scores for a whole category weren't in the judges'. Categories had ages where they aren't tracked. And two judges with the
   same first name would have shared a column, which no live event has. All are fixed there.
 - "Include times" on the Publish page did nothing: the public list of heats always had them. 37 live events with times had turned it off. Fixed there.
+- A dance's songs: uploading them never said it had worked, and stopped at an error page if one was there already. Saving one with a title that was blank
+  or taken failed. Moving one hid the artists. The emcee's page played them in the order they were sent, not the one they were put in. All are fixed there.
 - `/heats.csv` and `/heats.xlsx` have failed since the agenda has had ballrooms. Nothing links to them, so they aren't here.
 - `/event.sqlite3` is SQL that makes the database, not the database, though the Publish page calls it SQLite format. The same here.
 
@@ -428,7 +439,6 @@ Not changed:
 - Showcase takes $5 off for juniors in one event of 2024, by its name. Here ages have prices, and that event's old invoices don't have the discount.
 - If a couple who isn't in a final is dropped on one who is, Rails redraws the list as they were entered. Here
   it stays as they're ranked. No page asks for that.
-- The emcee's page names the song but has no player: this app doesn't serve the files yet.
 - The heat list doesn't refuse browsers too old for showcase's offline scoring (Rails answers 426).
 - `/scores/ID/heats` sets the browser up and goes to the usual pages. In showcase it's a second set of pages.
 - Scores from a browser are told of as they change. The same mark given again isn't, and feedback taken back is.

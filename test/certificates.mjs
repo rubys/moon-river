@@ -74,4 +74,4 @@ await drag([400, 250], [250, 400]); await p.fill("#sample_name", "José Alder");
 writeFileSync(run + "/junk.pdf", "%PDF-1.4 not really"); await open("/people/certificates"); await p.setInputFiles("#template", run + "/junk.pdf"); await p.waitForTimeout(300);
 is("a template that can't be read is refused", (await made("")).status, "422");
 is("nothing went wrong in the page", errors.join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all ok"); process.exit(bad ? 1 : 0);
+await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

@@ -1,0 +1,143 @@
+<%! djlist_page(site : Site, page : Page, p : Playlist) %>
+<style>
+  tr.cached {
+    background-color: #f0fdf4; /* Light green */
+  }
+</style>
+
+<script>
+  function audioSourceError(event) {
+    const enclosing = event.target.parentNode.parentNode;
+    enclosing.style.backgroundColor = "red";
+    document.querySelector(".info-box").style.display = "block";
+  }
+</script>
+
+<div class="w-full">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+   
+    <ul class="info-box list-none">
+    <li class="text-xl mb-4 text-center">Having Trouble?</li>
+    <ul class="list-disc ml-4">
+    <li>Refresh the page; there may have been wifi issues.</li>
+    <li>Click "Cache Songs Locally" to download all songs and store them in this page. This allows playback without network connectivity. Songs stay cached even if wifi drops.</li>
+    <li>Consider downloading an offline version of the playlist:
+      <ol class="list-decimal ml-4">
+        <li>Click the "Download Offline Version" button.</li>
+        <li>Wait for the ZIP file to arrive. With hundreds of songs it can be more than a gigabyte.</li>
+        <li>Extract the ZIP file to a folder.</li>
+        <li>Open <code>dj-playlist.html</code> in that folder in a web browser, or play the songs from the <code>songs</code> folder.</li>
+      </ol>
+    </li>
+    <li>Try a different browser.  Safari, Chrome, Firefox, and Edge all support different audio formats.</li>
+    <li>Try a different site:
+    <ul class="mt-2 list-disc ml-4">
+    <% for h in site.other_hosts() { %>
+    <li><a class="underline" href="<%= h.1 %>"><%= h.0 %></a> - <%= h.2 %></li>
+    <% } %>
+    <p class="mt-2">
+    <span class="text-red-600 mt-2"><span class="font-bold">Important</span>: never <span class="underline font-bold">update</span> data on multiple hosts or you will lose data.</span>
+    For example, all judges should be on the same host; but the emcee could be on a different host.
+    </p>
+    </ul>
+    </ul>
+    </ul>
+  </div>
+
+  <div class="flex justify-between items-center" data-controller="progressive-audio" data-progressive-audio-event-id-value="<%= site.name %>">
+    <h1 class="mx-auto font-bold text-4xl">Solos</h1>
+    <div class="ml-4">
+      <button data-progressive-audio-target="button"
+              data-action="click->progressive-audio#cache"
+              class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 mr-2"
+              title="Download and cache all songs locally in this page for playback without network">
+        Cache Songs Locally
+      </button>
+
+      <button data-progressive-audio-target="clearButton"
+              data-action="click->progressive-audio#clearCache"
+              class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 mr-2 hidden"
+              title="Clear all cached songs for this event">
+        Clear Cache
+      </button>
+
+      <a href="<%= site.solos_path(what="djlist.zip") %>" download data-turbo="false"
+              class="inline-block px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+              title="Download this list and all of its songs, for playback without network">
+        Download Offline Version
+      </a>
+
+      <div data-progressive-audio-target="stats" class="text-sm text-gray-600 mt-2">
+        Checking cache...
+      </div>
+
+      <div data-progressive-audio-target="progress" class="hidden mt-4">
+        <div class="mb-2">
+          <div class="w-full bg-gray-200 rounded-full h-6 overflow-hidden">
+            <div data-progressive-audio-target="progressBar"
+                 class="bg-blue-500 h-full text-xs font-medium text-white text-center p-0.5 leading-5 transition-all duration-300"
+                 style="width: 0%">
+              0%
+            </div>
+          </div>
+        </div>
+        <p data-progressive-audio-target="message" class="text-sm text-gray-600">
+          Caching songs...
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="min-w-full">
+  <table class="mt-4 table-auto mx-auto">
+  <thead>
+    <th class="row-head">Heat</th>
+    <th class="row-head">Dance</th>
+    <th class="row-head">Song</th>
+    <th class="row-head">Lead</th>
+    <th class="row-head">Follow</th>
+    <th class="row-head">Studio</th>
+  </thead>
+  <% for c in p.solos { %>
+    <% guard c.solo is Some(solo) else { continue } %>
+    <% let (studio, studio_name) = p.studio(c) %>
+    <tr class="hover:bg-yellow-200" id="solo_<%= solo.id %>">
+       <td class="text-center"><div style="line-height: 5rem"><%= number_text(c.number()) %></div></td>
+       <td class="row">
+       <ul class="list-none">
+       <li><%= solo_dances(site, c, p.list.dances) %></li>
+       <% if !blank(solo.song) { %><li><%= solo.song %></li><% } %>
+       <% if !blank(solo.artist) { %><li><%= solo.artist %></li><% } %>
+       </ul>
+       </td>
+       <% if p.files.get(solo.id) is Some(file) { %>
+       <td>
+         <audio controls preload="none" style="display: inline">
+           <source src="<%= site.kept_song_path(solo.id, file.key) %>" type="<%= file.content_type %>" onerror="audioSourceError(event)">
+         </audio>
+       </td>
+       <% } else { %>
+       <td>
+         <div class="bg-red-50 text-red-700 px-3 py-2 rounded text-center">
+           No audio file
+         </div>
+       </td>
+       <% } %>
+       <% for side in [0, 1] { %>
+       <td class="row">
+       <% for i, person in c.on_side(side) { %>
+         <% if i > 0 { %><br><% } %>
+         <a href="<%= site.person_path(person.id) %>#heats"><%= display_name(person.name) %></a>
+       <% } %>
+       </td>
+       <% } %>
+       <td class="row"><a href="<%= site.studio_path(studio) %>"><%= studio_name %></a></td>
+    </tr>
+  <% } %>
+  </table>
+</div>
+
+</div>

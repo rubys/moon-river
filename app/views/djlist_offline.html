@@ -1,0 +1,231 @@
+<%! djlist_offline(event : String, p : Playlist, songs : Map[Int64, String], on : String) %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DJ Playlist - <%= event %> (Offline)</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: #f5f5f5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 2.5em;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 1.1em;
+    }
+
+    .offline-badge {
+      display: inline-block;
+      background: #4CAF50;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85em;
+      margin-left: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    thead {
+      background-color: #f8f9fa;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    th {
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      color: #495057;
+      border-bottom: 2px solid #dee2e6;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #dee2e6;
+    }
+
+    tr:hover {
+      background-color: #fff3cd;
+    }
+
+    .heat-number {
+      font-size: 1.2em;
+      font-weight: bold;
+      color: #007bff;
+      text-align: center;
+    }
+
+    .dance-info {
+      line-height: 1.5;
+    }
+
+    .dance-name {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .song-info {
+      color: #666;
+      font-size: 0.9em;
+      margin-top: 4px;
+    }
+
+    .participant {
+      color: #333;
+      line-height: 1.6;
+    }
+
+    .studio {
+      color: #666;
+      font-weight: 500;
+    }
+
+    audio {
+      width: 100%;
+      max-width: 300px;
+      height: 40px;
+    }
+
+    .no-audio, .missing {
+      background-color: #ffebee;
+      color: #c62828;
+      padding: 8px 12px;
+      border-radius: 4px;
+      text-align: center;
+      font-size: 0.9em;
+    }
+
+    .generated-info {
+      text-align: center;
+      color: #999;
+      font-size: 0.85em;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #dee2e6;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 10px;
+      }
+
+      h1 {
+        font-size: 1.8em;
+      }
+
+      table {
+        font-size: 0.9em;
+      }
+
+      th, td {
+        padding: 8px;
+      }
+
+      audio {
+        max-width: 200px;
+      }
+    }
+
+    @media print {
+      .offline-badge {
+        display: none;
+      }
+      
+      audio {
+        display: none;
+      }
+      
+      .no-audio {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Solos <span class="offline-badge">Offline Version</span></h1>
+    <p class="subtitle"><%= event %></p>
+
+    <table>
+      <thead>
+        <tr>
+          <th width="8%">Heat</th>
+          <th width="20%">Dance</th>
+          <th width="25%">Audio</th>
+          <th width="18%">Lead</th>
+          <th width="18%">Follow</th>
+          <th width="11%">Studio</th>
+        </tr>
+      </thead>
+      <tbody>
+      <% for c in p.solos { %>
+      <% guard c.solo is Some(solo) else { continue } %>
+      <tr>
+        <td class="heat-number"><%= number_text(c.number()) %></td>
+        <td class="dance-info">
+          <div class="dance-name"><%= [Some(c.heat.dance_id), solo.combo_dance_id].filter_map(id => id.bind(id => p.list.dances.get(id))).map(d => d.name).join(" / ") %></div>
+          <% if !blank(solo.song) || !blank(solo.artist) { %>
+          <div class="song-info"><%= solo.song %> <%= solo.artist %></div>
+          <% } %>
+        </td>
+        <td>
+          <% if songs.get(solo.id) is Some(name) { %>
+          <audio controls preload="none">
+            <source src="songs/<%= @web.percent(name) %>" type="<%= p.files.get(solo.id).bind(f => f.content_type) %>" onerror="this.parentNode.outerHTML = '&lt;div class=missing>This song isn\'t in the songs folder, or can\'t be played by this browser.&lt;/div>'">
+          </audio>
+          <% } else if p.files.contains(solo.id) { %>
+          <div class="no-audio">This song couldn't be included</div>
+          <% } else { %>
+          <div class="no-audio">No audio file</div>
+          <% } %>
+        </td>
+        <% for side in [0, 1] { %>
+        <td class="participant">
+          <% for i, person in c.on_side(side) { %><% if i > 0 { %><br><% } %><%= display_name(person.name) %><% } %>
+        </td>
+        <% } %>
+        <td class="studio"><%= p.studio(c).1 %></td>
+      </tr>
+      <% } %>
+      </tbody>
+    </table>
+
+    <div class="generated-info">
+      The solos and songs as they were on <%= on %>
+    </div>
+  </div>
+</body>
+</html>

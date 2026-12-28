@@ -14,7 +14,12 @@
     <% if heat.emcee() && !heat.is_solo() { %>
     <% let n = if heat.ranking is Some(f) { f.couples.length() } else { heat.rows.length() } %>
     <div class="font-normal"><%= n %> <%= if n == 1 { "couple" } else { "couples" } %> on the floor</div>
-    <% if heat.song is Some(song) { %>
+    <% if heat.song is Some((song, kind)) { %>
+    <% if kind is Some(kind) { %>
+    <audio controls preload="auto" style="display: inline">
+      <source src="<%= site.song_path(song.id, what="file") %>" type="<%= kind %>">
+    </audio>
+    <% } %>
     <div class="font-normal text-sm"><%= song.title %><% if !@web.is_blank(song.artist.unwrap_or("")) { %>- <%= song.artist %><% } %></div>
     <% } %>
     <% } %>

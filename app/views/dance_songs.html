@@ -1,0 +1,37 @@
+<%! dance_songs(site : Site, page : Page, dance : @rows.Dance, heats : Int64, songs : Array[ListedSong]) %>
+<div class="mx-auto md:w-2/3 w-full flex">
+  <div class="mx-auto">
+    <%= notice(page) %>
+
+    <h1 class="font-bold text-4xl pb-3"><%= dance.name %> songs</h1>
+    <h1 class="text-xl pb-5">(<%= heats %> <%= if heats == 1 { "heat" } else { "heats" } %>, <%= songs.length() %> <%= if songs.length() == 1 { "song" } else { "songs" } %>)</h1>
+
+  <% if !songs.is_empty() { %>
+  <div class="min-w-full">
+  <table class="mt-4 table-auto mx-auto">
+  <thead>
+    <th class="row-head">Title</th>
+    <% if any_artists(songs) { %>
+    <th class="row-head">Artist</th>
+    <% } %>
+    <th class="row-head">Song</th>
+  </thead>
+  <%= songs_list(site, songs, "auto") %>
+  </table>
+</div>
+<% } %>
+
+    <h2 class="font-bold text-2xl my-4">Upload songs</h2>
+    <form method="post" enctype="multipart/form-data" action="<%= site.root %>/dances/<%= dance.id %>/upload-songs">
+    <input type="hidden" name="dance" value="<%= dance.id %>">
+    <input name="song[files][]" type="hidden" value="" autocomplete="off">
+    <input multiple="multiple" type="file" name="song[files][]" id="song_files">
+    <button name="anchor" type="submit" value="description" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer">Upload</button>
+    </form>
+
+    <div class="mt-4">
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.edit_dance_path(dance.id) %>">Back to dance</a>
+    </div>
+  </div>
+
+</div>

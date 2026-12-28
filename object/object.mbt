@@ -131,6 +131,8 @@ pub fn handle(
     region: None,
     read_only: false,
     storage: None,
+    cloud: None,
+    host: None,
     deal: n => {
       let places = order(n)
       Array::makei(n, i => places[i])

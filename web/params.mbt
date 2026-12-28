@@ -48,6 +48,16 @@ pub fn Params::file(self : Params, name : String) -> Upload? {
 }
 
 ///|
+/// Every file given by this name, as from an input that takes several.
+pub fn Params::files(self : Params, name : String) -> Array[Upload] {
+  self.files
+  .iter()
+  .filter(f => f.0 == name && f.1.filename != "")
+  .map(f => f.1)
+  .to_array()
+}
+
+///|
 /// The fields of one model's form, `studio[...]`. Raises if there are none, as Rails' `expect`.
 pub fn Params::expect(self : Params, model : String) -> Fields raise BadRequest {
   let prefix = "\{model}["

@@ -1,0 +1,21 @@
+<%! songs_list(site : Site, songs : Array[ListedSong], preload : String) %>
+<% let artists = any_artists(songs) %>
+<tbody data-controller="drop" data-drop-action="<%= site.root %>/songs/drop" id="dancelist">
+  <% for s in songs { %>
+    <tr class="hover:bg-yellow-200" draggable="true" data-drag-id="<%= s.song.id %>" id="song_<%= s.song.id %>">
+        <td class="row"><a href="<%= site.song_path(s.song.id, what="edit") %>"><%= s.song.title %></a></td>
+        <% if artists { %>
+        <td class="row"><%= s.song.artist %></td>
+        <% } %>
+        <% if s.kind is Some(kind) { %>
+        <td>
+          <audio controls preload="<%= preload %>" style="display: inline">
+            <source src="<%= site.song_path(s.song.id, what="file") %>" type="<%= kind %>">
+          </audio>
+        </td>
+        <% } else { %>
+        <td class="bg-red-200"></td>
+        <% } %>
+    </tr>
+  <% } %>
+</tbody>

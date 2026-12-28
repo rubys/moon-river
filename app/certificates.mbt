@@ -104,6 +104,7 @@ fn Site::certificates(
       ..answer.response,
       sent: [("template", template.data)],
       instead: instead.response.body,
+      zip: [],
     },
   }
 }

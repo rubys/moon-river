@@ -206,11 +206,7 @@ fn Site::entry_pro(self : Site, entry : Int64) -> Bool raise {
 ///|
 /// The song's file, if one was sent.
 fn Site::song_file(self : Site, solo : Int64) -> @rows.ActiveStorageBlob? raise {
-  @rows.first(
-    self.db,
-    "WHERE id = (SELECT blob_id FROM active_storage_attachments WHERE record_type = 'Solo' AND name = 'song_file' AND record_id = ? ORDER BY id LIMIT 1)",
-    [Integer(solo)],
-  )
+  self.file_of("Solo", solo)
 }
 
 ///|
@@ -363,36 +359,10 @@ fn Site::solo_show(self : Site, page : Page, id : Int64) -> Page raise {
 }
 
 ///|
-/// The song itself.
-fn Site::solo_song(self : Site, id : Int64) -> Answer raise {
-  guard self.storage is Some(storage) &&
-    self.song_file(id) is Some(blob) &&
-    stored(storage, blob.key) is Some(file) else {
-    raise NotFound
-  }
-  {
-    response: @web.Response::file(
-      file,
-      match blob.content_type {
-        // What a browser would run is only ever a download.
-        Some(kind) if kind.has_prefix("audio/") || kind.has_prefix("video/") =>
-          kind
-        _ => "application/octet-stream"
-      },
-    ).with_header(
-      "Content-Disposition",
-      "inline; filename*=UTF-8''\{@web.percent(blob.filename)}",
-    ),
-    broadcasts: [],
-  }
-}
-
-///|
-/// Where Active Storage keeps a file, by its key.
-fn stored(storage : String, key : String) -> String? {
-  if key.length() > 4 && key.iter().all(c => c is ('a'..<='z' | '0'..<='9')) {
-    Some("\{storage}/\{key[:2]}/\{key[2:4]}/\{key}")
-  } else {
-    None
+/// The song itself. `key`: only if it's still this one.
+fn Site::solo_song(self : Site, id : Int64, key? : String) -> Answer raise {
+  match self.song_file(id) {
+    Some(blob) if key is None || key == Some(blob.key) => self.play(blob)
+    _ => raise NotFound
   }
 }

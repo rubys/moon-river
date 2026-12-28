@@ -47,7 +47,7 @@ const pages = ["people/back-numbers", "people/labels", "people/heats", "people/s
 await Promise.all(pages.map(async page => { const r = await fetch(`${url}/${page}`); await r.arrayBuffer(); is(page, `${r.status} ${r.headers.get("content-type")} ${r.redirected} ${r.url.includes("type=judge")}`, `200 application/pdf true ${page.includes("judge")}`); }));
 await p.click("a[href$='/event/qrcode']"); await p.waitForURL("**/event/qrcode"); is("the QR code's page", await p.innerText("main div.text-center:last-child"), "Scan QRCode to see list of heats"); await shot("qrcode");
 // The heats that anyone may see.
-const [number, name] = sql("SELECT h.number || '|' || p.name FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.lead_id WHERE h.number > 20 AND p.id > 0 AND h.number = round(h.number) ORDER BY h.number DESC LIMIT 1").split("|"), family = name.split(",")[0];
+const [number, name] = sql("SELECT h.number || '|' || p.name FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.lead_id WHERE h.number > 0 AND p.id > 0 AND h.number = round(h.number) ORDER BY h.number DESC LIMIT 1").split("|"), family = name.split(",")[0];
 await p.goto(links.find(([n]) => n === "Heats")[1]); await p.waitForTimeout(500);
 const rows = () => p.evaluate(() => [...document.querySelectorAll("tbody tr")].filter(r => r.style.display !== "none").map(r => r.querySelector("[data-index]").textContent));
 is("a page of heats, at most 100 rows", (await rows()).length > 0 && (await rows()).length <= 100, true); await shot("heats");
@@ -59,4 +59,4 @@ is("goes to the heat on the floor", await p.evaluate(n => { const s = [...docume
 await open("/answers"); is("answers", await p.innerText("h1"), "Question Answers Summary");
 // (A save goes on to the settings, which only Rails has so far. The page's script doesn't look.)
 is("errors", errors.filter(e => !e.endsWith("/event/settings")).join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all ok"); process.exit(bad ? 1 : 0);
+await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

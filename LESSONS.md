@@ -305,3 +305,15 @@ Rails, with tables of several sizes, before any of it was written here.
 **The Publish page.** Nine reports have a web page that nothing links to. They were how a PDF was made. Asking who links to a page, before porting it, saved about 1,500 lines of templates.
 
 - Following every link on the finished page found one more to port, that the QR code goes to. The page itself had matched Rails for every event: **a page can be the same and still lead nowhere.**
+
+**Songs.** They're the only thing that isn't in the event's database: 3,561 files in the cloud, for 87 events.
+
+- Signing an address took 200 lines, most of it SHA-256. It was tested with the example that Amazon publishes and with what Ruby's own signer makes of made-up keys, so **no real key was needed to be
+  sure of it.** A browser test then used a stand-in that works out each signature for itself.
+- Keeping an address in the page looks simpler than asking for one when it's needed, and is why showcase's stop working after an hour. A redirect took two lines.
+- showcase's playlist takes a job, a file, a channel to say how it's going, a button to clean up, and a rule to delete what wasn't. Sending the ZIP as it's made takes none of them. Its length is
+  known in advance, so the browser shows how it's going. **Most of that was there to work around waiting.**
+- What was hard to foresee was names: the unzip that comes with macOS changes accents in a ZIP that doesn't say it's from Unix. Only opening it with three programs found that.
+- Five bugs were in showcase's songs. The upload never said that it worked: a quote in the wrong place had made half of the line a comment. Songs could be put in order, but were played in the order they
+  were sent. In 12 events with songs, nobody had moved one, which might be why.
+- A 280 MB upload took 1.2 GB of memory, which no comparison would show. **Try the largest there could be, and look at more than the answer.**

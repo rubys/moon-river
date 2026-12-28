@@ -34,7 +34,8 @@ priv struct HeatPage {
   backs : Array[(Int64, Int64?, String)]?
   comments : Map[Int64, String?]
   feedbacks : Array[@rows.Feedback]
-  song : @rows.Song?
+  /// And what kind of file it is, if there is one.
+  song : (@rows.Song, String?)?
   previous : String?
   next : String?
 }
@@ -679,10 +680,14 @@ fn Site::backs(
 
 ///|
 /// The song for a heat: a dance's songs take turns.
-fn Site::song(self : Site, dance : Int64, number : Double) -> @rows.Song? raise {
+fn Site::song(
+  self : Site,
+  dance : Int64,
+  number : Double,
+) -> (@rows.Song, String?)? raise {
   let songs : Array[@rows.Song] = @rows.select(
     self.db,
-    "WHERE dance_id = ? ORDER BY id",
+    "WHERE dance_id = ? ORDER BY \"order\", id",
     [Integer(dance)],
   )
   if songs.is_empty() {
@@ -692,7 +697,8 @@ fn Site::song(self : Site, dance : Int64, number : Double) -> @rows.Song? raise 
     "SELECT count(DISTINCT number) FROM heats WHERE dance_id = ? AND number < ?",
     [Integer(dance), Real(number)],
   )
-  Some(songs[before.to_int() % songs.length()])
+  let song = songs[before.to_int() % songs.length()]
+  Some((song, self.file_of("Song", song.id).bind(f => f.content_type)))
 }
 
 ///|

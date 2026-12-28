@@ -378,6 +378,18 @@ fn Site::solo_song_path(self : Site, id : Int64) -> String {
 }
 
 ///|
+/// The same, for a page that keeps songs by their address: another song has another.
+fn Site::kept_song_path(self : Site, id : Int64, key : String) -> String {
+  "\{self.root}/solos/\{id}/song/\{key}"
+}
+
+///|
+/// One of a dance's songs, or something to do with it: `edit`, or the `file` itself.
+fn Site::song_path(self : Site, id : Int64, what? : String) -> String {
+  "\{self.root}/songs/\{id}\{what.map(w => "/\{w}").unwrap_or("")}"
+}
+
+///|
 /// A dance's list of who's in it.
 fn Site::dance_entries_path(self : Site, id : Int64) -> String {
   "\{self.root}/dances/\{id}/entries"

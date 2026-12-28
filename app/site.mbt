@@ -16,9 +16,14 @@ pub(all) struct Site {
   /// RAILS_CABLE_PATH, if live updates are somewhere other than under `root`.
   cable : String?
   region : Region?
+  /// RAILS_PROXY_HOST: which of showcase's hosts this is, if it says.
+  host : String?
   read_only : Bool
   /// Where uploaded files are kept: RAILS_STORAGE.
   storage : String?
+  /// Signs an address for a file in the cloud: GET or PUT, and its key. None if there's no key to the
+  /// cloud here.
+  cloud : ((String, String) -> String)?
   /// A random order for so many couples: each one's place, once.
   deal : (Int32) -> Array[Int32]
   /// A name for an uploaded file that no other has.

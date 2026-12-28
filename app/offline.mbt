@@ -74,6 +74,8 @@ pub fn Setup::site(
     auth: None,
     started: "",
     offline: true,
+    cloud: None,
+    host: None,
   }
 }
 

@@ -211,8 +211,26 @@ fn Site::route(
         get("return_to"),
       )
       .answer(self)
+    ("GET", ["solos", "djlist"]) => self.djlist(page).answer(self)
+    ("GET", ["solos", "djlist.zip"]) => self.djlist_zip()
     ("GET", ["solos", id]) => self.solo_show(page, id_of(id)).answer(self)
     ("GET", ["solos", id, "song"]) => self.solo_song(id_of(id))
+    ("GET", ["solos", id, "song", key]) => self.solo_song(id_of(id), key~)
+    ("GET", ["dances", id, "songs"]) =>
+      self.dance_songs(page, id_of(id)).answer(self)
+    ("POST", ["dances", id, "upload-songs"]) =>
+      self.upload_songs(id_of(id), request.params.files("song[files][]"))
+    ("POST", ["songs", "drop"]) => self.song_drop(request)
+    ("GET", ["songs", id, "file"]) =>
+      match self.file_of("Song", id_of(id)) {
+        Some(blob) => self.play(blob)
+        None => raise NotFound
+      }
+    ("GET", ["songs", id, "edit"]) =>
+      self.song_edit(page, id_of(id)).answer(self)
+    ("PATCH" | "PUT", ["songs", id]) =>
+      self.song_update(page, id_of(id), request.params.expect("song"))
+    ("DELETE", ["songs", id]) => self.song_destroy(id_of(id))
     ("GET", ["solos", id, "edit"]) =>
       self
       .solo_edit(page, id_of(id), get("primary"), get("heat"), get("return_to"))

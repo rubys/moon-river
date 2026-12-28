@@ -90,6 +90,8 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     },
     read_only: env("SHOWCASE_READONLY") is Some(_),
     storage: env("RAILS_STORAGE"),
+    cloud: cloud().map(signer),
+    host: env("RAILS_PROXY_HOST"),
     new_key,
     auth,
     started: @env.now().to_string(),
@@ -134,13 +136,17 @@ fn static_file(site : @app.Site, path : String) -> (String, String)? {
 }
 
 ///|
-/// The most a request may send: a song or a recording, with room to spare.
-const MOST = 100_000_000
+/// The most a request may send: about 40 songs at once. It takes three times that in memory.
+const MOST = 150_000_000
 
 ///|
-/// The request's body, or None if it's more than that.
-async fn read_body(body : &@io.Reader) -> Bytes? {
-  let parts = Buffer()
+/// The request's body, or None if it's more than that. `length`: what it says it is.
+async fn read_body(body : &@io.Reader, length : String?) -> Bytes? {
+  let length = length.bind(@web.cast_int).unwrap_or(0)
+  if length > MOST.to_int64() {
+    return None
+  }
+  let parts = Buffer(size_hint=@cmp.maximum(length, 0).to_int())
   while body.read_some() is Some(part) {
     if parts.length() + part.length() > MOST {
       return None
@@ -353,6 +359,9 @@ async fn main {
     reuse_addr=true,
   )
   println("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
+  // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.
+  let sending = if env("FLY_REGION") is Some(_) { site.cloud } else { None }
+  @async.with_task_group() <| (background => {
   server.run_forever(allow_failure=true) <| ((request, body, conn) => {
     let path = @web.cut(request.path, "?").0
     if request.meth is Get &&
@@ -433,7 +442,9 @@ async fn main {
     for h in answer.response.headers {
       out[h.0] = h.1
     }
-    if answer.response.file is Some(file) {
+    if !answer.response.zip.is_empty() {
+      send_zip(conn, request.meth is Head, answer.response.zip, out)
+    } else if answer.response.file is Some(file) {
       send_file(conn, request.meth is Head, file, headers.get("range"), out)
     } else {
       conn.send_response(answer.response.status, "", extra_headers=out)
@@ -442,11 +453,20 @@ async fn main {
       }
     }
     conn.end_response()
+    if sending is Some(sign) && !answer.response.keep.is_empty() {
+      background.spawn_bg(allow_failure=true, () => {
+        upload(site, sign) catch {
+          e if @async.is_being_cancelled() => raise e
+          e => println("songs not sent to the cloud: \{e}")
+        }
+      })
+    }
     if broadcast_url is Some(url) {
       for b in answer.broadcasts {
         send(url, b)
       }
     }
+  })
   })
 }
 
@@ -477,8 +497,8 @@ async fn answer(
   } else {
     None
   }
-  guard read_body(body) is Some(bytes) else {
-    return plain(@web.Response::text("That's too large to send.", status=413))
+  guard read_body(body, headers.get("content-length")) is Some(bytes) else {
+    return plain(@web.Response::text("That's too large to send: 150 MB at most, so send songs a few at a time.", status=413))
   }
   let request = @web.Request::new(
     method_name(request.meth),
