@@ -250,6 +250,11 @@ fn Sheets::section(
 }
 
 ///|
+/// How many heats, for each time they're listed, the print server makes a PDF of at a time. Typst needs
+/// about 80 KB for each.
+const HEATS_IN_PART = 4000
+
+///|
 /// Sheets for these people, and then for the studios with these ids.
 fn Site::heat_sheets(
   self : Site,
@@ -299,14 +304,17 @@ fn Site::heat_sheets(
   }
   let names = names_by_id(self.db, "SELECT id, name FROM studios", [])
   let list : Array[Json] = []
+  let mut rows = 0
   for person in people {
     guard dancing.get(person.id) is Some(heats) else { continue }
+    rows += heats.length()
     let sections = [
       sheets.section(None, heats, c => {
         c.others(person).map(p => display_name(p.name))
       }),
     ]
     if is_professional(person) && taught.get(person.id) is Some(couples) {
+      rows += couples.length()
       sections.push(
         sheets.section(Some("Couples"), couples, c => [
           joined(c.follow, c.lead),
@@ -324,6 +332,7 @@ fn Site::heat_sheets(
   if program.event.print_studio_heats {
     for studio in studios {
       guard by_studio.get(studio.id) is Some(heats) else { continue }
+      rows += heats.length()
       let section = sheets.section(None, heats, c => [
         display_name(c.lead.name),
         display_name(c.follow.name),
@@ -340,6 +349,15 @@ fn Site::heat_sheets(
   self.print("heat-sheets", papersize, {
     "sheets": Json::array(list),
     "times": Json::boolean(program.timed),
+    "parts": json_int(
+      Some(
+        if rows > HEATS_IN_PART {
+          ((rows + HEATS_IN_PART - 1) / HEATS_IN_PART).to_int64()
+        } else {
+          1
+        },
+      ),
+    ),
   })
 }
 

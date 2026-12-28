@@ -287,3 +287,9 @@ Rails, with tables of several sizes, before any of it was written here.
   deployed. **What a feature needs installed should be a test, or be part of the app.**
 - The preview and the PDF are two programs that must agree on where a name goes. The browser test measures the letters in both. Run with the old script, it failed on what had been suspected from reading it.
 - An uploaded file isn't trusted to be what it says. Typst reads it by its contents, in a directory of its own, and what it can't read is the user's to fix: a message, not an error page.
+
+**Heat sheets in parts.** The largest event's took Typst 2 GB, all that the print server has.
+
+- Twelve variations of the template, a minute's work, showed that nothing in it was to blame: a table of empty cells takes more than half as much. Without that, the time would have gone into the template.
+- The site says how many parts it's worth, and only the print server acts on it. This server still makes it whole, so on a small machine it needs the print server in front.
+- The usual tools for joining PDFs keep every page and drop all the bookmarks. **Comparing the pages wouldn't have shown it.** It was found by asking what else is in the file.
