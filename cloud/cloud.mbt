@@ -19,15 +19,14 @@ pub fn Cloud::address(
   meth : String,
   key : String,
   now~ : Int64,
-  lasting~ : Int,
+  lasting~ : Int32,
 ) -> String {
   let (scheme, host) = match self.endpoint.split("://").to_array() {
-    [scheme, host] =>
-      (scheme.to_owned(), host.trim_end(chars="/").to_owned())
+    [scheme, host] => (scheme.to_owned(), host.trim_end(chars="/").to_owned())
     _ => ("https", self.endpoint)
   }
   // A machine that goes by a number has no names below its own.
-  let numbered = host.iter().all(c => c is ('0'..='9' | '.' | ':'))
+  let numbered = host.iter().all(c => c is ('0'..<='9' | '.' | ':'))
   let (host, path) = if numbered {
     (host, "/\{self.bucket}/\{encoded(key, slash=false)}")
   } else {
@@ -37,12 +36,12 @@ pub fn Cloud::address(
   let day = at[:8].to_owned()
   let scope = "\{day}/\{self.region}/s3/aws4_request"
   let query = [
-    ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
-    ("X-Amz-Credential", "\{self.id}/\{scope}"),
-    ("X-Amz-Date", at),
-    ("X-Amz-Expires", lasting.to_string()),
-    ("X-Amz-SignedHeaders", "host"),
-  ]
+      ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
+      ("X-Amz-Credential", "\{self.id}/\{scope}"),
+      ("X-Amz-Date", at),
+      ("X-Amz-Expires", lasting.to_string()),
+      ("X-Amz-SignedHeaders", "host"),
+    ]
     .map(q => "\{q.0}=\{encoded(q.1)}")
     .join("&")
   let request = "\{meth}\n\{path}\n\{query}\nhost:\{host}\n\nhost\nUNSIGNED-PAYLOAD"
@@ -61,7 +60,7 @@ fn encoded(text : String, slash~ : Bool = true) -> String {
   let out = StringBuilder()
   for b in @utf8.encode(text) {
     match b.to_int().unsafe_to_char() {
-      'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '_' | '.' | '~' as c =>
+      'A'..<='Z' | 'a'..<='z' | '0'..<='9' | '-' | '_' | '.' | '~' as c =>
         out.write_char(c)
       '/' if !slash => out.write_char('/')
       _ => out.write_string("%\{hex([b]).to_upper()}")

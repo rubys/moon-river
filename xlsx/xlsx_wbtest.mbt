@@ -18,7 +18,8 @@ test "names of sheets that Excel takes" {
       "Maximiliano Featherstonehaugh-Cholmondeley",
     ]),
     [
-      "Ann Bea   x", "Sheet", "Jo", "JO (2)", "Maximiliano Featherstonehaugh-C", "Maximiliano Featherstoneha (2)",
+      "Ann Bea   x", "Sheet", "Jo", "JO (2)", "Maximiliano Featherstonehaugh-C",
+      "Maximiliano Featherstoneha (2)",
     ],
   )
 }

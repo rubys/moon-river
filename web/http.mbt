@@ -108,15 +108,15 @@ pub(all) enum Source {
 
 ///|
 /// A ZIP to download.
-pub fn Response::zip(name : String, files : Array[(String, Source)]) -> Response {
+pub fn Response::zip(
+  name : String,
+  files : Array[(String, Source)],
+) -> Response {
   {
     ..Response::text(""),
     headers: [
       ("Content-Type", "application/zip"),
-      (
-        "Content-Disposition",
-        "attachment; filename*=UTF-8''\{percent(name)}",
-      ),
+      ("Content-Disposition", "attachment; filename*=UTF-8''\{percent(name)}"),
       ("Cache-Control", "no-store"),
     ],
     zip: files,
@@ -135,7 +135,10 @@ pub fn Response::typst(
     body: data.stringify(),
     file: None,
     keep: [],
-    print: files, sent: [], instead: "", zip: [],
+    print: files,
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 
@@ -147,7 +150,10 @@ pub fn Response::html(body : Html, status~ : Int32 = 200) -> Response {
     body: body.text(),
     file: None,
     keep: [],
-    print: [], sent: [], instead: "", zip: [],
+    print: [],
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 
@@ -159,7 +165,10 @@ pub fn Response::text(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
-    print: [], sent: [], instead: "", zip: [],
+    print: [],
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 
@@ -171,7 +180,10 @@ pub fn Response::json(body : String, status~ : Int32 = 200) -> Response {
     body,
     file: None,
     keep: [],
-    print: [], sent: [], instead: "", zip: [],
+    print: [],
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 
@@ -183,7 +195,10 @@ pub fn Response::file(file : String, kind : String) -> Response {
     body: "",
     file: Some(file),
     keep: [],
-    print: [], sent: [], instead: "", zip: [],
+    print: [],
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 
@@ -195,7 +210,10 @@ pub fn Response::redirect(to : String, status~ : Int32 = 302) -> Response {
     body: "",
     file: None,
     keep: [],
-    print: [], sent: [], instead: "", zip: [],
+    print: [],
+    sent: [],
+    instead: "",
+    zip: [],
   }
 }
 

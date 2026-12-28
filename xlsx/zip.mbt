@@ -10,7 +10,7 @@ fn zip(files : Array[(String, String)]) -> Bytes {
     let at = out.length()
     // What a file's entry and its line in the index both have. The date is January 1, 1980, the first there is.
     let about = Buffer()
-    for n in ([20, 0x800, 0, 0, 0x21] : Array[Int]) {
+    for n in ([20, 0x800, 0, 0, 0x21] : Array[Int32]) {
       two(about, n)
     }
     four(about, crc(table, data))
@@ -48,20 +48,20 @@ fn zip(files : Array[(String, String)]) -> Bytes {
 }
 
 ///|
-fn two(out : Buffer, n : Int) -> Unit {
+fn two(out : Buffer, n : Int32) -> Unit {
   out.write_byte((n & 0xff).to_byte())
   out.write_byte(((n >> 8) & 0xff).to_byte())
 }
 
 ///|
-fn four(out : Buffer, n : UInt) -> Unit {
+fn four(out : Buffer, n : UInt32) -> Unit {
   for i in 0..<4 {
     out.write_byte(((n >> (8 * i)) & 0xff).to_byte())
   }
 }
 
 ///|
-fn crc_table() -> Array[UInt] {
+fn crc_table() -> Array[UInt32] {
   Array::makei(256, i => {
     let mut n = i.reinterpret_as_uint()
     for _ in 0..<8 {
@@ -72,7 +72,7 @@ fn crc_table() -> Array[UInt] {
 }
 
 ///|
-fn crc(table : Array[UInt], data : Bytes) -> UInt {
+fn crc(table : Array[UInt32], data : Bytes) -> UInt32 {
   let mut n = 0xffffffffU
   for b in data {
     n = table[((n ^ b.to_uint()) & 0xff).reinterpret_as_int()] ^ (n >> 8)

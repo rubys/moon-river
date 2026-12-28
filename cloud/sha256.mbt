@@ -13,7 +13,7 @@ let rounds : Array[UInt32] = [
 ]
 
 ///|
-fn turn(x : UInt32, n : Int) -> UInt32 {
+fn turn(x : UInt32, n : Int32) -> UInt32 {
   (x >> n) | (x << (32 - n))
 }
 
@@ -89,7 +89,9 @@ pub fn hmac(key : Bytes, text : Bytes) -> Bytes {
 fn hex(data : Bytes) -> String {
   let out = StringBuilder()
   for b in data {
-    let digit = (n : Int) => out.write_char("0123456789abcdef"[n].unsafe_to_char())
+    let digit = (n : Int32) => {
+      out.write_char("0123456789abcdef"[n].unsafe_to_char())
+    }
     digit(b.to_int() / 16)
     digit(b.to_int() % 16)
   }

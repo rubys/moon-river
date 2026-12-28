@@ -1,7 +1,10 @@
 ///|
 test "a ZIP is as long as it was said to be" {
   let files = [
-    ("Señor.txt", 0L), ("a", 1), ("b", BLOCK.to_int64()), ("c", BLOCK.to_int64() + 1),
+    ("Señor.txt", 0L),
+    ("a", 1),
+    ("b", BLOCK.to_int64()),
+    ("c", BLOCK.to_int64() + 1),
   ]
   let zip = Zip::new()
   let mut length = 0

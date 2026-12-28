@@ -53,15 +53,30 @@ test "addresses as showcase signs them" {
       } : Cloud)
   }
   assert_eq(
-    cloud("https://fly.storage.tigris.dev").address("GET", "abc123xyz", now=1798450200, lasting=3600),
+    cloud("https://fly.storage.tigris.dev").address(
+      "GET",
+      "abc123xyz",
+      now=1798450200,
+      lasting=3600,
+    ),
     "https://my-bucket.fly.storage.tigris.dev/abc123xyz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=tid_made_up%2F20261228%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261228T093000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=3d609dd5736ce245daa9747e04a5c2521c8309f284668af34cbe0468f8147a87",
   )
   assert_eq(
-    cloud("https://fly.storage.tigris.dev").address("PUT", "a b/ü+~.mp3", now=1709164799, lasting=300),
+    cloud("https://fly.storage.tigris.dev").address(
+      "PUT",
+      "a b/ü+~.mp3",
+      now=1709164799,
+      lasting=300,
+    ),
     "https://my-bucket.fly.storage.tigris.dev/a%20b/%C3%BC%2B~.mp3?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=tid_made_up%2F20240228%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20240228T235959Z&X-Amz-Expires=300&X-Amz-SignedHeaders=host&X-Amz-Signature=d3dfeb8e72de8a6407878ecc869f8c8e3ea95540786a38b9a52ae51d73fc0e3a",
   )
   assert_eq(
-    cloud("http://127.0.0.1:9100").address("GET", "k3y", now=951782400, lasting=3600),
+    cloud("http://127.0.0.1:9100").address(
+      "GET",
+      "k3y",
+      now=951782400,
+      lasting=3600,
+    ),
     "http://127.0.0.1:9100/my-bucket/k3y?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=tid_made_up%2F20000229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20000229T000000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=1b9e74e5fee410687423171eadf8ee795f0d3cf24d8eef092c673750f5946419",
   )
 }

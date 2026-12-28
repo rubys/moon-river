@@ -44,30 +44,32 @@ pub fn write(sheets : Array[Sheet]) -> Bytes {
   }
   let last = sheets.length() + 1
   let package_ = "http://schemas.openxmlformats.org/package/2006"
-  zip([
-    (
-      "[Content_Types].xml",
-      "\{XML}<Types xmlns=\"\{package_}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>\{types}</Types>",
-    ),
-    (
-      "_rels/.rels",
-      "\{XML}<Relationships xmlns=\"\{package_}/relationships\"><Relationship Id=\"rId1\" Type=\"\{OFFICE}/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
-    ),
-    (
-      "xl/workbook.xml",
-      "\{XML}<workbook xmlns=\"\{MAIN}\" xmlns:r=\"\{OFFICE}/relationships\"><sheets>\{listed}</sheets></workbook>",
-    ),
-    (
-      "xl/_rels/workbook.xml.rels",
-      "\{XML}<Relationships xmlns=\"\{package_}/relationships\">\{related}<Relationship Id=\"rId\{last}\" Type=\"\{OFFICE}/relationships/styles\" Target=\"styles.xml\"/></Relationships>",
-    ),
-    // Style 1 is bold, for headings.
-    (
-      "xl/styles.xml",
-      "\{XML}<styleSheet xmlns=\"\{MAIN}\"><fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs></styleSheet>",
-    ),
-    ..files,
-  ])
+  zip(
+    [
+      (
+        "[Content_Types].xml",
+        "\{XML}<Types xmlns=\"\{package_}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>\{types}</Types>",
+      ),
+      (
+        "_rels/.rels",
+        "\{XML}<Relationships xmlns=\"\{package_}/relationships\"><Relationship Id=\"rId1\" Type=\"\{OFFICE}/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
+      ),
+      (
+        "xl/workbook.xml",
+        "\{XML}<workbook xmlns=\"\{MAIN}\" xmlns:r=\"\{OFFICE}/relationships\"><sheets>\{listed}</sheets></workbook>",
+      ),
+      (
+        "xl/_rels/workbook.xml.rels",
+        "\{XML}<Relationships xmlns=\"\{package_}/relationships\">\{related}<Relationship Id=\"rId\{last}\" Type=\"\{OFFICE}/relationships/styles\" Target=\"styles.xml\"/></Relationships>",
+      ),
+      // Style 1 is bold, for headings.
+      (
+        "xl/styles.xml",
+        "\{XML}<styleSheet xmlns=\"\{MAIN}\"><fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs></styleSheet>",
+      ),
+      ..files,
+    ],
+  )
 }
 
 ///|
@@ -88,7 +90,7 @@ fn worksheet(sheet : Sheet) -> String {
       "<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>",
     )
     // Columns as wide as what's in them, within reason.
-    let widths : Array[Int] = []
+    let widths : Array[Int32] = []
     for row in sheet.rows {
       for i, cell in row {
         let wide = match cell {
@@ -147,7 +149,7 @@ fn number(n : Double) -> String {
 
 ///|
 /// A, B, and so on to Z, and then AA.
-fn column(i : Int) -> String {
+fn column(i : Int32) -> String {
   let last = (i % 26 + 'A'.to_int()).unsafe_to_char().to_string()
   if i < 26 {
     last
@@ -167,7 +169,10 @@ fn escaped(text : String) -> String {
       '>' => out.write_string("&gt;")
       '"' => out.write_string("&quot;")
       '\n' | '\t' => out.write_char(c)
-      _ => if c >= ' ' && c != '\u{fffe}' && c != '\u{ffff}' { out.write_char(c) }
+      _ =>
+        if c >= ' ' && c != '\u{fffe}' && c != '\u{ffff}' {
+          out.write_char(c)
+        }
     }
   }
   out.to_string()
@@ -183,7 +188,7 @@ fn sheet_names(names : Array[String]) -> Array[String] {
       .map(c => if "[]:*?/\\".contains_char(c) { ' ' } else { c })
       .to_array()
     // Counted as Excel does, in UTF-16.
-    let short = (most : Int) => {
+    let short = (most : Int32) => {
       let out = StringBuilder()
       let mut n = 0
       for c in letters {
