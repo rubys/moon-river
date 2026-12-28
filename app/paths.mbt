@@ -56,13 +56,57 @@ fn Site::new_formation_path(self : Site, studio~ : Int64) -> String {
 }
 
 ///|
-fn Site::tables_path(self : Site) -> String {
-  "\{self.root}/tables"
+fn Site::tables_path(self : Site, option~ : @rows.Billable? = None) -> String {
+  "\{self.root}/tables\{of_option(option)}"
 }
 
 ///|
-fn Site::studio_tables_path(self : Site, id : Int64) -> String {
-  "\{self.root}/tables/studio/\{id}"
+/// The part of a path that says which option's tables it's for.
+fn of_option(option : @rows.Billable?) -> String {
+  query_text([("option_id", option.map(o => o.id.to_string()))])
+}
+
+///|
+/// A page about an option's tables, or the main ones: `new`, `arrange`, `assign` and so on.
+fn Site::tables_page_path(
+  self : Site,
+  page : String,
+  option : @rows.Billable?,
+) -> String {
+  "\{self.root}/tables/\{page}\{of_option(option)}"
+}
+
+///|
+fn Site::arrange_tables_path(self : Site, option : @rows.Billable?) -> String {
+  self.tables_page_path("arrange", option)
+}
+
+///|
+fn Site::public_tables_path(self : Site, option : @rows.Billable?) -> String {
+  "\{self.root}/public/tables\{of_option(option)}"
+}
+
+///|
+fn Site::table_path(self : Site, id : Int64) -> String {
+  "\{self.root}/tables/\{id}"
+}
+
+///|
+fn Site::edit_table_path(
+  self : Site,
+  id : Int64,
+  option~ : @rows.Billable? = None,
+) -> String {
+  "\{self.root}/tables/\{id}/edit\{of_option(option)}"
+}
+
+///|
+fn Site::studio_tables_path(
+  self : Site,
+  id : Int64,
+  option~ : @rows.Billable? = None,
+) -> String {
+  "\{self.root}/tables/studio/\{id}\{of_option(option)}"
 }
 
 ///|

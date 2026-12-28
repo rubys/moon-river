@@ -1,0 +1,54 @@
+<%! tables_public(event : @rows.Event, option : @rows.Billable?, tables : Array[Laid], search : String) %>
+<div class="h-screen flex flex-col w-full" data-controller="table-search">
+
+<div class="flex flex-col">
+  <div class="bg-orange-300 text-center text-3xl">
+    <%= event.name %> - <%= option.map(o => o.name).unwrap_or("Tables") %>
+  </div>
+
+  <div class="text-center my-2">
+    Search:
+    <input class="border" data-table-search-target="input" value="<%= search %>">
+  </div>
+</div>
+
+<div class="flex flex-1 w-screen overflow-y-auto">
+<div class="w-full">
+  <% if !tables.is_empty() { %>
+  <table class="w-full table-auto">
+    <% for table in tables { %>
+    <thead>
+    <tr class="bg-slate-200">
+      <td colspan="2" class="px-4 py-2 font-bold text-xl">
+        <span class="text-sky-500">Table <%= table.number() %></span>
+        <% if !table.people.is_empty() { %>
+        <span class="text-base text-slate-600">- <%= table.name() %></span>
+        <% } %>
+      </td>
+    </tr>
+    </thead>
+    <tbody>
+    <% for person in table.people { %>
+      <tr>
+        <td class="px-2 border-x" data-index><%= person.name %></td>
+        <td class="px-2 text-center"><%= person.studio %></td>
+      </tr>
+    <% } %>
+    <% if table.people.is_empty() { %>
+      <tr>
+        <td colspan="2" class="px-2 text-gray-500 italic">No people assigned</td>
+      </tr>
+    <% } %>
+    </tbody>
+    <% } %>
+  </table>
+  <% } %>
+</div>
+</div>
+
+<ul class="flex mx-auto" data-table-search-target="nav">
+<li><div class="border p-2" rel="prev">Previous</div></li>
+<li class="mx-4"><div class="border p-2">1</div></li>
+<li><div class="border p-2" rel="next">Next</div></li>
+</ul>
+</div>

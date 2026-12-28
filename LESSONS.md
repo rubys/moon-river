@@ -185,7 +185,18 @@ compared matches showcase, once showcase had the fixes below. Not shown: these p
 - **Payments** are the smallest area, 200 lines, and Rails' form had nothing wrong with it: all 213 live payments save unchanged. The bug was one step on, on the invoice that uses them.
   **Follow what's saved to where it's read.** Prices had taught the same.
 
-## Phase 4: scheduling (started December 2026)
+## Phase 4: scheduling (December 2026)
+
+**Verdict: go on.** The heats of a whole event can be made here, moved, renumbered, undone and changed, the limits are checked, and everybody is seated: for every live event that can be compared, the same as
+showcase does it, once showcase had the fixes below. The plan called this the hardest to match, as ties go by Ruby's sort. It wasn't: the ties were settled in showcase first, and both parts that
+decide for everybody agreed at the first comparison. Not shown: any of it in use while an event is being put together, or assigning judges, which is still showcase's.
+
+- **It found 58 more things to fix in showcase.** Here they came less from comparing than from asking Rails questions before writing anything: is the answer the same twice, what must always hold, does a
+  reload show the same, what does saving untouched change?
+- **The code is about a quarter longer than Rails'**: 4,750 lines without blanks and comments, for 3,800 in the same controllers, models and concerns (some of them for pages that aren't here yet).
+  For forms it was more than twice as long. Rails does much for a form and nothing for a scheduler, so this is where the languages are closest.
+- What a language that checks more is worth shows best here. Making heats and seating people are functions of plain values that can be tried on thousands of random events, and
+  changing one is followed up by the compiler. None of that is why the answers were right the first time, though: that was reading and questioning showcase's.
 
 **Redo** makes the heats of a whole event, and there's no form or page to compare: what counts is the schedule. So it started with questions about Rails, asked of
 copies of every live event.
@@ -236,3 +247,15 @@ question for the code, so it was counted in the live events and asked. Making th
 found a third thing, which neither the comparison nor the first reading had: an entry could go past the limit one heat at a time. **When two places answer the same question, compare them with each other too.**
 - What's shown after a refusal had the worst of it: a form for the right entry with the wrong person in it, and heats saved that the page said weren't. **Refuse something with other things beside it, then look at what was
   saved, and at what saving the form that comes back would do.**
+
+**Tables** are used by 22 live events, and seating people is the only thing here besides Redo that decides something for everybody. So it was asked the same way: every event's people were seated in
+Rails, with tables of several sizes, before any of it was written here.
+
+- **Try an action where nobody has used it.** Only 22 events have tables, but all 547 have people. Seating them all is what found the crash, the loop and the people left out.
+- **Ask twice.** Saving an arrangement that nobody changed moved every table, a little each time. The old data shows it: one floor plan starts in the fourth row and column. An existing test
+  had the shifted places in it as what's right. A test that was written from what the code does can't say that the code is wrong.
+- **Who is number 0?** Leaving record 0 out would have been the obvious fix for seating Nobody. In 14 events it's a judge, a DJ or an emcee. The data was asked first.
+- Seating is a package of its own that never sees the database: people, pairs and locked tables go in, tables come out. That's what let 6,000 random events be tried, for the
+  rules that must always hold. It then agreed with Rails at the first comparison, all seats of all tables.
+- The comparison found an 18th bug by accident, as an option in two events has the same name as the title for the main tables. The browser found the 19th: tables could only be swapped by dropping one on
+  the other's edge. In both apps, and in no comparison, as the script is the same one. **What's carried over unchanged needs trying too.**

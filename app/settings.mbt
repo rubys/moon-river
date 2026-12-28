@@ -18,12 +18,16 @@ fn put_right(event : @rows.Event) -> @rows.Event {
 }
 
 ///|
-/// Saves some of the event's settings: those on the agenda, or its prices. The others are still
+/// Saves some of the event's settings: those on the agenda, how many a table seats, or its prices. The others are still
 /// showcase's.
 fn Site::save_event(self : Site, params : @web.Params) -> Answer raise {
   let form = params.expect("event")
   if params.get("tab") == Some("Categories") {
     self.save_agenda_settings(form)
+  } else if form.int("table_size") is Some(table_size) {
+    let was = self.event()
+    ignore(@rows.update(self.db, was, put_right({ ..was, table_size, })))
+    self.redirect(self.tables_path(), notice="Default table size updated.")
   } else {
     self.save_prices(form)
   }

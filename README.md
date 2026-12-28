@@ -15,7 +15,8 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
 | Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, the form for a heat, and who's over the limits | ported, compared with Rails and tried in a browser. The lists to print, not yet |
-| Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
+| Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, not yet: Navigator should send those to Rails |
+| Tables, the event's and each option's: seating everybody, arranging and renumbering, one table's form, moving people, the lists by table and by studio, the public list and its QR code | ported, compared with Rails and tried in a browser. The lists as PDF, not yet |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
 | Judging: the heat list, its settings and QR code | ported, compared with Rails |
@@ -65,6 +66,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, the settings, and locking |
 | `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, cleaning up, the form for a heat, and limits |
+| `node test/tables.mjs DATABASE` | tables in Chromium: seating everybody, dragging tables and people, renumbering, a locked table, an option's tables, and searching the public list |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
@@ -90,6 +92,7 @@ Everything works on copies. No event data is committed.
 - `scoring/`: a judge's scores, and the sync between their browser and the server.
 - `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly, the
   service worker, and the script that shows how it's going.
+- `seating/`: who sits where, given the people, the pairs of studios and the tables that are locked. It knows nothing of the database.
 - `props/`: the sync's properties, run natively and in JavaScript.
 
 Templates are ERB with MoonBit inside. Text is escaped unless its type is `Html`, and a template can't
@@ -163,6 +166,7 @@ Meant, and allowed for in the comparison:
 - Prices can be saved for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
 - A package is given to people who aren't valid for some other reason, such as a student without a level. Rails counts them, and doesn't.
 - Only the prices and the settings on the agenda's page are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
+- How many a table seats can be saved for an event whose counter has an old kind of file (one live event), as its prices can.
 - An amount of $100,000 or more keeps its cents.
 - A package's or option's own page isn't here, nor a payment's. Nothing links to them.
 - An amount paid is kept in whole cents, which is all the form allows, and a date only as a browser sends it, 2025-03-07. Rails keeps fractions of a cent and guesses at others:
@@ -188,6 +192,19 @@ Not done yet:
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
 
 ## Problems found in showcase
+
+Tables, fixed in showcase (not yet in showcase itself):
+
+- Seating everybody failed when a studio and those it's paired with need more than eight tables, and went on forever with tables for one or two people.
+- Nobody, who stands in for a missing partner, was given a seat. In 14 live events that record is somebody real, and they still get theirs.
+- Someone whose record has something else wrong with it wasn't given a seat, and nothing said so.
+- Each Save on the page to arrange tables moved all of them a row down and a column across. Dropping a table on another's text, rather than its edge, didn't swap them.
+- Renumbering changed the numbers of locked tables, and giving a table a number that's taken could swap it with a table for another meal. Resetting an option's tables took people from locked ones.
+- A Mac and Linux seated the same people differently.
+- Those who have an option but no table for it were only listed if they were students, guests or professionals, not judges or a DJ; and someone who has it twice was listed after being seated.
+- A table without a number failed instead of saying so, and a refused table for an option offered the wrong studios and then went back to the main ones.
+- The page with the QR code failed for events without a location (13 live events), and the list of tables failed when two studios share a table that has no place yet.
+- An option called Main Event (two live events have one) hid the event's own tables from the list by studio.
 
 Fixed in showcase, and the same here:
 

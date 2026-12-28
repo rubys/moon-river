@@ -8,5 +8,6 @@ import {
   "rubys/moon_river/qr",
   "rubys/moon_river/rows",
   "rubys/moon_river/scoring",
+  "rubys/moon_river/seating",
   "rubys/moon_river/web",
 }

@@ -31,6 +31,7 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       ["up"]
       | ["public" | "event", "counter"]
       | ["public", "counter-art", _]
+      | ["public", "tables"]
       // Only code: a browser may fetch its worker without the password it has.
       | ["offline", _],
     ) => Anyone
@@ -98,7 +99,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
 /// Whether a path can be seen without signing in, so the server knows not to ask.
 pub fn Site::is_public(self : Site, path : String) -> Bool {
   match path.strip_prefix(self.root) {
-    Some("/up" | "/public/counter" | "/event/counter") => true
+    Some("/up" | "/public/counter" | "/event/counter" | "/public/tables") =>
+      true
     Some(rest) =>
       rest.has_prefix("/public/counter-art/") ||
       (

@@ -375,10 +375,10 @@ fn looks_like_corner(at : (Int32) -> Bool) -> Bool {
 }
 
 ///|
-/// The picture, as showcase draws it.
-pub fn Code::svg(self : Code) -> String {
+/// The picture, as showcase draws it. `module_`: how wide its smallest square is.
+pub fn Code::svg(self : Code, module_~ : Int32 = 11) -> String {
   let out = StringBuilder()
-  let side = self.size * 11
+  let side = self.size * module_
   out.write_string(
     "<?xml version=\"1.0\" standalone=\"yes\"?><svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:ev=\"http://www.w3.org/2001/xml-events\" viewBox=\"0 0 \{side} \{side}\" shape-rendering=\"crispEdges\">",
   )
@@ -386,7 +386,7 @@ pub fn Code::svg(self : Code) -> String {
     for col in 0..<self.size {
       if self.at(row, col) {
         out.write_string(
-          "<rect width=\"11\" height=\"11\" x=\"\{col * 11}\" y=\"\{row * 11}\" fill=\"#000\"/>",
+          "<rect width=\"\{module_}\" height=\"\{module_}\" x=\"\{col * module_}\" y=\"\{row * module_}\" fill=\"#000\"/>",
         )
       }
     }

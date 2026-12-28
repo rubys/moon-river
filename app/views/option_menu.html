@@ -1,0 +1,23 @@
+<%! option_menu(chosen : @rows.Billable?, options : Array[(String, String, String?)]) %>
+<% let link = "block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" %>
+<div class="relative" data-controller="dropdown">
+  <button type="button" class="btn-grey text-sm flex items-center gap-1" data-action="click->dropdown#toggle click@window->dropdown#hide">
+    <%= if chosen is Some(_) { "Switch Option" } else { "View Option Tables" } %>
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+    </svg>
+  </button>
+  <div class="absolute right-0 mt-2 w-64 bg-white rounded-md shadow-lg z-50 hidden" data-dropdown-target="menu">
+    <div class="py-1">
+      <% for option in options { %>
+        <% if option.2 is Some(path) { %>
+          <a class="<%= link %> <%= if chosen.map(o => o.id.to_string()) == Some(option.0) { "bg-gray-100" } else { "" } %>" href="<%= path %>"><%= option.1 %></a>
+        <% } else { %>
+          <span class="block px-4 py-2 text-sm text-gray-400 cursor-not-allowed">
+            <%= option.1 %> (no attendees)
+          </span>
+        <% } %>
+      <% } %>
+    </div>
+  </div>
+</div>

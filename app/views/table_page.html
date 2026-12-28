@@ -1,0 +1,118 @@
+<%! table_page(site : Site, f : TableForm) %>
+<% let form = f.form %>
+<% let field = (name) => "block shadow rounded-md border outline-none px-3 py-2 mt-2 w-full " + (if form.errors.iter().any(e => e.field == name) { "border-red-400 focus:outline-red-600" } else { "border-gray-400 focus:outline-blue-600" }) %>
+<div class="<%= if f.id is Some(_) { "mx-auto md:w-2/3 w-full" } else { "md:w-2/3 w-full" } %>">
+  <h1 class="font-bold text-4xl"><%= if f.id is Some(_) { "Editing Table" } else { "New Table" } %></h1>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <% if f.id is Some(_) { %>
+      <li>Change the table number or size as needed. The position on the grid can be adjusted in <strong>Arrange Tables</strong>.</li>
+      <li>Check <strong>Lock table</strong> to preserve this table when using <strong>Reset</strong> or reassignment buttons.</li>
+      <% if !f.studios.is_empty() { %>
+        <li>Select a studio to add unassigned people from that studio to fill empty seats.</li>
+      <% } %>
+      <li>Click on any person's name below to edit their individual details or reassign them to a different table.</li>
+      <li>Use <strong>Remove This Table</strong> to delete the table and unassign all people from it.</li>
+      <% } else { %>
+      <li>Enter a table number and size (number of seats). The table will be placed on the grid automatically.</li>
+      <li>Select a studio to automatically fill the table with unassigned people from that studio.</li>
+      <li>Check <strong>Lock table</strong> to prevent this table from being removed or reassigned when using Reset or table assignment buttons.</li>
+      <li>Enable <strong>Create additional tables if needed</strong> to automatically create multiple tables for large studios and their paired studios.</li>
+      <li>After creation, you can edit the table to add people from multiple studios or adjust assignments.</li>
+      <% } %>
+    </ul>
+  </div>
+
+  <%= form.open(action=f.id.map(id => site.table_path(id)).unwrap_or(site.tables_path()), id="table-form", patch=f.id is Some(_)) %>
+  <%= form.error_list("table") %>
+  <% if f.option is Some(option) { %>
+    <%= form.hidden("option_id", option.id.to_string()) %>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.label("number") %>
+    <%= form.number_field("number", number_text_of(f.table.number), whole=true, class=field("number")) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("size") %>
+    <%= form.number_field("size", number_text_of(f.table.size), whole=true, class=field("size")) %>
+  </div>
+
+  <% if !f.studios.is_empty() { %>
+    <div class="my-5">
+      <%= form.label("studio_id", text=if f.room is Some(_) { "Add people from studio (optional)" } else { "Fill table with people from studio (optional)" }) %>
+      <%= @web.select_tag("table[studio_id]", f.studios, None, class="block shadow rounded-md border border-gray-400 outline-none px-3 py-2 mt-2 w-full focus:outline-blue-600", blank="Select a studio...") %>
+      <p class="text-sm text-gray-500 mt-1">
+      <% if f.room is Some(room) { %>
+        If selected, up to <%= room %> unassigned people from this studio will be added to the table.
+      <% } else { %>
+        If selected, the table will be automatically filled with unassigned people from this studio.
+      <% } %>
+      </p>
+    </div>
+
+    <div class="my-5">
+      <%= form.check_box("create_additional_tables", checked=f.last, class="mr-2") %>
+      <%= form.label("create_additional_tables", text="Create additional tables if needed", class="inline") %>
+      <p class="text-sm text-gray-500 mt-1">When checked, additional tables will be created if the studio has more people than can fit at one table. Studio pairs will also be included.</p>
+    </div>
+  <% } %>
+
+  <div class="my-5">
+    <%= form.check_box("locked", checked=f.table.locked, class="mr-2") %>
+    <%= form.label("locked", text="Lock table", class="inline") %>
+    <p class="text-sm text-gray-500 mt-1">When checked, this table will not be reassigned, packed, reset, or renumbered.</p>
+  </div>
+  </form>
+
+  <div class="mx-auto flex">
+    <% if f.id is Some(id) { %>
+    <button type="submit" class="btn-blue" form="table-form">Update Table</button>
+    <%= button_to("Remove This Table", site.table_path(id), "delete", class="btn-grey", disabled=false, asks="Are you sure you want to remove this table? People will be unassigned from it.") %>
+    <a class="btn-grey" href="<%= site.tables_path(option=f.option) %>">Back to Tables</a>
+    <% } else { %>
+    <button type="submit" class="btn-blue" form="table-form">Create Table</button>
+    <a class="btn-grey" href="<%= site.tables_path(option=f.option) %>">Back to Tables</a>
+    <% } %>
+  </div>
+
+  <% if f.id is Some(id) { %>
+  <% let back = @web.percent(site.edit_table_path(id, option=f.option)) %>
+  <% let link = "text-blue-600 hover:text-blue-800" %>
+  <div class="mt-8">
+    <h2 class="font-bold text-2xl mb-4">People at this table</h2>
+    <% if !f.people.is_empty() { %>
+      <div class="bg-gray-50 rounded-lg p-4">
+        <table class="min-w-full">
+          <thead>
+            <tr class="text-left text-sm font-medium text-gray-700">
+              <th class="pb-2">Name</th>
+              <th class="pb-2">Studio</th>
+              <th class="pb-2">Type</th>
+            </tr>
+          </thead>
+          <tbody class="text-sm">
+            <% for person in f.people { %>
+              <tr class="border-t border-gray-200">
+                <td class="py-2">
+                  <a class="<%= link %>" href="<%= site.edit_person_path(person.id) %>?return_to=<%= back %>"><%= person.name %></a>
+                </td>
+                <td class="py-2">
+                  <a class="<%= link %>" href="<%= site.studio_path(person.studio_id) %>"><%= person.studio %></a>
+                </td>
+                <td class="py-2"><%= person.type_ %></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-2 text-sm text-gray-600">Total: <%= counted(f.people.length(), "person", "people") %></p>
+    <% } else { %>
+      <p class="text-gray-500">No people assigned to this table yet.</p>
+    <% } %>
+  </div>
+  <% } %>
+</div>

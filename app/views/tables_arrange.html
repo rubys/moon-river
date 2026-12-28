@@ -1,0 +1,44 @@
+<%! tables_arrange(site : Site, page : Page, list : TablesPage) %>
+<% let update = site.tables_page_path("update-positions", list.option) %>
+<div class="mx-auto md:w-2/3 w-full">
+<p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block" id="notice"><%= page.notice.unwrap_or("") %></p>
+
+  <h1 class="font-bold text-4xl">
+    Arrange Tables
+    <% if list.option is Some(option) { %>
+      <span class="text-2xl text-gray-600">for <%= option.name %></span>
+    <% } %>
+  </h1>
+
+<div data-controller="info-box">
+<div class="info-button">&#x24D8;</div>
+<ul class="info-box">
+<li>Use drag and drop to arrange tables in the ballroom.
+<li>Each table shows the studios seated at that table.
+<li>Leave alone, or reset, to allow the arrangement to be determined by the screen width.
+</ul>
+</div>
+
+<form class="contents" data-controller="form-builder" data-form-builder-model-name-value="table" data-form-builder-save-url-value="<%= update %>" action="<%= update %>" accept-charset="UTF-8" method="post">
+  <div class="my-5">
+    <label for="columns">Grid Columns</label>
+    <input value="<%= list.columns %>" class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="number" name="columns" id="columns">
+  </div>
+
+  <div id="grid" class="mb-4" style="display: grid; grid-template-columns: repeat(<%= list.columns %>, 1fr);  gap: 10px;">
+    <% for table in list.tables { %>
+      <%= @web.tag("div", [("draggable", Some("true")), ("class", Some("hover:bg-yellow-200 p-2 border rounded \{table.color()}")), ("data-id", Some(table.table.id.to_string())), ("data-related-tables", Some(list.related(table))), ("style", table.place())]) %>
+        <div class="font-bold">Table <%= table.number() %></div>
+        <div class="text-sm text-gray-600"><%= table.name() %></div>
+        <div class="text-xs text-gray-500"><%= table.people.length() %>/<%= table.size %></div>
+      </div>
+    <% } %>
+  </div>
+</form>
+
+<div class="flex gap-3 justify-center">
+  <button id="save" class="btn-blue">Save</button>
+  <button id="save-and-renumber" class="btn-orange" data-renumber-url="<%= site.tables_page_path("renumber", list.option) %>">Renumber</button>
+  <a class="btn-green" href="<%= site.tables_path(option=list.option) %>">Back to Tables</a>
+</div>
+</div>

@@ -1,0 +1,129 @@
+<%! tables_index(site : Site, page : Page, list : TablesPage, code : @web.Html) %>
+<% let any = !list.tables.is_empty() %>
+<% let sure = if any { Some("This will delete all existing tables and reassign people. Are you sure?") } else { None } %>
+<div class="mx-auto md:w-2/3 w-full">
+<p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block" id="notice"><%= page.notice.unwrap_or("") %></p>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+      <% if any { %>
+        <li>Click on any table to edit assignments, change table size, or lock the table to preserve arrangements.</li>
+      <% } %>
+      <li>Use <strong>Assign Studios to Tables</strong> to prioritize keeping studios together, or <strong>Pack People in Tables</strong> to minimize total tables.</li>
+      <li>Use <strong>New Table</strong> to manually create individual tables for specific arrangements, VIP seating, or when you need precise control over assignments.</li>
+      <li>Locked tables are preserved when using Reset or reassigning tables - useful for VIP seating, theater boxes, or accessibility requirements.</li>
+      <% if any { %>
+        <li>Drag tables in <strong>Arrange Tables</strong> to match your room layout, then use <strong>Renumber</strong> to update table numbers based on position.</li>
+        <li>Green borders indicate available seats, red shows over-capacity tables.</li>
+      <% } %>
+    </ul>
+  </div>
+
+  <div class="flex justify-between items-center mb-4">
+    <h1 class="font-bold text-4xl">
+      Tables
+      <% if list.option is Some(option) { %>
+        <span class="text-2xl text-gray-600">for <%= option.name %></span>
+      <% } %>
+    </h1>
+    <div class="flex gap-2 items-center">
+      <% if any { %>
+        <a href="<%= site.tables_page_path("qrcode", list.option) %>" class="block w-16 h-16" title="QR Code for this table list">
+          <%= code %>
+        </a>
+      <% } %>
+      <% if list.option is Some(_) { %>
+        <a class="btn-grey text-sm" href="<%= site.tables_path() %>">Main Tables</a>
+      <% } %>
+      <% if !list.options.is_empty() { %>
+        <%= option_menu(list.option, list.options.map(o => (o.0, o.1, Some("\{site.tables_path()}?option_id=\{o.0}")))) %>
+      <% } %>
+    </div>
+  </div>
+
+  <div id="grid" class="my-5" style="display: grid; grid-template-columns: repeat(<%= list.columns %>, 1fr);  gap: 10px;">
+    <% for table in list.tables { %>
+      <%= @web.tag("a", [("class", Some("p-2 border rounded \{table.color()} hover:bg-blue-100 cursor-pointer block text-decoration-none")), ("style", table.place()), ("href", Some(site.edit_table_path(table.table.id, option=list.option)))]) %>
+        <%= table_card(table) %>
+      </a>
+    <% } %>
+  </div>
+
+  <div class="flex justify-center">
+    <div class="grid grid-cols-2 gap-3 max-w-lg">
+      <a class="btn-green w-full text-center" href="<%= site.tables_page_path("new", list.option) %>">New Table</a>
+      <a class="btn-purple w-full text-center" href="<%= site.arrange_tables_path(list.option) %>">Arrange Tables</a>
+      <% for button in [("assign", "Assign Studios to Tables"), ("pack", "Pack People in Tables")] { %>
+      <form class="w-full" action="<%= site.tables_page_path(button.0, list.option) %>" accept-charset="UTF-8" method="post">
+        <%= @web.element("button", [("name", Some("button")), ("type", Some("submit")), ("class", Some("btn-blue w-full")), ("data-turbo-confirm", sure)], @web.escaped(button.1)) %>
+      </form>
+      <% } %>
+      <% if any { %>
+        <%= button_to("Reset Tables", site.tables_page_path("reset", list.option), "delete", class="btn-grey w-full", disabled=false, asks="This will delete all tables. Are you sure?") %>
+        <a class="btn-green w-full text-center" href="<%= site.public_tables_path(list.option) %>">Web View</a>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+    <% let label = "text-sm font-medium text-gray-700" %>
+    <% let field = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 w-20 text-sm" %>
+    <% let data = [("controller", Some("auto-submit"))] %>
+    <% match list.option { %>
+    <% Some(option) => { %>
+      <% let form : @web.Form = { model: "billable", errors: [], } %>
+      <%= form.open(action=site.billable_path(option.id), patch=true, data~) %>
+        <div class="flex items-center gap-3">
+          <%= form.label("table_size", text="Table Size for \{option.name}:", class=label) %>
+          <%= form.number_field("table_size", Some(option.table_size.unwrap_or(list.usual).to_string()), whole=true, min="1", class=field) %>
+          <span class="text-sm text-gray-500">people per table</span>
+          <% if option.table_size is None { %>
+            <span class="text-xs text-gray-400">(using computed default: <%= list.usual %>)</span>
+          <% } %>
+        </div>
+      </form>
+    <% } %>
+    <% None => { %>
+      <% let form : @web.Form = { model: "event", errors: [], } %>
+      <%= form.open(action="\{site.root}/event/\{list.event}", patch=true, data~) %>
+        <div class="flex items-center gap-3">
+          <%= form.label("table_size", text="Default Table Size:", class=label) %>
+          <%= form.number_field("table_size", Some(list.usual.to_string()), whole=true, min="1", class=field) %>
+          <span class="text-sm text-gray-500">people per table</span>
+        </div>
+      </form>
+    <% } %>
+    <% } %>
+  </div>
+
+  <% if !list.waiting.is_empty() { %>
+    <% let count = counted(list.waiting.length(), "person", "people") %>
+    <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+      <h3 class="font-bold text-lg text-yellow-800 mb-3">People Without Table Assignments</h3>
+      <% if list.waiting.length() <= 10 { %>
+        <div class="text-sm text-yellow-700">
+          <p class="mb-2"><%= count %> without table assignment:</p>
+          <ul class="list-disc list-inside space-y-1">
+            <% for person in list.waiting { %>
+              <li><%= person.name %> (<%= person.studio %>) - <%= person.type_ %></li>
+            <% } %>
+          </ul>
+        </div>
+      <% } else { %>
+        <% let studios = by_studio(list.waiting) %>
+        <div class="text-sm text-yellow-700">
+          <p class="mb-3"><%= count %> without table assignments across <%= counted(studios.length(), "studio", "studios") %>:</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <% for people in studios { %>
+              <div class="bg-white p-3 rounded border">
+                <div class="font-medium text-yellow-800"><%= people[0].studio %></div>
+                <div class="text-yellow-600"><%= counted(people.length(), "person", "people") %></div>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+</div>

@@ -1,0 +1,131 @@
+<%! tables_by_studio(event : @rows.Event, lists : Array[TablesListed]) %>
+<% let lists = lists.map(l => (l, seats_by_studio(l.tables))).filter(l => !l.1.is_empty()) %>
+<div class="mx-auto print:w-full">
+  <style type="text/css" media="print">
+    .studio-section {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    
+    .option-section {
+      page-break-before: always;
+    }
+    
+    .option-section:first-child {
+      page-break-before: auto;
+    }
+    
+    .summary-section {
+      page-break-after: always;
+    }
+    
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    
+    .table-grid-item {
+      border: 1px solid #ccc;
+      break-inside: avoid;
+    }
+    
+    .table-banner {
+      background-color: #f3f4f6;
+      font-weight: bold;
+      padding: 0.5rem;
+      text-align: center;
+      border-bottom: 1px solid #ccc;
+    }
+    
+    .table-studios {
+      padding: 0.5rem;
+      font-size: 0.9em;
+    }
+    
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      
+      .studio-section {
+        margin-bottom: 2em;
+        border: 1px solid #ccc;
+        padding: 1em;
+      }
+      
+      .table-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1rem;
+      }
+    }
+  </style>
+
+  <div class="mb-6 no-print">
+    <h1 class="font-bold text-4xl">Tables by Studio</h1>
+  </div>
+
+  <% for entry in lists { %>
+    <% let (list, studios) = entry %>
+    <div class="option-section">
+      <h1 class="font-bold text-3xl text-center mb-6">
+        <%= event.name %> - <%= list.title %>
+      </h1>
+
+      <div class="summary-section">
+        <div class="table-grid grid grid-cols-4 gap-4">
+          <% for table in list.tables { %>
+            <% if !table.people.is_empty() { %>
+            <div class="table-grid-item border rounded">
+              <div class="table-banner bg-gray-100 font-bold p-2 text-center border-b">
+                Table <%= table.number() %>
+              </div>
+              <div class="table-studios p-2 text-sm">
+                <% for name in table.studios() { %>
+                  <div class="mb-1"><%= name %></div>
+                <% } %>
+              </div>
+            </div>
+            <% } %>
+          <% } %>
+        </div>
+      </div>
+
+      <% for studio in studios { %>
+        <div class="studio-section mb-6 p-4 border rounded-lg print:border print:rounded-none">
+          <h2 class="font-bold text-2xl mb-3"><%= studio.name %></h2>
+          <% for at in studio.tables { %>
+            <% let (table, people) = at %>
+            <div class="mb-4">
+              <div class="flex justify-between items-start mb-2">
+                <h3 class="font-semibold text-lg">Table <%= table.number() %></h3>
+                <% if table.position() is Some(text) { %>
+                  <span class="text-gray-600"><%= text %></span>
+                <% } %>
+              </div>
+              <div>
+                <span class="font-semibold">People (<%= people.length() %>):</span>
+                <ul class="list-disc list-inside mt-2">
+                  <% for person in people { %>
+                    <li class="ml-4">
+                      <%= person.name %>
+                      <span class="text-gray-500">(<%= person.type_ %>)</span>
+                    </li>
+                  <% } %>
+                </ul>
+              </div>
+            </div>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+
+  <% if lists.is_empty() { %>
+    <div class="text-center mt-8">
+      <p class="text-gray-500 italic">No table assignments found.</p>
+    </div>
+  <% } %>
+</div>

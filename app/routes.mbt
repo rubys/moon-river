@@ -376,6 +376,37 @@ fn Site::route(
       self.give_package(id_of(id), request.params)
     ("GET", ["billables", id, "missing"]) =>
       self.missing_people(page, id_of(id)).answer(self)
+    ("GET", ["public", "tables"]) =>
+      self
+      .public_tables(page, get("option_id"), get("q"), get("search"))
+      .answer(self)
+    ("GET", ["tables"]) =>
+      self.tables_index(page, get("option_id")).answer(self)
+    ("POST", ["tables"]) => self.table_create(page, request.params)
+    ("GET", ["tables", "new"]) =>
+      self.table_new(page, get("option_id")).answer(self)
+    ("GET", ["tables", "arrange"]) =>
+      self.arrange_tables(page, get("option_id")).answer(self)
+    ("POST", ["tables", "update-positions"]) =>
+      self.place_tables(request.params)
+    ("POST", ["tables", "assign"]) =>
+      self.seat_all(get("option_id"), pack=false)
+    ("POST", ["tables", "pack"]) => self.seat_all(get("option_id"), pack=true)
+    ("PATCH", ["tables", "renumber"]) => self.renumber_tables(get("option_id"))
+    ("DELETE", ["tables", "reset"]) => self.reset_tables(get("option_id"))
+    ("POST", ["tables", "move-person"]) => self.move_person(request)
+    ("GET", ["tables", "studio", id]) =>
+      self.studio_tables(page, id_of(id), get("option_id")).answer(self)
+    ("GET", ["tables", "list"]) => self.tables_list(page).answer(self)
+    ("GET", ["tables", "by_studio"]) => self.tables_by_studio(page).answer(self)
+    ("GET", ["tables", "qrcode"]) =>
+      self.tables_qrcode(page, get("option_id")).answer(self)
+    ("GET", ["tables", id]) => self.table_show(page, id_of(id)).answer(self)
+    ("GET", ["tables", id, "edit"]) =>
+      self.table_edit(page, id_of(id)).answer(self)
+    ("PATCH" | "PUT", ["tables", id]) =>
+      self.table_update(page, id_of(id), request.params)
+    ("DELETE", ["tables", id]) => self.table_destroy(id_of(id))
     ("GET", ["studios"]) => self.studios_index(page).answer(self)
     ("GET", ["studios", "new"]) => self.studio_new(page).answer(self)
     ("POST", ["studios"]) => self.studio_create(page, form())
