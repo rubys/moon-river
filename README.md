@@ -33,6 +33,8 @@ Needs Ruby with showcase's gems, Node, Apache's `htpasswd` (macOS has it) and th
 
 1. MoonBit, in this folder and not your home directory: install the version in `.moon-version` with
    `HOME="$PWD/.toolchain/home"` set, so that `.toolchain/home/.moon/bin/moon` exists. `bin/moon` runs it.
+   Then `bin/moon update`, for the list of packages. (`.moon-version` is moon's own; the one to ask the installer
+   for is the compiler's, `1.0.0-rc3+59b6157b9`.)
 2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
    To try Safari's engine as well: `npx --prefix test playwright install webkit`.
 3. showcase's stylesheets and scripts: `bin/assets DATABASE`, and again when they change there.
@@ -43,6 +45,10 @@ RAILS_DB_VOLUME=~/git/showcase/db RAILS_APP_DB=2025-boston bin/moon-river --no-l
 ```
 
 then open http://127.0.0.1:3000/studios. **That changes the event's real database**: copy it first to try things.
+
+It runs on Linux (x86-64) as well, built there in the same way, and needs only the C library and `htpasswd`
+(Ubuntu's `apache2-utils`). Without Ruby there, copy `app/views_gen.mbt`, `head.html` and `public/` to it, and
+instead of `bin/build` run what that does after `bin/templates`.
 
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
@@ -57,6 +63,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 |---|---|
 | `bin/moon test` | the framework, prices as Rails reads them, and the offline sync's properties, natively and in JavaScript |
 | `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
+| `MOON_RIVER_HOST=rubix2 MOON_RIVER=bin/remote bin/compare ...` | the same, with this app on another machine, such as one with Linux |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |

@@ -14,6 +14,7 @@
 # copies, with a time counting as kept, changed or new. Differences an area allows are named there.
 #
 # SHOWCASE names the showcase checkout (~/git/showcase). Build the server first: bin/build.
+# MOON_RIVER names another server to ask, such as bin/remote.
 # As on Fly, which has no summer time: an agenda that's past 2 am the night the clocks change isn't an hour off.
 ENV['TZ'] = 'UTC'
 require 'json'
@@ -25,7 +26,7 @@ require 'nokogiri'
 
 here = File.expand_path('..', __dir__)
 SHOWCASE = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
-server = File.join(here, 'bin/moon-river')
+server = File.expand_path(ENV.fetch('MOON_RIVER', File.join(here, 'bin/moon-river')))
 # Where each event is, and so its language. It isn't in git, and without it Rails takes them all for American and says nothing.
 abort "#{SHOWCASE} has no db/deployed-showcases.yml: copy it from ~/git/showcase" unless File.exist?(File.join(SHOWCASE, "db/deployed-showcases.yml"))
 out = File.join(Dir.tmpdir, 'moon-river-compare')

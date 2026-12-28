@@ -1,0 +1,26 @@
+#!/bin/bash
+# Stands in for bin/moon-river, but runs the one on another machine, on a copy of the database that comes
+# back when it stops. So bin/compare can check a machine without Rails, such as Linux from a Mac:
+#   MOON_RIVER_HOST=rubix2 MOON_RIVER=bin/remote bin/compare studios -- $(bin/sample)
+# The host needs this repo in ~/git/moon-river (or MOON_RIVER_AT), built.
+host=$MOON_RIVER_HOST; at=${MOON_RIVER_AT:-git/moon-river}
+file=$RAILS_DB_VOLUME/$RAILS_APP_DB.sqlite3; sink=$(sed -E 's#.*:([0-9]+)/.*#\1#' <<<"$TURBO_CABLE_BROADCAST_URL")
+ssh=(ssh -o ControlMaster=auto -o ControlPath=/tmp/moon-river-%C-$PPID -o ControlPersist=20 "$host")
+dir=$("${ssh[@]}" 'mktemp -d /tmp/moon-river.XXXXXX') || exit 1
+finish() {
+  trap '' TERM
+  "${ssh[@]}" "kill \$(cat $dir/pid); while kill -0 \$(cat $dir/pid) 2>/dev/null; do sleep 0.02; done; cat $dir/$RAILS_APP_DB.sqlite3" >"$file.back" && mv "$file.back" "$file"
+  "${ssh[@]}" "cat $dir/log; rm -r $dir"
+  "${ssh[@]}" -O cancel -L "$PORT:127.0.0.1:$port" -R "$there:127.0.0.1:$sink" 2>/dev/null
+  exit 0
+}
+trap finish TERM
+"${ssh[@]}" "cat >$dir/$RAILS_APP_DB.sqlite3" <"$file"
+# Ports of its own there: these ones may be taken.
+there=$("${ssh[@]}" -O forward -R "0:127.0.0.1:$sink") || exit 1
+port=$("${ssh[@]}" "cd $dir; for try in 1 2 3 4 5; do port=\$((10000 + RANDOM % 20000))
+  TZ=$TZ RAILS_DB_VOLUME=$dir RAILS_APP_DB=$RAILS_APP_DB RAILS_LOCALE=$RAILS_LOCALE PORT=\$port TURBO_CABLE_BROADCAST_URL=http://127.0.0.1:$there/_broadcast \
+    nohup ~/$at/bin/moon-river $* >log 2>&1 </dev/null & pid=\$!; echo \$pid >pid
+  while sleep 0.05; kill -0 \$pid 2>/dev/null; do (: </dev/tcp/127.0.0.1/\$port) 2>/dev/null && { echo \$port; exit; }; done; done; cat log >&2") || exit 1
+[ -n "$port" ] && "${ssh[@]}" -O forward -L "$PORT:127.0.0.1:$port" || exit 1
+while :; do sleep 1 & wait $!; done
