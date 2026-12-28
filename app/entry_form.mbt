@@ -379,13 +379,35 @@ fn Site::entry_edit_form(
   solo~ : Bool = false,
   formation~ : Bool = false,
 ) -> EntryForm raise {
-  let entry : @rows.Entry = find(self.db, id)
+  self.form_of_entry(
+    find(self.db, id),
+    primary,
+    next,
+    errors~,
+    solo~,
+    formation~,
+  )
+}
+
+///|
+/// The same for an entry that may not be saved yet. `whose`: the entry whose studio's people can be
+/// chosen, if that's another.
+fn Site::form_of_entry(
+  self : Site,
+  entry : @rows.Entry,
+  primary : @rows.Person?,
+  next : String?,
+  errors~ : Array[@web.FieldError],
+  solo~ : Bool = false,
+  formation~ : Bool = false,
+  whose~ : @rows.Entry = entry,
+) -> EntryForm raise {
   let person = self.entered_as(entry, primary)
-  let heats = self.heats_in(id)
+  let heats = self.heats_in(entry.id)
   let studio = if solo && !formation {
-    self.solo_studio(entry)
+    self.solo_studio(whose)
   } else {
-    self.entry_studio(entry)
+    self.entry_studio(whose)
   }
   let form = self.entry_form(
     person,

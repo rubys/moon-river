@@ -39,6 +39,7 @@ fn Site::up_button(
   confirm? : String,
   asks? : String,
   params~ : Array[(String, String)] = [],
+  turbo~ : Bool = true,
 ) -> @web.Html {
   let class = "\{class} disabled:opacity-50 disabled:cursor-not-allowed"
   if self.read_only {
@@ -52,9 +53,20 @@ fn Site::up_button(
       confirm?,
       asks?,
       params~,
+      turbo~,
     )
   } else {
-    button_to(text, path, meth, class~, disabled~, confirm?, asks?, params~)
+    button_to(
+      text,
+      path,
+      meth,
+      class~,
+      disabled~,
+      confirm?,
+      asks?,
+      params~,
+      turbo~,
+    )
   }
 }
 
@@ -70,6 +82,7 @@ fn button_to(
   confirm? : String,
   asks? : String,
   params~ : Array[(String, String)] = [],
+  turbo~ : Bool = true,
 ) -> @web.Html {
   let out = @web.Out::new()
   out.put(
@@ -90,6 +103,7 @@ fn button_to(
         ("class", Some(class)),
         ("title", title),
         ("data-turbo-confirm", asks),
+        ("data-turbo", if turbo { None } else { Some("false") }),
         @web.flag("disabled", disabled),
         ("type", Some("submit")),
       ],

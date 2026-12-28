@@ -1,0 +1,84 @@
+<%! heat_edit(site : Site, f : HeatForm) %>
+<% let form = f.who.form %>
+<% let person = f.who.person %>
+<% let number = number_of_heat(f.heat) %>
+<div class="mx-auto md:w-2/3 w-full">
+  <h1 class="text-center font-bold text-4xl"><%= display_name(person.name) %></h1>
+
+  <div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Click the lock symbol on the agenda page to enable editing of heat numbers.
+  <li class="text-red-600 font-bold">Pushing <span class="x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium">redo</span> will reset all heat numbers.
+  <li>If you want to insert a heat between two heats, use decimal numbers.
+  <li>If you are making many changes on the same entry form, consider editing the entry instead.
+  </ul>
+  </div>
+
+  <%= form.open(action="\{site.heats_path()}/\{f.heat.id}", id="heat-form", patch=true, data=[("turbo", Some(if f.next is None { "true" } else { "false" }))]) %>
+  <%= form.error_list("heat") %>
+
+  <div class="mx-auto w-full mb-8 text-center">
+    <%= entry_box(f.who) %>
+
+    <% if number >= 0 { %>
+    <div class="my-5">
+      <%= form.label("number", text="Heat number") %>
+      <%= form.text_field("number", Some(number_text(number)), pattern="^\\s*\\d+(\\.\\d+|\\d+_)?\\s*$", disabled=!f.locked) %>
+    </div>
+
+    <% if !f.ballrooms.is_empty() { %>
+    <div class="my-5">
+      <%= form.label("ballroom") %>
+      <%= form.select("ballroom", f.ballrooms, f.heat.ballroom, blank=Some("")) %>
+    </div>
+    <% } %>
+    <% } %>
+
+    <div class="my-5">
+      <%= form.label("category") %>
+      <% let category = f.heat.category.unwrap_or("") %>
+      <%= form.select("category", same(if category is ("Open" | "Closed") { ["Open", "Closed"] } else { [category] }), Some(category), blank=None) %>
+    </div>
+
+    <div class="my-5" data-controller="agenda-select" data-url="<%= site.dance_agenda_path() %>" data-solo="false">
+      <%= form.label("dance_id") %>
+      <%= form.select("dance_id", f.dances, Some(f.heat.dance_id.to_string()), blank=None) %>
+    </div>
+
+    <%= heat_place(f.places, Some(f.heat.dance_id)) %>
+
+    <% if f.judge is Some(judge) { %>
+    <div class="my-5">
+      <%= form.label("judge") %>
+      <%= @web.select_tag("judge_id", f.judges, Some(judge.to_string()), class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full") %>
+    </div>
+    <% } %>
+
+    <% if f.next is Some(next) { %>
+    <input type="hidden" name="return-to" value="<%= next %>">
+    <% } %>
+  <%# As in showcase, the form ends within this, and the buttons are in it too. %>
+  </form>
+
+  <div class="mx-auto flex">
+  <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="heat-form" value="Update Heat">
+
+  <% let params = [("primary", person.id.to_string()), ..f.next.map(next => [("return-to", next)]).unwrap_or([])] %>
+  <% let button = (text : String, confirm : String?) => site.up_button("\{text} this heat", "\{site.heats_path()}/\{f.heat.id}", "delete", class="btn-grey my-0", disabled=false, confirm?, params~, turbo=confirm is Some(_)) %>
+  <% if number < 0 { %>
+  <%= button("Restore", None) %>
+  <% } else if number > 0 { %>
+  <%= button("Scratch", None) %>
+  <% } else { %>
+  <%= button("Remove", Some("Are you sure?")) %>
+  <% } %>
+
+  <% if f.next is Some(next) { %>
+  <a class="my-0 ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= next %>">Back to heats</a>
+  <% } else { %>
+  <a class="my-0 ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.person_path(person.id) %>">Back to Student</a>
+  <% } %>
+  </div>
+  </div>
+</div>

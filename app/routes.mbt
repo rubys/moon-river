@@ -245,6 +245,12 @@ fn Site::route(
     ("POST", ["heats", "renumber"]) => self.heats_renumber(request)
     ("POST", ["heats", "drop"]) => self.heat_drop(request)
     ("POST", ["heats", "schedule"]) => self.schedule_late()
+    ("GET", ["heats", id, "edit"]) =>
+      self
+      .heat_edit(page, id_of(id), get("primary"), get("return_to"))
+      .answer(self)
+    ("PATCH" | "PUT", ["heats", id]) =>
+      self.heat_update(page, id_of(id), request.params)
     ("DELETE", ["heats", id]) =>
       self.heat_destroy(id_of(id), get("return-to"), get("primary"))
     ("GET", ["categories"]) =>

@@ -64,7 +64,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
       let entry : @rows.Entry = find(self.db, id_of(id))
       Owners(self.entry_studio(entry).map(id => [id]), trust=50)
     }
-    ("DELETE", ["heats", id]) => {
+    ("GET", ["heats", id, "edit"])
+    | ("PATCH" | "PUT" | "DELETE", ["heats", id]) => {
       let heat : @rows.Heat = find(self.db, id_of(id))
       Owners(
         self.entry_studio(find(self.db, heat.entry_id)).map(id => [id]),

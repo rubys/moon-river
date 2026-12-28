@@ -1,4 +1,4 @@
-// The agenda's heats in a real browser, with showcase's own scripts: finding them, dragging heats and couples, typing a number, and the buttons.
+// The agenda's heats in a real browser, with showcase's own scripts: finding them, dragging heats and couples, typing a number, the buttons, and one heat's form.
 //   node heats.mjs DATABASE [SCREENSHOT_DIR]    (after bin/build; works on a copy)
 import { chromium } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
@@ -72,6 +72,23 @@ await press("ul.list-disc a[href*='#heat-2']"); is("and that's where it goes", a
 
 sql("UPDATE heats SET number = -number WHERE id = 90003; UPDATE heats SET number = 0 WHERE id = 90001");
 await open("/heats?cat=unscheduled"); await press("button:text-is('Schedule')"); is("late ones are scheduled where they can be", await notice(), "1 heats scheduled"); is("not with themselves, scratched or not", numbers(), "2.5 2 -2 2.5 4 5 7 6");
+// The form for one of them.
+sql("INSERT INTO dances (id, name, \"order\", closed_category_id, created_at, updated_at) VALUES (9003, 'Test Loose', -9002, 9001, 0, 0), (9004, 'Test Loose', -9003, 9002, 0, 0); UPDATE events SET agenda_based_entries = 1, dance_limit = 2");
+const form = async (id, query) => open(`/heats/${id}/edit?${query}`), kept = id => sql(`SELECT h.number || ' ' || category || ' ' || dance_id || ' ' || lead_id FROM heats h JOIN entries e ON e.id = entry_id WHERE h.id = ${id}`).replace(".0 ", " ");
+await form(90004, "primary=9004&return_to=%2Fshowcase%2F2025%2Ftest%2Fheats%3Fcat%3Dtest-smooth%23heat_90004"); await shot("heat-form"); const was = kept(90004);
+await press("input[value='Update Heat']"); is("saved as it was", kept(90004), was); is("back to where it was", p.url().split("/").at(-1), "heats?cat=test-smooth#heat_90004"); is("and says so", await notice(), "Heat was successfully updated.");
+await form(90004, "primary=9004"); await p.fill("#heat_number", "7"); await press("input[value='Update Heat']"); is("given a number", kept(90004), was.replace(/^\S+/, "7")); is("then to the student", p.url().endsWith("/people/9004"), true);
+await form(90004, "primary=9004"); await p.selectOption("#heat_category", "Closed"); await p.selectOption("[data-controller=agenda-select] select", { label: "Test Loose" }); await p.waitForSelector("#category-override select");
+is("another dance has its categories", (await p.locator("#category-override option").allInnerTexts()).join("; "), "Test & Smooth; Test Solos"); await p.selectOption("#category-override select", { label: "Test Solos" }); await press("input[value='Update Heat']"); is("which are saved, for it to be scheduled", kept(90004), "0 Closed 9004 9003");
+await form(90004, "primary=9004"); await p.selectOption("#category-override select", { label: "Test & Smooth" }); await press("input[value='Update Heat']"); is("and can be changed", kept(90004), "0 Closed 9003 9003");
+sql("INSERT INTO heats (id, number, category, dance_id, entry_id, created_at, updated_at) VALUES (90011, 0, 'Open', 9003, 9001, 0, 0), (90012, 0, 'Open', 9003, 9001, 0, 0)");
+await form(90001, "primary=9002&return_to=%2Fshowcase%2F2025%2Ftest%2Fheats"); await p.selectOption("[data-controller=agenda-select] select", "9002"); await p.waitForSelector("#category-override select"); await p.click("input[value='Update Heat']"); await p.waitForSelector("#error_explanation"); is("not more than the limit", await p.innerText("#error_explanation li"), "Dance limit of 2 reached for Open.");
+await press("a:text-is('Back to heats')"); is("and still back to the agenda", p.url().endsWith("/heats"), true);
+await form(90004, "primary=9004"); const asked = p.waitForEvent("dialog"); await Promise.all([p.waitForURL("**/people/9004"), p.click("text=Remove this heat")]); is("asks before it's removed", (await asked).message(), "Are you sure?"); is("then it is", kept(90004), "");
+is("no errors yet", errors.join("; "), "");
+sql("INSERT INTO heats (id, number, prev_number, category, dance_id, entry_id, created_at, updated_at) VALUES (90004, 2.5, 3, 'Open', 9001, 9002, 0, 0); INSERT OR IGNORE INTO entries (id, age_id, level_id, lead_id, follow_id, created_at, updated_at) SELECT 9002, (SELECT min(id) FROM ages), (SELECT min(id) FROM levels WHERE id > 0), 9003, 9004, 0, 0; DELETE FROM heats WHERE id IN (90011, 90012); DELETE FROM dances WHERE id IN (9003, 9004); UPDATE events SET agenda_based_entries = 0, dance_limit = NULL");
+await open("/heats");
+
 await press("a[href*='categories/toggle_lock']"); is("unlocked", await buttons(), "Clean Renumber Undo");
 await press("button:text-is('Clean')"); is("cleaned", await notice(), "1 scratched heat removed."); await press("button:text-is('Renumber')"); is("renumbered", await notice(), "6 heats renumbered."); is("without gaps", numbers(), "2 1 2 3 4 6 5");
 await press("button:text-is('Redo')"); is("made again", (await notice()).includes("heats generated"), true); is("for everyone", sql("SELECT count(*) FROM heats WHERE number > 0"), "7");

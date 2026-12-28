@@ -222,3 +222,11 @@ copies of every live event.
 locking only hid buttons. **For every button that's sometimes hidden or disabled, ask what the server does when it's pressed anyway.** A comparison doesn't ask unless an area is written to.
 
 - The number of tests that ran was the only sign that the fixes had been built on yesterday's showcase: 20 were missing, and all passed. **Read how many ran, not just that none failed.**
+
+**The form for a heat** is one small page, and in showcase two of three heats were changed by saving it untouched.
+
+- That check was asked of Rails first, over 63,552 forms in every live event, and it found most of the eight bugs. The rest came from asking what each field does when it's changed.
+- A form that's shown again after a mistake is a page too. Three differences were only there, and an area only sees them if it makes the mistakes that people make: a missing instructor, not
+  a level that doesn't exist.
+- The question before removing a heat was in the page, and the comparison would have been content with it. A browser never asked it. **What a page says it does has to be tried in a browser.**
+- A test failed twice because of what it set up, not what it tested. Both times the app was right.

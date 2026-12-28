@@ -1,0 +1,9 @@
+<%! heat_place(places : Array[(String, String)], dance : Int64?) %>
+<div id="category-override">
+  <% if !places.is_empty() { %>
+  <div class="my-5">
+    <label for="heat_dance_id">Category</label>
+    <%= @web.select_tag("heat[dance_id]", places, number_text_of(dance), class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full") %>
+  </div>
+  <% } %>
+</div>

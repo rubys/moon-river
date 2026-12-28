@@ -2,7 +2,7 @@
 # Opens every form for a record that's there already and saves it as a browser would, with nothing
 # changed. Nothing in the event should be different afterwards, but for times.
 #
-#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, solos, categories, parts, formations, dancers, dances, multis, people, studios
+#   bin/unchanged [--workers N] KIND... -- DATABASES      KIND: entries, heats, solos, categories, parts, formations, dancers, dances, multis, people, studios
 #
 # Works on copies. Build the server first: bin/build.
 require 'json'
@@ -52,6 +52,9 @@ KINDS = {
   # Put right: how closed heats are scored, if there are no open ones.
   'prices' => [->(_, _) { '/event/settings?tab=Prices' }, '#billable-form', "SELECT id, 0 FROM events WHERE include_open OR NOT include_closed OR closed_scoring = '='"],
   'ages' => [->(_, _) { '/event/settings?tab=Prices' }, '#age-discounts', 'SELECT id, 0 FROM events WHERE track_ages AND EXISTS (SELECT 1 FROM age_costs)'],
+  # As the agenda opens it. Put right: as for entries, and a judge for those without one.
+  'heats' => [->(id, _) { "/heats/#{id}/edit?return_to=/heats" }, '#heat-form',
+    "SELECT h.id, 0 FROM heats h JOIN entries ON entries.id = entry_id WHERE h.category <> 'Solo' AND h.id % 5 = 0 AND NOT (#{PUT_RIGHT}) AND NOT (SELECT assign_judges <> 0 AND EXISTS (SELECT 1 FROM scores WHERE value IS NULL) AND EXISTS (SELECT 1 FROM heats n WHERE n.number > 0 AND n.category <> 'Solo' AND n.id NOT IN (SELECT heat_id FROM scores WHERE heat_id IS NOT NULL)) FROM events)"],
   'people' => [->(id, _) { "/people/#{id}/edit" }, '#person-form', "SELECT id, 0 FROM people WHERE id <> 0 AND studio_id IS NOT NULL"],
   'studios' => [->(id, _) { "/studios/#{id}/edit" }, 'form.contents', 'SELECT id, 0 FROM studios WHERE id <> 0']
 }.freeze

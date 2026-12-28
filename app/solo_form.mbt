@@ -331,6 +331,16 @@ fn Site::dance_agenda(self : Site, params : @web.Params) -> Answer raise {
   let id = name => params.get(name).bind(@web.cast_int).unwrap_or(-1)
   let dance : @rows.Dance = find(self.db, id("id"))
   let event = self.event()
+  if params.get("solo") != Some("true") {
+    let menu = dance_places(agenda(self.db), dance)
+    let update = {
+      stream: "",
+      action: "replace",
+      target: "category-override",
+      content: heat_place(if menu.length() > 1 { menu } else { [] }, None),
+    }
+    return { response: update.response(), broadcasts: [], }
+  }
   let (own, pro) = if params.get("solo_id") is Some(_) {
     let solo : @rows.Solo = find(self.db, id("solo_id"))
     let heat : @rows.Heat = find(self.db, solo.heat_id)

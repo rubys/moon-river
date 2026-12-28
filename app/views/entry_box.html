@@ -25,7 +25,7 @@
   <%= form.select("instructor", f.instructors, None, blank=None, class="hidden \{menu}", title="instructor", disabled=true, data=[target("instructor")]) %>
   <% } %>
   <% } else { %>
-  <%= form.select("partner", f.partners, text(f.partner), blank=if f.id is None && form.model == "entry" { Some("") } else { None }, class=menu, title="partner", data=[target("partner"), ("action", "change->entry-box#reveal")]) %>
+  <%= form.select("partner", f.partners, text(f.partner), blank=if (f.id is None && form.model == "entry") || (f.id == Some(0) && form.model == "heat") { Some("") } else { None }, class=menu, title="partner", data=[target("partner"), ("action", "change->entry-box#reveal")]) %>
   <% if f.team is None { %>
   <%= form.select("instructor_id", f.instructors, text(f.instructor), blank=None, class=menu, title="instructor", data=[target("instructor")]) %>
   <% } %>

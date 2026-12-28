@@ -14,7 +14,7 @@ databases. If it can't, what was learned is in [LESSONS.md](LESSONS.md).
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
-| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, and scheduling late ones | ported, compared with Rails and tried in a browser. The form for a heat, limits, and the lists to print, not yet |
+| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, and the form for a heat | ported, compared with Rails and tried in a browser. Limits, and the lists to print, not yet |
 | Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, and an option's tables, not yet: Navigator should send those to Rails |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
@@ -64,7 +64,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 | `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
 | `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
 | `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, the settings, and locking |
-| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, and cleaning up |
+| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, cleaning up, and the form for a heat |
 | `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
 | `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
 | `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
@@ -152,6 +152,9 @@ Meant, and allowed for in the comparison:
 - The list of formations and a formation's own page aren't here. Nothing links to them, and Rails can't draw the page.
 - Splitting a competition by a part that belongs to another one is answered 404. Rails changes the other one.
 - The list of multi-dances, and a dance's or multi-dance's own page, aren't here. Nothing links to them.
+- The form for a new heat, and a heat's own page, aren't here. Nothing links to them: heats are added in an entry's form.
+- A page to go back to after saving a heat has to be on this site.
+- Two students without an instructor (14 live events have some) are asked for one when their heat is saved. The form then has their partner as before. Rails adds a blank to that menu.
 - Dances can be dragged past one whose name isn't valid. Rails says it was moved, and it isn't. No live event has one.
 - When a category can't be saved, its parts are left alone too. Rails has made or removed them by then.
 - A new category sent without any fields is answered 400.
@@ -175,7 +178,7 @@ Not done yet:
 - Files belonging to removed recordings stay on disk. Rails removes them in a job. (Phase 5.)
 - Songs that showcase has moved to the cloud can't be played or downloaded here: that takes a signed address. (Phase 5.) A song that's sent here stays
   on this machine's disk, under Rails' names, and showcase moves it when it next saves a song.
-- The form for a heat, limits, and the pages to print are sent to showcase. (Phase 4 and 5.)
+- Limits, and the pages to print, are sent to showcase. (Phase 4 and 5.)
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
@@ -214,6 +217,16 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation put instructors on the floor who are only given credit, or took them off. So did a professionals' formation, or one where only some dance.
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
+
+The form for a heat, fixed in a copy of showcase, not yet in showcase itself. Saving it untouched changed two thirds of the heats that were tried, in all live events:
+
+- It took the heat off the schedule if the agenda was open, or if the form was opened from the student's page, and restored it if it was scratched.
+- It changed the age where ages aren't asked for, the judge it was assigned to if they aren't there, a level that isn't offered, and which dance of the same name it was, and so its place on the agenda.
+- A heat moved to a competition that's split went by the parts of the one it was in.
+- A heat could be changed to a dance that someone already had as many of as is allowed, or refused as one too many when it wasn't.
+- The categories that were offered with another dance weren't saved.
+- A mistake in the form lost the way back to the agenda, and scratching a heat from a student's page went nowhere.
+- Remove didn't ask first. Its question was there, with a setting that turned it off.
 
 The agenda's settings, fixed in showcase (7ae5745b to 2a833fe9):
 
