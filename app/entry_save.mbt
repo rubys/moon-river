@@ -151,6 +151,13 @@ fn Site::chosen(
 }
 
 ///|
+/// Who has limits: students, as professionals dance with many of them. A dance's own limit is for
+/// everyone. `kind`: a person's type. `any`: whether any dance has one.
+fn limited(kind : String?, any : Bool) -> Bool {
+  kind == Some("Student") || any
+}
+
+///|
 /// How many heats of a dance someone would have too many of, if this many were added to an entry:
 /// the limit, and what it's a limit on.
 fn Site::over_limit(
@@ -185,8 +192,8 @@ fn Site::over_limit(
     )
   }
   let (leads, follows) = (count("lead_id"), count("follow_id"))
-  let now = if leads > follows { leads } else { follows }
-  if now + more.to_int64() > limit {
+  // Someone who leads and follows is on the floor for all of them.
+  if leads + follows + more.to_int64() > limit {
     Some((limit, called))
   } else {
     None
@@ -390,23 +397,36 @@ fn Site::limit_errors(
   if event.dance_limit is None && !any {
     return []
   }
-  let counts = if fresh {
-    Map([])
-  } else {
-    count_heats(event, self.heats_in(entry), dances, (category, id) => {
-      wanted.contains((category, id))
-    })
+  let there = count_heats(event, self.heats_in(entry), dances, (category, id) => {
+    wanted.contains((category, id))
+  })
+  // What the entry will have.
+  let all = (category, id) => {
+    let now = there.get((category, id)).unwrap_or(0)
+    match wanted.get((category, id)) {
+      Some(want) => if fresh { now + want } else { want }
+      None => now
+    }
   }
   let errors = []
   for category in entry_categories {
     for dance in dances {
       guard wanted.get((category, dance.id)) is Some(want) else { continue }
-      let more = want - counts.get((category, dance.id)).unwrap_or(0)
-      if more <= 0 {
+      let now = if fresh {
+        0
+      } else {
+        there.get((category, dance.id)).unwrap_or(0)
+      }
+      if want <= now {
         continue
       }
+      let more = match category {
+        "Open" | "Closed" if event.heat_range_cat == Some(1) =>
+          all("Open", dance.id) + all("Closed", dance.id)
+        _ => all(category, dance.id)
+      }
       for person in [lead, follow] {
-        if is_student(person) || any {
+        if limited(person.type_, any) {
           let over = self.over_limit(
             event,
             person.id,
@@ -497,7 +517,27 @@ fn Site::entry_create(
     } else {
       (over, wanted)
     }
-    let again = self.entry_form(person, None, person.studio_id, wrong, counts~)
+    let again = if entry.id != 0 && !over.is_empty() {
+      // A couple who have an entry already are shown that one, as it would be.
+      let heats = self.heats_in(entry.id)
+      let counts = count_heats(event, heats, dances, (category, id) => {
+        wanted.contains((category, id))
+      })
+      for box, n in wanted {
+        counts[box] = counts.get(box).unwrap_or(0) + n
+      }
+      let person = self.entered_as(entry, Some(person))
+      self.entry_form(
+        person,
+        Some((entry, heats)),
+        person.studio_id,
+        over,
+        counts~,
+        next?=params.get("next"),
+      )
+    } else {
+      self.entry_form(person, None, person.studio_id, wrong, counts~)
+    }
     return page.showing(entry_edit(self, again)).answer(self, status=422)
   }
   let done = self.db.transaction(() => {

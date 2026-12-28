@@ -43,7 +43,7 @@ fn Site::limits(self : Site, page : Page) -> Page raise {
   for listed in dances {
     if listed is (dance, Some(limit)) {
       for person in self.floor_counts(event, dance.id) {
-        if person.total() > limit {
+        if person.total() > limit && person.limited {
           over.push({ person, dance, limit, })
         }
       }
@@ -67,7 +67,7 @@ fn Site::limits(self : Site, page : Page) -> Page raise {
       usual: event.dance_limit,
       dances,
       over,
-      own: dances.iter().any(d => d.0.limit is Some(_)),
+      own: self.own_limits(),
       by_category: event.heat_range_cat != Some(1) &&
       event.include_open &&
       event.include_closed,

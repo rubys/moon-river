@@ -15,6 +15,9 @@
 <li>Each person has a limit per dance (e.g., Waltz, Cha Cha)</li>
 <% } %>
 <li>Limits count total heats on the floor (Lead + Follow combined)</li>
+<% if !list.own { %>
+<li>Only students have a limit</li>
+<% } %>
 <% if list.own { %>
 <li>Some dances have custom limits that override the default of <%= usual %> heats</li>
 <% } %>

@@ -172,6 +172,10 @@ Meant, and allowed for in the comparison:
 - Someone with as many closed as open heats of a dance has the closed ones first in its list. Rails has them in no set order.
 - For a date without a year, nobody is offered a day to come or leave by. Rails offers that day of the coming year.
 
+Not done yet, here or in showcase:
+
+- When an entry's partner is changed, whether that's too many heats for the new one isn't checked.
+
 Not done yet:
 
 - A student's page has no link to their recordings: it has a token that only Rails can make. (Phase 5.)
@@ -182,12 +186,6 @@ Not done yet:
 - The DJ's list and its download, and solos as JSON. (Phase 5.)
 - A notice isn't seen if the next page is one that Rails draws.
 - While another program is writing to the database, the server waits up to five seconds and answers no one else.
-
-Both apps count two ways, which is for whoever runs events to decide:
-
-- The limits page, and a dance's list of who dances it, add up someone's heats as leader and as follower, and list professionals. Entering a heat goes by whichever of the two is more,
-  and, unless some dance has a limit of its own, only for students. In the live events, 654 of the 743 lines on the limits page are for professionals, and 4 are for students who
-  are within the limit when a heat is entered.
 
 ## Problems found in showcase
 
@@ -224,9 +222,14 @@ Formations, fixed in showcase (9dcbbd48 to 254799fe):
 - Saving a studio's formation moved it to the highest level. Dancers and dances no longer offered were replaced, and someone listed twice was replaced by somebody else.
 - With ten dancers or more, they were kept in the order 1, 10, 11, 2.
 
-The limits page, fixed in a copy of showcase, not yet in showcase itself:
+Limits, fixed in a copy of showcase, not yet in showcase itself:
 
 - Someone with as many open heats of a dance as closed had them in either order (six live events).
+- It listed professionals, whom nothing limits unless a dance has a limit of its own: 617 of the 743 lines in the live events. It lists those with a limit now, and so does a dance's own page.
+- It added up someone's heats as leader and as follower, while entering a heat went by whichever was more. They're added everywhere now.
+- Changing an entry only counted the heats that were added. With a limit of 3, it could go from 3 to 4, and then to 5. Open and closed heats that are danced together were each let up to the limit.
+- When heats added for a couple who have an entry were refused, the form that came back had nobody chosen as partner, so saving it gave their entry to the first in the menu. The other heats that
+  had been asked for were saved, though the page said they weren't.
 - The explanation of a dance's own limit had no number in it if other dances have no limit (two live events).
 
 The form for a heat, fixed in showcase (6c8a9fd9 to 2f556133). Saving it untouched changed two thirds of the heats that were tried, in all live events:

@@ -232,4 +232,7 @@ locking only hid buttons. **For every button that's sometimes hidden or disabled
 - A test failed twice because of what it set up, not what it tested. Both times the app was right.
 
 **The limits page** was read beside what refuses a heat, and the two don't have the same rule. A comparison can't say so, as the page is the same in both apps. Which one is right isn't a
-question for the code, so it was counted in the live events and asked. **When two places answer the same question, compare them with each other too.**
+question for the code, so it was counted in the live events and asked. Making them one
+found a third thing, which neither the comparison nor the first reading had: an entry could go past the limit one heat at a time. **When two places answer the same question, compare them with each other too.**
+- What's shown after a refusal had the worst of it: a form for the right entry with the wrong person in it, and heats saved that the page said weren't. **Refuse something with other things beside it, then look at what was
+  saved, and at what saving the form that comes back would do.**

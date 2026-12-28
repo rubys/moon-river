@@ -12,6 +12,9 @@
 <li>Counts combine Lead and Follow heats for each person per category</li>
 <li class="bg-yellow-50">Yellow rows indicate people at their limit</li>
 <li class="bg-red-50">Red rows indicate people over their limit (violations)</li>
+<% if !list.own { %>
+<li>Only students have a limit</li>
+<% } %>
 </ul>
 </div>
 
@@ -64,7 +67,7 @@
         </thead>
         <tbody>
           <% for i, person in list.people { %>
-            <% let (row, text, badge) = limit_colors(person.total(), list.limit, i) %>
+            <% let (row, text, badge) = limit_colors(person.total(), if person.limited { list.limit } else { None }, i) %>
             <tr class="<%= row %>">
               <td class="px-4 py-2 text-sm border-b text-center"><%= i + 1 %></td>
               <td class="px-4 py-2 text-sm border-b">
@@ -81,12 +84,14 @@
               </td>
               <% if list.limit is Some(limit) { %>
               <td class="px-4 py-2 text-sm text-center border-b">
+                <% if person.limited { %>
                 <div class="flex items-center justify-center">
                   <span class="<%= text %>"><%= percent_of(person.total(), limit) %>%</span>
                   <% if badge is Some((word, color)) { %>
                   <span class="ml-2 px-2 py-1 <%= color %> rounded text-xs"><%= word %></span>
                   <% } %>
                 </div>
+                <% } %>
               </td>
               <% } %>
             </tr>

@@ -370,6 +370,8 @@ priv struct OnFloor {
   category : String
   leads : Int64
   follows : Int64
+  /// Whether they have a limit.
+  limited : Bool
 }
 
 ///|
@@ -388,6 +390,8 @@ priv struct DanceHeats {
   sizes : Array[Int64]
   /// Whether closed and open are counted apart.
   by_category : Bool
+  /// Whether any dance has a limit of its own.
+  own : Bool
 }
 
 ///|
@@ -411,7 +415,9 @@ fn DanceHeats::at_limit(
   over~ : Bool,
 ) -> Int32 {
   self.people
-  .filter(p => if over { p.total() > limit } else { p.total() == limit })
+  .filter(p => {
+    p.limited && (if over { p.total() > limit } else { p.total() == limit })
+  })
   .length()
 }
 
@@ -459,6 +465,13 @@ fn percent_of(count : Int64, limit : Int64) -> String {
 }
 
 ///|
+/// Whether any dance has a limit of its own.
+fn Site::own_limits(self : Site) -> Bool raise {
+  self.db.count("SELECT count(*) FROM dances WHERE \"limit\" IS NOT NULL", []) >
+  0
+}
+
+///|
 /// Who has open and closed heats of a dance, and how many: of each kind, unless they're counted together.
 fn Site::floor_counts(
   self : Site,
@@ -466,10 +479,11 @@ fn Site::floor_counts(
   dance : Int64,
 ) -> Array[OnFloor] raise {
   let together = event.heat_range_cat == Some(1)
+  let any = self.own_limits()
   let people : Map[(Int64, String), OnFloor] = Map([])
   for role in ["lead", "follow"] {
     let counts = self.db.query(
-      "SELECT p.id, p.name, h.category, count(*) FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.\{role}_id WHERE h.dance_id = ? AND h.category IN ('Closed', 'Open') AND h.number >= 0 GROUP BY p.id, h.category ORDER BY p.id, h.category",
+      "SELECT p.id, p.name, h.category, count(*), p.type FROM heats h JOIN entries e ON e.id = h.entry_id JOIN people p ON p.id = e.\{role}_id WHERE h.dance_id = ? AND h.category IN ('Closed', 'Open') AND h.number >= 0 GROUP BY p.id, h.category ORDER BY p.id, h.category",
       [Integer(dance)],
     )
     for r in counts {
@@ -488,6 +502,7 @@ fn Site::floor_counts(
           category,
           leads: 0,
           follows: 0,
+          limited: limited(r[4].text(), any),
         })
       people[(id, category)] = if role == "lead" {
         { ..so_far, leads: so_far.leads + n, }
@@ -540,6 +555,7 @@ fn Site::dance_heats(self : Site, page : Page, id : Int64) -> Page raise {
       entries: count("*"),
       heats: count("DISTINCT number"),
       sizes,
+      own: self.own_limits(),
       by_category: !together && event.include_open && event.include_closed,
     }),
   )

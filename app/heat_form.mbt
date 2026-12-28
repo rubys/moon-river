@@ -372,13 +372,9 @@ fn Site::too_many(
     kind(category) == kind(heat.category.unwrap_or("")) {
     return None
   }
-  let any = self.db.count(
-      "SELECT count(*) FROM dances WHERE \"limit\" IS NOT NULL",
-      [],
-    ) >
-    0
+  let any = self.own_limits()
   for person in [lead, follow] {
-    if is_student(person) || any {
+    if limited(person.type_, any) {
       let over = self.over_limit(event, person.id, dance, category, 1, -1)
       if over is Some((limit, of)) {
         let limit = if dance.semi_finals {
