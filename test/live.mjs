@@ -10,6 +10,8 @@ if (!database) { console.log("usage: node live.mjs DATABASE [SCREENSHOT_DIR]"); 
 const navigator = repo + ".toolchain/navigator";
 if (!existsSync(navigator)) execFileSync("go", ["build", "-o", navigator, "./cmd/navigator"], { cwd: process.env.NAVIGATOR || homedir() + "/git/navigator", stdio: "inherit" });
 const run = mkdtempSync(tmpdir() + "/moon-river-"), file = run + "/event.sqlite3"; copyFileSync(database, file);
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 3000", file, query]).toString().trim();
 // A semi-final and its final, with two judges, by the first nine entries; two halves of a split final; and a picture.
 const now = "'2026-01-01 00:00:00', '2026-01-01 00:00:00'";
@@ -81,5 +83,5 @@ await shot(counters[0], "counter"); await shot(counters[1], "counter-split");
 await emcee.reload();
 is("and the button is gone", await emcee.getByRole("button", { name: "Start Heat" }).count(), 0);
 is("no errors in the pages", errors.join("; "), "");
-await browser.close(); rmSync(run, { recursive: true, force: true });
+await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

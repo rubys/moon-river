@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node publish.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 const url = "http://127.0.0.1:5218/showcase/2025/test";
 const server = spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "inherit",
@@ -59,4 +61,4 @@ is("goes to the heat on the floor", await p.evaluate(n => { const s = [...docume
 await open("/answers"); is("answers", await p.innerText("h1"), "Question Answers Summary");
 // (A save goes on to the settings, which only Rails has so far. The page's script doesn't look.)
 is("errors", errors.filter(e => !e.endsWith("/event/settings")).join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);
+await browser.close(); server.kill(); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

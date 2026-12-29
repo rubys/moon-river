@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node studios.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const root = "/showcase/2025/test", url = "http://127.0.0.1:5193" + root;
 const server = spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "inherit",
   env: { ...process.env, RAILS_DB_VOLUME: run, RAILS_APP_DB: "event", RAILS_RELATIVE_URL_ROOT: "/showcase", RAILS_APP_SCOPE: "2025/test", PORT: "5193" } });
@@ -49,5 +51,5 @@ await p.getByRole("button", { name: "Remove this studio" }).click(); await p.wai
 is("removed", await notice(), "O'Hara & <Sons> was successfully removed.");
 is("the list is as it was", await p.locator("#studios tbody tr").count(), before);
 is("no errors in the page", errors.join("; "), "");
-await browser.close(); rmSync(run, { recursive: true, force: true });
+await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

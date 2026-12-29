@@ -5,7 +5,9 @@
 # Build first: bin/build && bin/build-offline. bin/test does more, with real events.
 cd "$(dirname "$0")/.."
 . bin/env
-logs=$(mktemp -d); failed=0
+logs=$(mktemp -d); failed=0; events=
+# What it wrote goes, but for the logs of a check that failed.
+trap '[ -z "$events" ] || rm -rf "$events"; [ -f "$logs/failed" ] || rm -rf "$logs"' EXIT
 check() {
   name=$1; shift; from=$SECONDS
   if "$@" >"$logs/$name" 2>&1; then echo "ok    $name ($((SECONDS - from)) s) $(grep -E 'Total tests|match;|compared with|as they were|goals proved' "$logs/$name" | tail -1 | cut -c1-150)"

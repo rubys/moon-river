@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node people.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 // A package with an option, which has a question; and an option with one of its own.
 sql(`INSERT INTO billables (id, type, name, price, "order", created_at, updated_at) VALUES (9001, 'Student', 'Plain', 1, 9001, 0, 0), (9002, 'Student', 'With dinner', 2, 9002, 0, 0),
@@ -87,5 +89,5 @@ is("and which solos they take", sql(`SELECT review_solos FROM judges WHERE perso
 await quiet(() => p.click("#dancing_judge")); await p.waitForFunction(() => document.querySelector("#dancing_judge").checked);
 is("a judge who dances isn't given themselves", sql(`SELECT count(*) FROM people a JOIN people b ON b.id = a.exclude_id WHERE a.id = ${judge} AND b.name = a.name AND b.exclude_id = a.id`), "1"); await shot("judge");
 is("no errors in the page", errors.join("; "), "");
-await browser.close(); rmSync(run, { recursive: true, force: true });
+await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

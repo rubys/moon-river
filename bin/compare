@@ -89,7 +89,11 @@ class Area
 end
 
 FileUtils.mkdir_p(out)
-work = Dir.mktmpdir('run-', out)
+# A run that found differences is kept, to look into, until the next of the same areas. (The name has the process's number: another may be at it now.)
+kind = areas.join('-')
+running = ->(pid) { Process.kill(0, pid) rescue false }
+Dir[File.join(out, "#{kind}-*")].each { |d| FileUtils.rm_rf(d) if File.basename(d) =~ /\A#{Regexp.escape(kind)}-\d{8}-(\d+)-/ && !running.($1.to_i) }
+work = Dir.mktmpdir("#{kind}-", out)
 # What the server reads from where it's started: for what's printed.
 %w[typst public].each { |dir| File.symlink(File.join(here, dir), File.join(work, dir)) }
 %w[rails mine].each { |side| FileUtils.mkdir_p(File.join(work, side)) }
@@ -323,5 +327,5 @@ wrote = counts[:accepted].positive? || runs.none? { |r| File.read(r[:requests]).
 puts 'no write was accepted, so this compared nothing of them' unless wrote
 ok = wrote && counts[:different].zero? && counts[:failed].zero? && counts[:databases].positive?
 # Copies of event data don't outlive a clean run.
-Dir[File.join(work, '**/*')].each { |f| File.delete(f) if File.file?(f) } if ok
+FileUtils.rm_rf(work) if ok
 exit(ok ? 0 : 1)

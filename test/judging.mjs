@@ -8,6 +8,8 @@ import { testEvent } from "./event.mjs";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node judging.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"), file = run + "/event.sqlite3";
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const { sql, closed, solos, final } = testEvent(database, file);
 
 const root = "/showcase/2025/test", url = "http://127.0.0.1:5194" + root;
@@ -83,5 +85,5 @@ is("and saved", kept(), [a, d, b, c].join(" "));
 await saved(() => p.dragAndDrop(`tr[data-drag-id="${a}"]`, `tr[data-drag-id="${c}"]`), "update-rank"); await p.waitForTimeout(200);
 is("the redrawn list can be dragged too", await ranks(), [d, b, c, a].join(" "));
 is("no errors in the page", errors.join("; "), "");
-await browser.close(); rmSync(run, { recursive: true, force: true });
+await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

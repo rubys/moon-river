@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node index.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-index-"), port = 5260, url = `http://127.0.0.1:${port}`; mkdirSync(run + "/from");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 for (const name of ["2026-alpha", "2027-alpha-spring", "2027-alpha-fall"]) {
   copyFileSync(database, `${run}/from/${name}.sqlite3`);
   execFileSync("sqlite3", [`${run}/from/${name}.sqlite3`, `UPDATE events SET name = 'Event ${name}'`]);
@@ -17,7 +19,7 @@ execFileSync("sqlite3", [run + "/from/index.sqlite3", `CREATE TABLE users (id in
   INSERT INTO locations (id, key, name, latitude, longitude) VALUES (1, 'alpha', 'Alpha Hall', 40, -80), (2, 'beta', 'Beta Hall', 50.4, 30.5);
   INSERT INTO showcases VALUES (1, 2026, 'showcase', 'Showcase', 1, 1, '2026-03-06'), (2, 2027, 'spring', 'Spring Fling', 1, 2, '2027-04-02 - 2027-04-03'), (3, 2027, 'fall', 'Fall Ball', 1, 3, NULL);`]);
 const server = spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "ignore", env: { ...process.env, EVENTS_FROM: run + "/from", RAILS_DB_VOLUME: run + "/copies", RAILS_RELATIVE_URL_ROOT: "", PORT: port } });
-process.on("exit", () => { server.kill(); rmSync(run, { recursive: true, force: true }); });
+process.on("exit", () => { server.kill(); });
 setTimeout(() => { console.log("FAIL took more than 60 s"); process.exit(1); }, 60_000).unref();
 for (let i = 0; i < 100; i++) { try { if ((await fetch(url + "/up")).ok) break; } catch { } await new Promise(r => setTimeout(r, 50)); }
 let bad = 0;

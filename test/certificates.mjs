@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node certificates.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 const url = "http://127.0.0.1:5217/showcase/2025/test";
 const server = spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "inherit",
@@ -74,4 +76,4 @@ await drag([400, 250], [250, 400]); await p.fill("#sample_name", "José Alder");
 writeFileSync(run + "/junk.pdf", "%PDF-1.4 not really"); await open("/people/certificates"); await p.setInputFiles("#template", run + "/junk.pdf"); await p.waitForTimeout(300);
 is("a template that can't be read is refused", (await made("")).status, "422");
 is("nothing went wrong in the page", errors.join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true }); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);
+await browser.close(); server.kill(); console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

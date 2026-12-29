@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node tables.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`PRAGMA foreign_keys = OFF; DELETE FROM person_options; DELETE FROM tables; UPDATE people SET table_id = NULL; UPDATE events SET table_size = 3; DELETE FROM package_includes; DELETE FROM billables WHERE type = 'Option'; DELETE FROM studio_pairs;
   DELETE FROM people WHERE id > 40;
@@ -67,5 +69,5 @@ await open("/tables/qrcode?option_id=9001"); is("with an address to print", awai
 await open("/tables/by_studio"); await shot("tables-by-studio"); is("listed by studio", await p.locator(".studio-section h2", { hasText: "Test Alpha" }).count(), 2);
 
 is("no errors in the page", errors.join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true });
+await browser.close(); server.kill();
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

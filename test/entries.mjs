@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node entries.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 // A studio with an instructor who leads, one who does either, and two students; and a competition in two parts.
 sql(`UPDATE events SET agenda_based_entries = 0, include_open = 1, include_closed = 1, dance_limit = NULL, solo_level_id = NULL, track_ages = 1, locked = 0;
@@ -87,5 +89,5 @@ await edit(); await p.getByRole("button", { name: "Scratch this entry" }).click(
 await edit(); await p.getByRole("button", { name: "Restore this entry" }).click(); is("restored", (await notice()).includes("restored"), true);
 is("every heat is back again", heats(), before);
 is("no errors in the browser", errors.join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true });
+await browser.close(); server.kill();
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

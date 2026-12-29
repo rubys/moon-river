@@ -10,7 +10,7 @@ set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 showcase=${SHOWCASE:-$HOME/git/showcase}
 database=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-work=$(mktemp -d)
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir "$work/showcase" "$work/db" "$work/storage"
 git -C "$showcase" archive HEAD | tar -x -C "$work/showcase"
 # The gems that are installed are the ones its checkout asks for.

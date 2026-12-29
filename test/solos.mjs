@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node solos.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 // Only these solos, in a category with a break after the third.
 sql(`DELETE FROM formations; DELETE FROM solos; DELETE FROM heats WHERE category = 'Solo';
@@ -103,5 +105,4 @@ sql("UPDATE heats SET number = 0 WHERE id = 99002"); await open("/solos/99002/ed
 is("one without a number is removed", `${await notice()} ${sql("SELECT count(*) FROM solos")}`, "Solo was successfully removed. 6");
 is("no errors in the browser", errors.join("; "), "");
 await browser.close(); server.kill();
-if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true });
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

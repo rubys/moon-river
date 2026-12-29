@@ -51,4 +51,5 @@ for name in native proofs javascript studios people person entries solos formati
   if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed|as they were|goals proved' "$logs/$name" | tail -1)"
   else failed=1; echo "FAIL  $name ($logs/$name)"; tail -15 "$logs/$name"; fi
 done
+rm -rf "$halves"; [ $failed = 1 ] || rm -rf "$logs"
 exit $failed

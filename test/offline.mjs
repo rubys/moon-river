@@ -13,6 +13,8 @@ import { testEvent, JUDGE } from "./event.mjs";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node offline.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const { sql, closed, solos } = testEvent(database, run + "/event.sqlite3");
 execFileSync("sqlite3", [run + "/index.sqlite3", "CREATE TABLE users (id integer, userid varchar, sites varchar); CREATE TABLE locations (id integer, name varchar, user_id integer, sisters varchar, trust_level integer)"]);
 execFileSync("sqlite3", [run + "/index.sqlite3", "INSERT INTO users VALUES (1, 'judy', 'Test')"]);
@@ -146,5 +148,4 @@ is("its setup is fetched once", setups, 1);
 is("the pages don't go on logging errors", logged < 60, true); console.log(`     ${logged} logged`);
 is("no errors", errors.join("; "), "");
 await c.close(); await down(); proxy.close(); for (const s of open) s.destroy();
-rmSync(run, { recursive: true, force: true });
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

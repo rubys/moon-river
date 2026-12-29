@@ -10,13 +10,15 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, real = process.argv[2] === "--from", given = process.argv[real ? 3 : 2];
 if (!given) { console.log("usage: node many.mjs DATABASE | --from DIR"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-many-"), port = 5230, prefix = "/showcase";
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = (file, query) => execFileSync("sqlite3", ["-cmd", ".timeout 5000", file, query], { encoding: "utf8", maxBuffer: 1e9 }).trim();
 const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex");
 let bad = 0;
 const is = (what, got, want) => { const ok = got === want; if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", what, "->", got, ok ? "" : `(wanted ${want})`); };
 const servers = new Set();
 setTimeout(() => { console.log("FAIL took more than 90 s"); process.exit(1); }, 90_000).unref();
-process.on("exit", () => { servers.forEach(s => s.kill()); rmSync(run, { recursive: true, force: true }); });
+process.on("exit", () => { servers.forEach(s => s.kill()); });
 const start = async (port, args, env) => {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_)/.test(k)));
   const s = spawn(repo + "bin/moon-river", args, { cwd: repo, env: { ...clean, RAILS_RELATIVE_URL_ROOT: prefix, PORT: port, ...env } });

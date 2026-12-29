@@ -46,6 +46,7 @@ database = File.expand_path(ARGV[0] || abort('usage: bin/compare-access DATABASE
 
 
 work = Dir.mktmpdir('moon-river-access')
+at_exit { FileUtils.rm_rf(work) }
 # Not its own name: Rails in development takes an event that's in db/deployed-showcases.yml to be that owner's, whoever it's told.
 name = 'event'
 db, index = File.join(work, "#{name}.sqlite3"), File.join(work, 'index.sqlite3')

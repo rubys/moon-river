@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node billables.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
+// Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
+process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
 const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`UPDATE events SET locked = 0, track_ages = 1, include_open = 1, heat_cost = 30, solo_cost = 40, multi_cost = 50, proam_studio_invoice = 'A';
   DELETE FROM package_includes; DELETE FROM person_options; DELETE FROM age_costs; DELETE FROM answers; DELETE FROM questions; UPDATE people SET package_id = NULL, table_id = NULL; DELETE FROM tables; UPDATE studios SET default_student_package_id = NULL, default_professional_package_id = NULL, default_guest_package_id = NULL; DELETE FROM billables;
@@ -74,5 +76,5 @@ await p.fill("input[name$='[solo_cost]'][name^=age]", ""); await press("button[f
 await press("#billable_1 a"); await press("text=Remove package"); is("removed", await p.innerText("#notice"), "Full & <Best> was successfully removed."); is("from people too", sql("SELECT count(*) FROM people WHERE package_id IS NOT NULL"), "0");
 
 is("no errors in the page", errors.join("; "), "");
-await browser.close(); server.kill(); rmSync(run, { recursive: true });
+await browser.close(); server.kill();
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);
