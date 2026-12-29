@@ -51,5 +51,7 @@ await p.keyboard.press("ArrowLeft"); is("left goes back, into the year before", 
 await p.keyboard.press("ArrowUp"); is("up goes to the studio", await at("/studios/alpha"), "/studios/alpha");
 await p.goto(url + "/2026/alpha/"); await p.locator("main a", { hasText: "Studios" }).click(); is("the front page leads on", await at("/2026/alpha/studios"), "/2026/alpha/studios");
 await p.locator("main a", { hasText: "Back to Event" }).click(); is("and is come back to", await at("/2026/alpha"), "/2026/alpha"); await p.locator("h1", { hasText: "2026" }).waitFor();
+await p.goto(url + "/studios/"); await p.locator("a.btn-green:text-is('Documentation')").click(); is("the map leads to the documentation", await at("/docs/"), "/docs/");
+await p.locator("main a", { hasText: "Glossary" }).first().click(); await at("/docs/Glossary"); await p.locator("body > a img").click(); is("and its logo back to the map", await at("/studios/"), "/studios/");
 is("nothing went wrong on the way", errors.join("; "), "");
 await browser.close(); console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

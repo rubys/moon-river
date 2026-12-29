@@ -21,7 +21,7 @@ of it, in `~/git/showcase` or wherever `SHOWCASE` says. Needs Ruby with showcase
 2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
    To try Safari's engine as well: `npx --prefix test playwright install webkit`.
 3. Typst: put it in your path, or in `.toolchain/bin/typst`.
-4. showcase's stylesheets and scripts: `bin/assets DATABASE`, and again when they change there.
+4. showcase's stylesheets, scripts and documentation: `bin/assets DATABASE`, and again when they change there.
 
 ```sh
 bin/build && bin/build-offline
@@ -113,6 +113,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/settings.mjs DATABASE` | Summary, each tab of Settings, the lists of ages, levels and dances, and starting an event from another, in Chromium |
 | `node test/standings.mjs DATABASE` | the pages of scores that Summary links to: ties, pro heats, links, how a final's places were worked out, and following the judges, in Chromium |
 | `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
+| `node test/docs.mjs DATABASE` | the documentation: every link in it and to it, without signing in, in Chromium |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 

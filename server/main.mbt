@@ -198,6 +198,25 @@ fn static_file(assets : String, path : String) -> (String, String)? {
 }
 
 ///|
+/// A page of the documentation, if that's what is asked for and bin/assets has made it.
+async fn documentation(sites : Sites, path : String) -> @web.Response? {
+  let site = match sites {
+    One(site) => site
+    Many(events) => events.common
+  }
+  if site.docs_bare(path) {
+    return Some(site.docs_start())
+  }
+  guard site.docs_page(path) is Some(name) else { return None }
+  let file = "public/docs/\{name}.html"
+  if !@fs.exists(file) {
+    return Some(@web.Response::text("Not found", status=404))
+  }
+  let head = @fs.read_file("public/docs-head.html").text()
+  Some(site.docs_answer(name, head, @fs.read_file(file).text()))
+}
+
+///|
 /// The most a request may send: about 40 songs at once. It takes three times that in memory.
 const MOST = 150_000_000
 
@@ -473,6 +492,19 @@ async fn main {
         ..send_response(200, "OK", extra_headers={ "Content-Type": kind })
         ..write_reader(f)
         .end_response()
+        return
+      }
+      if request.meth is (Get | Head) &&
+        documentation(sites, path) is Some(response) {
+        let out : Map[@http.CaseInsensitiveString, String] = Map([])
+        for h in response.headers {
+          out[h.0] = h.1
+        }
+        conn.send_response(response.status, "", extra_headers=out)
+        if request.meth is Get {
+          conn.write_string(response.body)
+        }
+        conn.end_response()
         return
       }
       let (site, done) = match sites {

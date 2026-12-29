@@ -2,10 +2,6 @@
 // They're for anyone, and only read the index.
 
 ///|
-/// The documentation is still showcase's.
-const DOCS = "https://smooth.fly.dev/showcase/docs/"
-
-///|
 /// Where events are held: a row of `locations`.
 pub(all) struct Place {
   key : String

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds showcase's stylesheets and scripts and the <head> that names them, for this app to serve:
-# public/ and head.html. Works on an export of showcase's last commit, so its checkout is left alone.
+# public/ and head.html. And its documentation, as Rails makes it. Works on an export of showcase's last commit, so its checkout is left alone.
 #
 #   bin/assets DATABASE     (any event database that's up to date; nothing in it changes)
 #
@@ -22,15 +22,29 @@ cd "$work/showcase"
 mkdir -p tmp
 RAILS_ENV=production bin/rails assets:precompile > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
 cat > "$work/head.rb" <<'RUBY'
-_, _, body = Rails.application.routes.call('PATH_INFO' => '/public/counter', 'REQUEST_METHOD' => 'GET', 'QUERY_STRING' => '')
-page = +''
-body.each { |part| page << part }
-head = page[%r{<head>(.*)</head>}m, 1] or abort 'no <head> in the page'
+require 'fileutils'
+ask = lambda do |path|
+  status, _, body = Rails.application.routes.call('PATH_INFO' => path, 'REQUEST_METHOD' => 'GET', 'QUERY_STRING' => '')
+  page = +''
+  body.each { |part| page << part }
+  status == 200 ? page : abort("#{path}: #{status}")
+end
+part = ->(page, name) { page[%r{<#{name}>(.*)</#{name}>}m, 1] or abort "no <#{name}> in the page" }
+head = part.(ask.('/public/counter'), 'head')
 # The form token belongs to a Rails session. This app goes by where a form came from.
 File.write(ARGV[0], head.gsub(/^\s*<meta name="csrf-(param|token)"[^>]*>\n/, '').strip + "\n")
+# The documentation: what's in each page, and a <head> for them all.
+docs = File.join(File.dirname(ARGV[0]), 'docs')
+from = Rails.root.join('app/views/docs').to_s
+names = Dir[File.join(from, '**/*.md')].map { |f| f.delete_prefix("#{from}/").delete_suffix('.md') }
+names.each do |name|
+  FileUtils.mkdir_p(File.dirname("#{docs}/#{name}"))
+  File.write("#{docs}/#{name}.html", part.(ask.("/docs/#{name}"), 'main').strip + "\n")
+end
+File.write("#{docs}-head.html", part.(ask.('/docs/index'), 'head').strip + "\n")
 RUBY
 RAILS_ENV=development bin/rails runner "$work/head.rb" "$work/head.html" >> "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
-for f in $(grep -o '/assets/[A-Za-z0-9@/._-]*' "$work/head.html" | sort -u); do
+for f in $(cat "$work/head.html" "$work/docs-head.html" | grep -o '/assets/[A-Za-z0-9@/._-]*' | sort -u); do
   [ -f "public$f" ] || { echo "head.html names public$f, which wasn't built"; exit 1; }
 done
 mkdir -p "$here/public"
@@ -48,5 +62,8 @@ cp app/assets/stylesheets/dictaphone.css "$here/public/"
 mkdir -p "$here/public/fonts"
 cp app/typst/fonts/*.ttf public/fonts/*.ttf "$here/public/fonts/"
 cp public/arthur-murray-logo-wide.png app/assets/images/arthur-murray-dance-studio.png "$here/public/"
+if [ -d "$here/public/docs" ]; then mv "$here/public/docs" "$work/old-docs"; fi
+mv "$work/docs" "$here/public/docs"
+mv "$work/docs-head.html" "$here/public/docs-head.html"
 mv "$work/head.html" "$here/head.html"
 echo "built from showcase $(git -C "$showcase" log -1 --format='%h %s')"

@@ -1,0 +1,20 @@
+<%! docs_layout(site : Site, name : String, head : @web.Html, text : @web.Html) %>
+<!DOCTYPE html>
+<html>
+  <head>
+    <%= head %>
+  </head>
+  <body class="docs">
+    <a href="<%= site.root %>/">
+      <img class="absolute right-4 top-4 w-28 -z-20" src="<%= "/\{site.logo}" %>">
+    </a>
+    <main>
+      <%= text %>
+    </main>
+    <% if name != "index" { %>
+    <div class="flex justify-center">
+      <%= button_to("Back to Guide", site.docs_path(""), "get", class="btn-green", disabled=false) %>
+    </div>
+    <% } %>
+  </body>
+</html>

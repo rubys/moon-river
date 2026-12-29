@@ -398,3 +398,8 @@ One program served all 547 events in the index, each from a copy made when it wa
 - The rulebook's procedure had been kept as a test's second opinion on the proved places. It now tells the page why, and the same test has the two agree on 20,000 made-up dances. What explains an answer needs checking against it.
 - Where parts of a competition share a heat, Rails' account is of all of them. Giving each part a heat of its own, in both copies, left the rest of every page to compare, rather than marking it as different.
 - **Try a form from where an event starts.** The worst fault in the editor, names lost by changing an abbreviation, only happens before an event has buttons of its own. Every event with some would have hidden it.
+
+## The documentation (December 2026)
+
+- Rails makes the pages, so there was nothing to port but what's around them. Following every link, in them and to them, found what comparing pages can't: addresses that end in `.md`, and links from the app that only worked from some places.
+- An error from SQLite was logged by its type alone. The log now has what it said.

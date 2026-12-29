@@ -10,14 +10,16 @@ event = ids('SELECT id FROM events').first
 tab = '/event/settings?tab=Prices'
 
 # The boxes' ids are what Rails makes of a name in pieces, with a ] left in: nothing uses them.
-boxes = { mask: [['id="billable_(options|packages)\\]\\[(\\d+)"', 'id="billable_\\1_\\2"']] }
+# (Links to the documentation go to its one copy.)
+docs = ['href="[^"]*/docs/', 'href="DOCS/']
+boxes = { mask: [docs, ['id="billable_(options|packages)\\]\\[(\\d+)"', 'id="billable_\\1_\\2"']] }
 
 look = lambda do |id|
   get "/billables/#{id}/edit", **boxes
   get "/billables/#{id}/missing"
   get "/billables/#{id}/people", mask: [['id="person\[(\d+)\]"', 'id="person_\\1"']]
 end
-get tab
+get tab, mask: [docs]
 get '/billables'
 get '/billables/new?type=package', **boxes
 get '/billables/new?type=option', **boxes
@@ -31,9 +33,9 @@ within.first(3).each { |id| get "/people/package/#{id}" }
 prices = { 'event[package_required]' => '0', 'event[student_package_description]' => "Lunch & <dinner>\r\nA show", 'event[payment_due]' => 'June "1"', 'event[proam_studio_invoice]' => 'P',
            'event[heat_cost]' => '12.345', 'event[solo_cost]' => '$1,234', 'event[multi_cost]' => '', 'event[studio_formation_cost]' => '12345.6', '_method' => 'patch' }
 post "/event/#{event}", **prices
-get tab
+get tab, mask: [docs]
 post "/event/#{event}", **prices, 'event[package_required]' => '1', 'event[proam_studio_invoice]' => 'A', 'event[student_package_description]' => '', 'event[heat_cost]' => '-5', 'event[pro_heat_cost]' => '3', 'event[pro_solo_cost]' => '4.5', 'event[pro_multi_cost]' => '0'
-get tab
+get tab, mask: [docs]
 
 # What the form sends, from what's there.
 fields = lambda do |id, **more|
@@ -63,7 +65,7 @@ end
 packages.first(1).each { |id| save.(id, 'billable[couples]' => '1'); save.(id, 'billable[type]' => 'Guest') }
 # The size of an option's tables, from the page of its tables, leaves the rest alone.
 [*seated, *within].uniq.first(2).each { |id| post "/billables/#{id}", 'billable[table_size]' => '7', '_method' => 'patch' }
-get tab
+get tab, mask: [docs]
 post '/billables/99999999', 'billable[name]' => 'Nobody', '_method' => 'patch'
 
 # New ones.
@@ -77,7 +79,7 @@ post '/billables', **boxes, 'billable[type]' => 'Option', 'billable[name]' => 'D
 post '/billables', **boxes, 'billable[type]' => 'Option', 'billable[name]' => '', 'billable[price]' => '5', **question.(1, id: '', question_text: 'Which?', question_type: 'radio', choices: ' ', order: '0'), **question.(2, id: '', question_text: 'Else?', question_type: 'radio', choices: '', order: '1')
 post '/billables', **boxes, 'billable[type]' => 'Option', 'billable[name]' => '', 'billable[price]' => '5', **question.(1, id: '', question_text: 'Which?', question_type: 'other', choices: 'A', order: '0'), **question.(2, id: '', question_text: 'Why?', question_type: 'textarea', choices: '', order: '1')
 post '/billables'
-get tab
+get tab, mask: [docs]
 get '/billables'
 
 # Questions that are there.
@@ -108,7 +110,7 @@ types.select { |_, l| l.length > 1 }.each do |list, l|
   drag.(*l.sample(2, random: rng), list)
 end
 types.first(1).each { |list, l| drag.(l[0], l[0], list, accept: 'text/html'); drag.('99999999', l[0], list) }
-get tab
+get tab, mask: [docs]
 
 # Who has a package.
 packages.sample(3, random: rng).each do |id|
@@ -131,19 +133,19 @@ post "/billables/#{packages[0]}/people" if packages.any?
 ages = ids('SELECT id FROM ages ORDER BY id')
 if ages.length > 3
   2.times { post '/billables/add-age-costs' }
-  get tab
+  get tab, mask: [docs]
   row = ->(key, age, heat, solo, multi) { { "age[#{key}][age_id]" => age.to_s, "age[#{key}][heat_cost]" => heat, "age[#{key}][solo_cost]" => solo, "age[#{key}][multi_cost]" => multi } }
   post '/billables/update-age-costs', **row.(ages[0], ages[0], '10', '20.5', ''), **row.(ages[1], ages[2], '', '7', '')
-  get tab
+  get tab, mask: [docs]
   post '/billables/update-age-costs', **row.(ages[0], ages[0], '', '', ''), **row.(ages[2], ages[2], '3', '4', '5.555')
-  get tab
+  get tab, mask: [docs]
   post '/billables/update-age-costs', **row.(ages[2], ages[2], '', '', '')
-  get tab
+  get tab, mask: [docs]
 end
 
 # Removing: with people, tables, questions and packages that have them, or none.
 gone = [*asking.first(1), *seated.first(1), *within.last(1), *packages.sample(2, random: rng), *options.sample(1, random: rng)].uniq
 gone.each { |id| post "/billables/#{id}", '_method' => 'delete' }
 post '/billables/99999999', '_method' => 'delete'
-get tab
+get tab, mask: [docs]
 within.first(2).each { |id| get "/people/package/#{id}" } if (within.first(2) & gone).empty?

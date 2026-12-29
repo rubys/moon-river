@@ -40,6 +40,7 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | How a competition's places were worked out (Calculations) | ported, compared with Rails for every live event that has finals, and tried in a browser |
 | Starting an event from another (Clone) | ported, compared with Rails and tried in a browser |
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
+| The documentation, at `/docs/` | showcase's own, made by Rails when `bin/assets` is run: every page compared, and every link followed. A change there is here once that's run again |
 | Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
 
 ## Differences
@@ -140,6 +141,7 @@ These are meant, and allowed for in the comparison.
   - One whose name has no capitals, so no abbreviation, is in the legend in red, to be given one. Rails leaves it out there, and judges can't give feedback until it has one.
   - Dragging an empty place does nothing. In Rails it moves the buttons in between.
   - A button's own page, and the forms to add or edit one by itself, aren't here. Nothing links to them.
+- Links to the documentation all go to the one copy, beside the events. Rails' are written in several ways, some of them from where the page is. A page asked for by its file's name, with `.md`, has the look of the others.
 - Clone, compared with Rails':
   - It only offers events that the user may use, from the index, and refuses any other. Rails takes any name, and for one that isn't there removes what's here and copies nothing.
   - People are only copied along with their studios and levels, and it says so. The agenda and dances can be copied without them.

@@ -87,7 +87,7 @@
   <% let new = front.heats == 0 && front.unscheduled == 0 %>
   <p class="mt-4 text-right">
   See:
-  <%= @web.tag("a", [("class", if new { Some("font-bold text-xl text-purple-600") } else { None }), ("href", Some(DOCS))]) %>docs</a>,
+  <%= @web.tag("a", [("class", if new { Some("font-bold text-xl text-purple-600") } else { None }), ("href", Some(site.docs_path("")))]) %>docs</a>,
   <a href="https://github.com/rubys/showcase#readme">code</a>,
   <a href="https://github.com/rubys/showcase/issues">issues</a>.
   </p>
