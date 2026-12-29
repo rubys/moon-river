@@ -1,6 +1,7 @@
 import {
   "rubys/moon_river/app",
   "rubys/moon_river/cloud",
+  "rubys/moon_river/db",
   "rubys/moon_river/native",
   "rubys/moon_river/web",
   "rubys/moon_river/xlsx",
@@ -10,6 +11,7 @@ import {
   "moonbitlang/async/io",
   "moonbitlang/async/process",
   "moonbitlang/async/socket",
+  "moonbitlang/async/stdio",
   "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",

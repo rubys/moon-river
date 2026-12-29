@@ -26,9 +26,8 @@ fn new_key() -> String {
 }
 
 ///|
-/// The event to serve, from the environment Navigator gives Rails.
-async fn site(login~ : Bool) -> (@app.Site, String) {
-  let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
+/// The one event to serve, from the environment Navigator gives Rails.
+async fn one_event(login~ : Bool, volume : String) -> @app.Site {
   let name = match env("RAILS_APP_DB") {
     Some(name) => name
     None =>
@@ -51,6 +50,42 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
         )
     }
   }
+  let db = @native.open(file)
+  site(name, db, auth)
+}
+
+///|
+/// All the events there are, from the folder or the cloud that EVENTS_FROM says. See events.mbt.
+async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
+  let source = if from == "cloud" {
+    guard cloud() is Some(cloud) else {
+      fail(
+        "EVENTS_FROM is cloud, but there's no key to it: see AWS_ACCESS_KEY_ID",
+      )
+    }
+    Cloud(signer(cloud))
+  } else {
+    Folder(from)
+  }
+  // Until an event is opened there's no database. The index stands in, as it has none of an event's tables.
+  source.fetch_index(volume)
+  let index = @native.open("\{volume}/index.sqlite3")
+  let auth : @app.Auth? = if login { Some({ owner: "", index, }) } else { None }
+  let common = site("", index, auth)
+  Events::new(
+    {
+      ..common,
+      head: "\{common.head}\n<style>body::after { content: 'A trial, on a copy: what is changed here will be lost.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
+    },
+    source,
+    index,
+    volume,
+  )
+}
+
+///|
+/// An event's site, or what all have in common: from the environment.
+async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
   let assets = env("RAILS_RELATIVE_URL_ROOT").unwrap_or("")
   let root = match env("RAILS_APP_SCOPE") {
     Some(scope) => "\{assets}/\{scope}"
@@ -68,8 +103,8 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     (Some(_), _, Some(m)) => Some(Machine(m))
     _ => None
   }
-  let site : @app.Site = {
-    db: @native.open(file),
+  {
+    db,
     name,
     root,
     assets,
@@ -98,17 +133,13 @@ async fn site(login~ : Bool) -> (@app.Site, String) {
     started: @env.now().to_string(),
     offline: false,
   }
-  (site, volume)
 }
 
 ///|
 /// A file of the page's own, such as a stylesheet. Navigator serves these in production.
-fn static_file(site : @app.Site, path : String) -> (String, String)? {
+fn static_file(assets : String, path : String) -> (String, String)? {
   // The logo and, unless it was built with a prefix, the head's assets are at the top.
-  let rest = path
-    .strip_prefix(site.assets)
-    .map(s => s.to_owned())
-    .unwrap_or(path)
+  let rest = path.strip_prefix(assets).map(s => s.to_owned()).unwrap_or(path)
   // The browser's half is the app's to answer: it's for those signed in, and has headers of its own.
   guard rest.has_prefix("/") &&
     !rest.has_prefix("/offline/") &&
@@ -346,15 +377,37 @@ async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
 }
 
 ///|
+/// What this program serves.
+priv enum Sites {
+  One(@app.Site)
+  Many(Events)
+}
+
+///|
 async fn main {
   let args = @env.args()
   if args.contains("--help") {
     println(
-      "moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See docs/DEVELOPING.md.",
+      "moon-river [--no-login]: serves the event in RAILS_APP_DB, or all those in EVENTS_FROM, on 127.0.0.1:PORT. See docs/DEVELOPING.md.",
     )
     return
   }
-  let (site, volume) = site(login=!args.contains("--no-login"))
+  let login = !args.contains("--no-login")
+  let (sites, volume) = match env("EVENTS_FROM") {
+    Some(from) => {
+      // Copies are kept only where they're asked to be.
+      let volume = match env("RAILS_DB_VOLUME") {
+        Some(volume) => volume
+        None => @fs.tmpdir(prefix="moon-river-events-")
+      }
+      (Many(many_events(login~, from, volume)), volume)
+    }
+    None => {
+      let volume = env("RAILS_DB_VOLUME").unwrap_or("db")
+      (One(one_event(login~, volume)), volume)
+    }
+  }
+  let assets = env("RAILS_RELATIVE_URL_ROOT").unwrap_or("")
   let logins = Logins::new("\{volume}/htpasswd")
   let port = env("PORT").unwrap_or("3000")
   let broadcast_url = env("TURBO_CABLE_BROADCAST_URL")
@@ -362,14 +415,26 @@ async fn main {
     @socket.Addr::parse("127.0.0.1:\{port}"),
     reuse_addr=true,
   )
-  println("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
+  match sites {
+    One(site) =>
+      say("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
+    Many(events) =>
+      say(
+        "\{events.listed.length()} events on http://127.0.0.1:\{port}\{assets}/, copied to \{volume}",
+      )
+  }
   // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.
-  let sending = if env("FLY_REGION") is Some(_) { site.cloud } else { None }
+  // A trial's files never do.
+  let sending = if env("FLY_REGION") is Some(_) && sites is One(site) {
+    site.cloud
+  } else {
+    None
+  }
   @async.with_task_group() <| background => {
     server.run_forever(allow_failure=true) <| ((request, body, conn) => {
       let path = @web.cut(request.path, "?").0
       if request.meth is Get &&
-        static_file(site, path) is Some((file, kind)) &&
+        static_file(assets, path) is Some((file, kind)) &&
         @fs.exists(file) {
         let f = @fs.open(file, mode=ReadOnly)
         defer f.close()
@@ -379,6 +444,42 @@ async fn main {
         .end_response()
         return
       }
+      let (site, done) = match sites {
+        One(site) => (site, () => ())
+        Many(events) => {
+          let plain = (status, text) => {
+            conn
+            ..send_response(status, "", extra_headers={
+              "Content-Type": "text/plain; charset=utf-8",
+            })
+            ..write_string(text)
+            .end_response()
+          }
+          if path == "\{assets}/up" {
+            plain(200, "ok")
+            return
+          }
+          guard events.path_of(path) is Some(at) else {
+            plain(404, "There's no such event.")
+            return
+          }
+          let event = events.enter(at) catch {
+            e if @async.is_being_cancelled() => raise e
+            Missing(name) => {
+              say("\{name} is in the index, but there's no database")
+              plain(404, "This event's database isn't there.")
+              return
+            }
+            e => {
+              say("\{at} not opened: \{e}")
+              plain(503, "This event can't be opened now.")
+              return
+            }
+          }
+          (event.site, () => event.done())
+        }
+      }
+      defer done()
       let headers : Map[String, String] = Map([])
       for name, value in request.headers {
         headers[name.to_string().to_lower()] = value

@@ -57,6 +57,14 @@ instead of `bin/build` run what that does after `bin/templates`.
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
 `RAILS_STORAGE`, `RAILS_PROXY_HOST`, `BUCKET_NAME`, `AWS_*`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
+With `EVENTS_FROM`, it serves every event in an index instead of one, as a trial (`server/events.mbt`). That's a folder with `index.sqlite3` and the
+events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. Each is copied to `RAILS_DB_VOLUME` (a new temporary folder, unless it's set) when it's
+first asked for. **What's saved stays in the copy**: nothing goes back. `EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
+
+```sh
+EVENTS_FROM=~/git/showcase/db bin/moon-river --no-login     # then http://127.0.0.1:3000/2025/boston/studios
+```
+
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 only, and asks for a password unless it's given `--no-login`.
 
@@ -98,6 +106,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
 | `node test/offline.mjs DATABASE` | a judge's browser with the network gone, silent, losing answers, or asking for a password (`BROWSER=webkit` for Safari's engine) |
+| `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 
 For the browser tests, `DATABASE` can be the first event that `bin/invent DIR` makes, which suits them all, or a real one: `bin/test` shows how to choose.

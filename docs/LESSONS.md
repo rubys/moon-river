@@ -365,3 +365,14 @@ The rules for placing couples in one dance are now proved with `moon prove`, and
 
 **CI (December 2026).** The checks all leaned on real events, which can never leave this machine. An invented event and the data of showcase's own tests turned out to do for nearly all of them: every area agrees on both,
 in three minutes. The differences they found first were in what was made up, not in either app. Real events are still what finds the odd cases, so those stay for before anything goes live.
+
+## Many events from one program: a trial (December 2026)
+
+One program served all 547 events in the index, each from a copy made when it was first asked for (`EVENTS_FROM`, in `server/events.mbt`). Nothing in `app/` had to change.
+
+- 5,470 pages, asked for 24 at a time in no order, with only 20 databases kept open: every one was what a program with only that event gives.
+- On a Mac, from a folder and one at a time: a first visit took 1.0 ms (median) and a later one 0.3. With all 547 open it used 128 MB. How long it takes from the cloud isn't measured yet.
+- **What ends the program ends every event.** Printing two log lines at the same moment did, as the async library aborts when two tasks write to one stream. `println` doesn't, but keeps what goes to a pipe, so a log says nothing for a while.
+- Four mistakes were put in on purpose: another event's database, another's owner, two copies at once, and closing one that's in use. The first test missed the last, since every request was over too soon. It took
+  a form sent in two halves.
+- Not shown: many people at once, live updates, or moving an event. What's saved is in the copy only.

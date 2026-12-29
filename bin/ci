@@ -28,7 +28,7 @@ showcase)
     done
     check access bin/compare-access "$one"
     check unchanged bin/unchanged --workers 2 entries heats solos formations dancers multis dances categories parts billables prices ages payments tables -- $all; } &
-  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline; do
+  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline many; do
       check "browser-$test" node "test/$test.mjs" "$one"
     done
     check browser-build bin/compare --browser --workers 2 --out "$logs/browser" scores heatlist heat -- $all; } &
