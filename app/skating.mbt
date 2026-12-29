@@ -2,19 +2,6 @@
 // become places overall. A place that couples share is halfway between those it takes up.
 
 ///|
-/// Couples being placed in one dance, or in several counted as one.
-priv struct Placing {
-  /// Each couple's marks, for those who are still to be placed.
-  marks : Map[Int64, Array[Int64]]
-  /// How many judges are most of them.
-  majority : Int32
-  /// The last place to look at.
-  last : Int64
-  places : Map[Int64, Double]
-  mut next : Int32
-}
-
-///|
 /// Those with as much as each other together, the least first.
 fn[K : Compare] alike(list : Array[(Int64, K)]) -> Array[Array[Int64]] {
   let groups : Array[(K, Array[Int64])] = []
@@ -29,45 +16,9 @@ fn[K : Compare] alike(list : Array[(Int64, K)]) -> Array[Array[Int64]] {
 }
 
 ///|
-fn Placing::put(self : Placing, couples : Array[Int64]) -> Unit {
-  let n = couples.length()
-  for id in couples {
-    self.places[id] = self.next.to_double() + (n - 1).to_double() / 2.0
-    self.marks.remove(id)
-  }
-  self.next += n
-}
-
-///|
-/// Who has `place` or better from most judges (rules 5 to 8). Of those, more such marks are better, then
-/// a lower sum of them, and then the same for the next place.
-fn Placing::runoff(
-  self : Placing,
-  couples : Array[Int64],
-  place : Int64,
-) -> Unit {
-  let good = id => self.marks.get(id).unwrap_or([]).filter(m => m <= place)
-  let most = couples
-    .map(id => (id, good(id).length()))
-    .filter(x => x.1 >= self.majority)
-  for group in alike(most).rev() {
-    if group.length() == 1 {
-      self.put(group)
-      continue
-    }
-    let sums = group.map(id => (id, good(id).fold(init=0L, (a, b) => a + b)))
-    for tied in alike(sums) {
-      if tied.length() > 1 && place < self.last {
-        self.runoff(tied, place + 1)
-      } else {
-        self.put(tied)
-      }
-    }
-  }
-}
-
-///|
-/// `Heat.rank_placement`: each couple's place, by their marks.
+/// `Heat.rank_placement` (rules 5 to 8): each couple's place in a dance, by their marks, looking at places
+/// `first` to `last`. That's after everyone who's ahead of them, sharing with those who are level.
+/// Whoever doesn't have `last` or better from most judges has no place. `@placing.compare` is proved.
 fn places(
   marks : Map[Int64, Array[Int64]],
   majority : Int32,
@@ -78,18 +29,31 @@ fn places(
     Some(last) => last
     None => marks.values().flat_map(list => list.iter()).maximum().unwrap_or(0)
   }
-  let placing : Placing = {
-    marks: marks.copy(),
-    majority,
-    last,
-    places: Map([]),
-    next: 1,
+  let couples = marks
+    .to_array()
+    .filter(x => x.1.filter(m => m <= last).length() >= majority)
+    .map(x => (x.0, FixedArray::from_array(x.1.map(m => m.to_int())[:])))
+  let places = Map([])
+  for one in couples {
+    let mut ahead = 0
+    let mut level = 0
+    for other in couples {
+      let order = @placing.compare(
+        one.1,
+        other.1,
+        majority,
+        first.to_int(),
+        last.to_int(),
+      )
+      if order > 0 {
+        ahead += 1
+      } else if order == 0 {
+        level += 1
+      }
+    }
+    places[one.0] = ahead.to_double() + (level + 1).to_double() / 2.0
   }
-  for place = first; place <= last && !placing.marks.is_empty(); {
-    placing.runoff(placing.marks.keys().to_array(), place)
-    continue place + 1
-  }
-  placing.places
+  places
 }
 
 ///|

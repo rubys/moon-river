@@ -103,6 +103,29 @@ they, the fonts or the pictures differ.
 random by date. **Before porting an area, add its features there**, and what to ask in `bin/areas/`.
 Everything works on copies. No event data is committed.
 
+## Proofs
+
+`bin/prove` checks, for any marks whatever, what `placing/` promises about who is ahead in a dance (rules 5 to 8 of the skating system). It takes about 10 seconds. The promises are in
+`placing/placing.mbtp`, in terms that can be read beside the rulebook:
+
+- A couple with a place or better from most judges is ahead of any without.
+- Two couples can't each be ahead of the other, and the order has no circles.
+- Couples who are level are ahead of, and behind, the same couples.
+- A couple that no judge put behind another isn't placed behind it, so a better mark never hurts.
+- The code does exactly what the rules say.
+
+Not proved: turning that order into places, places overall (rules 9 to 11), and that numbers don't overflow, as proofs treat them as unlimited. Tests cover the first two. The proof also trusts MoonBit's
+translation, Why3 and the two solvers.
+
+It needs Why3 1.7.2, which has to be that version: `brew install opam`, `opam init --bare --no-setup`, `opam switch create moonprove ocaml-base-compiler.5.2.1`,
+`opam install --switch=moonprove why3.1.7.2`. In `.toolchain/provers/` it needs `cvc5` (1.5.0, from its GitHub releases) and a script named `z3` that stops Homebrew's Z3 after 12 seconds, since Z3 5.5.0
+can ignore its own limit and hang:
+
+```sh
+#!/bin/sh
+exec perl -e 'alarm 12; exec @ARGV' /opt/homebrew/bin/z3 "$@"
+```
+
 ## Layout
 
 - `web/`: the framework. Requests, forms, uploads, escaped HTML, cookies. Knows nothing of showcase.
@@ -114,6 +137,7 @@ Everything works on copies. No event data is committed.
 - `scoring/`: a judge's scores, and the sync between their browser and the server.
 - `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly, the
   service worker, and the script that shows how it's going.
+- `placing/`: who is ahead in a dance, proved (see Proofs).
 - `seating/`: who sits where, given the people, the pairs of studios and the tables that are locked. It knows nothing of the database.
 - `xlsx/`: spreadsheets, without a library: plain tables, uncompressed.
 - `cloud/`: signed addresses for files in the cloud, and a ZIP that's written as it's sent.

@@ -1,0 +1,383 @@
+// What the skating system says about one dance (rules 5 to 8), and what follows from it. `bin/prove`
+// checks that the code in placing.mbt does what's said here, and that each lemma is true of any marks.
+
+///|
+#proof_import("int.NumOf")
+fn numof(p : (Int32) -> Bool, start : Int32, stop : Int32) -> Int32 = "numof"
+
+///|
+#proof_import("int.Sum")
+fn sumof(f : (Int32) -> Int32, start : Int32, stop : Int32) -> Int32 = "sum"
+
+///|
+/// How many of the first `n` marks are `place` or better.
+fn good(marks : FixedArray[Int32], place : Int32, n : Int32) -> Int32 {
+  numof(fn(i : Int32) { marks[i] <= place }, 0, n)
+}
+
+///|
+/// What a mark adds to how many are `place` or better.
+fn one_if(mark : Int32, place : Int32) -> Int32 {
+  if mark <= place {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+/// What a mark adds to the sum of those that are `place` or better.
+fn worth(mark : Int32, place : Int32) -> Int32 {
+  if mark <= place {
+    mark
+  } else {
+    0
+  }
+}
+
+///|
+/// The sum of those of the first `n` marks that are `place` or better.
+fn total(marks : FixedArray[Int32], place : Int32, n : Int32) -> Int32 {
+  sumof(fn(i : Int32) { worth(marks[i], place) }, 0, n)
+}
+
+///|
+/// How many of a couple's marks are `place` or better.
+fn count(marks : FixedArray[Int32], place : Int32) -> Int32 {
+  good(marks, place, marks.length())
+}
+
+///|
+/// The sum of a couple's marks that are `place` or better.
+fn sum(marks : FixedArray[Int32], place : Int32) -> Int32 {
+  total(marks, place, marks.length())
+}
+
+///|
+predicate tallied(marks : FixedArray[Int32], place : Int32, tally : Tally) {
+  tally.count == count(marks, place) && tally.total == sum(marks, place)
+}
+
+///|
+/// Couple `a` does better than `b` at `place`: it has that place or better from most judges, and either
+/// `b` doesn't, or `a` has more such marks (rule 6), or as many with a lower sum (rule 7).
+predicate better(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) {
+  count(a, place) >= majority &&
+  (count(b, place) < majority ||
+  count(a, place) > count(b, place) ||
+  (count(a, place) == count(b, place) && sum(a, place) < sum(b, place)))
+}
+
+///|
+/// Nothing tells the couples apart at `place`.
+predicate level(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) {
+  (count(a, place) < majority && count(b, place) < majority) ||
+  (count(a, place) == count(b, place) && sum(a, place) == sum(b, place))
+}
+
+///|
+/// Nothing tells them apart at any place from `first` to just before `until`.
+predicate level_until(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  until : Int32,
+) {
+  ∀ p : Int32, first <= p && p < until → level(a, b, majority, p)
+}
+
+///|
+/// Couple `a` is placed ahead of `b`: it does better at the first place that tells them apart (rules 5
+/// and 8, which move on to the next place).
+predicate ahead(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) {
+  ∃ p : Int32,
+    first <= p &&
+    p <= last &&
+    better(a, b, majority, p) &&
+    level_until(a, b, majority, first, p)
+}
+
+///|
+predicate not_ahead(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) {
+  ahead(a, b, majority, first, last) → false
+}
+
+///|
+/// What `compare` answers.
+predicate compared(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+  answer : Int32,
+) {
+  (answer == -1 && ahead(a, b, majority, first, last)) ||
+  (answer == 1 && ahead(b, a, majority, first, last)) ||
+  (answer == 0 && level_until(a, b, majority, first, last + 1))
+}
+
+///|
+/// Two couples can't each be ahead of the other.
+lemma not_both_ahead(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) where {
+  proof_require: ahead(a, b, majority, first, last),
+  proof_ensure: not_ahead(b, a, majority, first, last),
+} {
+
+}
+
+// The same four facts at one place, which the lemmas after them build on.
+
+///|
+lemma better_better(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) where {
+  proof_require: better(a, b, majority, place),
+  proof_require: better(b, c, majority, place),
+  proof_ensure: better(a, c, majority, place),
+} {
+
+}
+
+///|
+lemma better_level(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) where {
+  proof_require: better(a, b, majority, place),
+  proof_require: level(b, c, majority, place),
+  proof_ensure: better(a, c, majority, place),
+} {
+
+}
+
+///|
+lemma level_better(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) where {
+  proof_require: level(a, b, majority, place),
+  proof_require: better(b, c, majority, place),
+  proof_ensure: better(a, c, majority, place),
+} {
+
+}
+
+///|
+lemma level_level(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  place : Int32,
+) where {
+  proof_require: level(a, b, majority, place),
+  proof_require: level(b, c, majority, place),
+  proof_ensure: level(a, c, majority, place),
+} {
+
+}
+
+///|
+/// The order has no circles: a couple that's ahead of another is ahead of all those behind that one.
+lemma ahead_follows(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) where {
+  proof_require: ahead(a, b, majority, first, last),
+  proof_require: ahead(b, c, majority, first, last),
+  proof_ensure: ahead(a, c, majority, first, last),
+} {
+
+}
+
+///|
+/// Couples who are level are ahead of the same couples.
+lemma level_ahead(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) where {
+  proof_require: level_until(a, b, majority, first, last + 1),
+  proof_require: ahead(b, c, majority, first, last),
+  proof_ensure: ahead(a, c, majority, first, last),
+} {
+
+}
+
+///|
+/// And behind the same couples.
+lemma level_behind(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  c : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) where {
+  proof_require: ahead(a, b, majority, first, last),
+  proof_require: level_until(b, c, majority, first, last + 1),
+  proof_ensure: ahead(a, c, majority, first, last),
+} {
+
+}
+
+///|
+lemma good_grows(
+  marks : FixedArray[Int32],
+  place : Int32,
+  later : Int32,
+  n : Int32,
+) where {
+  proof_decrease: n,
+  proof_require: place <= later,
+  proof_ensure: good(marks, place, n) <= good(marks, later, n),
+} {
+  if n > 0 {
+    good_grows(marks, place, later, n - 1)
+  }
+}
+
+///|
+/// How many places there are from `place` to `last`.
+fn to_go(place : Int32, last : Int32) -> Int32 {
+  last - place + 1
+}
+
+///|
+/// The majority rule: a couple with `place` or better from most judges is ahead of any without.
+lemma majority_wins(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  place : Int32,
+  last : Int32,
+) where {
+  proof_decrease: to_go(first, place),
+  proof_require: first <= place,
+  proof_require: place <= last,
+  proof_require: count(a, place) >= majority,
+  proof_require: count(b, place) < majority,
+  proof_ensure: ahead(a, b, majority, first, last),
+} {
+  good_grows(b, first, place, b.length())
+  if count(a, first) < majority {
+    majority_wins(a, b, majority, first + 1, place, last)
+  }
+}
+
+///|
+/// Every judge put couple `a` level with `b`, or better.
+predicate no_worse(a : FixedArray[Int32], b : FixedArray[Int32]) {
+  a.length() == b.length() &&
+  (∀ i : Int32, 0 <= i && i < a.length() → a[i] <= b[i])
+}
+
+///|
+predicate no_worse_at(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  place : Int32,
+  n : Int32,
+) {
+  good(a, place, n) > good(b, place, n) ||
+  (good(a, place, n) == good(b, place, n) &&
+  total(a, place, n) <= total(b, place, n))
+}
+
+///|
+lemma one_more_mark(
+  marks : FixedArray[Int32],
+  place : Int32,
+  n : Int32,
+) where {
+  proof_require: 0 < n,
+  proof_ensure: total(marks, place, n) ==
+  total(marks, place, n - 1) + worth(marks[n - 1], place),
+  proof_ensure: good(marks, place, n) ==
+  good(marks, place, n - 1) + one_if(marks[n - 1], place),
+} {
+
+}
+
+///|
+lemma no_worse_so_far(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  place : Int32,
+  n : Int32,
+) where {
+  proof_decrease: n,
+  proof_require: no_worse(a, b),
+  proof_require: n <= a.length(),
+  proof_ensure: no_worse_at(a, b, place, n),
+} {
+  if n > 0 {
+    no_worse_so_far(a, b, place, n - 1)
+    one_more_mark(a, place, n)
+    one_more_mark(b, place, n)
+    proof_assert a[n - 1] <= b[n - 1]
+  }
+}
+
+///|
+/// A couple that no judge put behind another isn't placed behind it. So a better mark never hurts.
+lemma no_worse_wins(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  majority : Int32,
+  first : Int32,
+  last : Int32,
+) where {
+  proof_require: no_worse(a, b),
+  proof_ensure: not_ahead(b, a, majority, first, last),
+} {
+  proof_assert ∀ p : Int32, no_worse_at(a, b, p, a.length())
+}

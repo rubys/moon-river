@@ -1,0 +1,6 @@
+#!/bin/sh
+# Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See README.md.
+root=$(cd "$(dirname "$0")/.." && pwd)
+why3=${WHY3_BIN:-$HOME/.opam/moonprove/bin}
+[ -x "$why3/why3" ] || { echo "no Why3 1.7.2: see README.md, Proofs" >&2; exit 1; }
+cd "$root" && PATH="$root/.toolchain/provers:$why3:$PATH" exec bin/moon prove "${1:-placing}"

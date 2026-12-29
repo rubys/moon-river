@@ -349,3 +349,16 @@ recording on an iPad.
   sets is still to be looked up.
 - Naming the dances of a final went into code that scoring uses too, and the full run found two pages of scoring that changed. It was meant for recordings only. **Run everything, not just
   what was worked on.** The fix then seemed not to work in the browser: its script is a build of its own, and was still the old one.
+
+## A first proof (December 2026)
+
+The rules for placing couples in one dance are now proved with `moon prove`, and the app uses that code. It took about fifteen tries, nearly all of them about the tool.
+
+- **Saying it so it could be proved made it simpler.** Showcase follows the rulebook's procedure, with runoffs within runoffs. What it comes to is one question: which of two couples does better at the
+  first place that tells them apart? The rest follows from that, and it's shorter.
+- 44 claims, 10 seconds. Five mistakes put in on purpose were each refused, at the right spot, and so was a false claim.
+- The old code stays, in a test, as a second opinion: they agree on 20,000 made-up dances. Printed scores still match showcase in all 21 live events with finals.
+- **Recursive definitions don't work yet:** the prover isn't told what they say, and nothing warns of it. Counting and adding up from Why3's library do, and so does "there is a first place where...".
+- `→`, `!`, `&&` and `||` only work inside predicates. Names such as `to` and `end` are Why3's own, and give a syntax error in a file you didn't write. Solvers need a time limit from outside.
+- **A comparison that compared nothing looks much like one that passed.** The first one skipped every event as "old schema", and the area chosen first doesn't show places at all.
+- Worth it for small rules that matter and can be said in a sentence. Not for pages, forms or anything with a database.
