@@ -80,6 +80,12 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
   Events::new(
     {
       ..common,
+      // One for all would do for Navigator, which goes by the stream. Here the address says which event.
+      cable: if env("TURBO_CABLE_BROADCAST_URL") is Some(_) {
+        common.cable
+      } else {
+        None
+      },
       index: Some(index),
       maps: maps(),
       head: "\{common.head}\n<style>body::after { content: 'A trial: what is changed here is only kept until the events are next refreshed.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
@@ -426,6 +432,44 @@ async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
 }
 
 ///|
+/// Takes connections for as long as the program runs. The library's own loop ends, and the program with it, if one
+/// can't be taken: when this has as many files and connections open as it may, say. This one waits for some to close.
+async fn run(
+  server : @http.Server,
+  background : @async.TaskGroup[Unit],
+  f : async (@http.Request, &@io.Reader, @http.ServerConnection) -> Unit,
+) -> Unit {
+  let mut full = false
+  for ;; {
+    let (conn, _) = server.accept() catch {
+      e if @async.is_being_cancelled() => raise e
+      e => {
+        if !full {
+          say("no more connections for now: \{e}")
+        }
+        full = true
+        @async.sleep(100)
+        continue
+      }
+    }
+    full = false
+    // What goes wrong with one connection ends that one only.
+    background.spawn_bg(allow_failure=true, () => {
+      defer conn.close()
+      for ;; {
+        f(conn.read_request(), conn, conn)
+      }
+    })
+  }
+}
+
+///|
+/// This connection isn't for requests any more.
+suberror Gone {
+  Gone
+}
+
+///|
 /// What this program serves.
 priv enum Sites {
   One(@app.Site)
@@ -480,8 +524,10 @@ async fn main {
   } else {
     None
   }
+  // Navigator holds the pages' WebSockets if it's in front. If not, they're held here.
+  let live = if broadcast_url is None { Some(Live::new()) } else { None }
   @async.with_task_group() <| background => {
-    server.run_forever(allow_failure=true) <| ((request, body, conn) => {
+    run(server, background) <| ((request, body, conn) => {
       let path = @web.cut(request.path, "?").0
       if request.meth is Get &&
         static_file(assets, path) is Some((file, kind)) &&
@@ -506,6 +552,25 @@ async fn main {
         }
         conn.end_response()
         return
+      }
+      if live is Some(live) && is_upgrade(request) {
+        match sites {
+          One(site) if path == site.cable.unwrap_or("\{site.root}/cable") => {
+            live.serve(request, conn, site.name, () => site.heat_now())
+            raise Gone
+          }
+          Many(events) if events.path_of(path) is Some(at) &&
+            path == "\{assets}/\{at}/cable" => {
+            // The event needn't stay open for as long as its pages do.
+            live.serve(request, conn, events.listed[at].name, () => {
+              let event = events.enter(at)
+              defer event.done()
+              event.site.heat_now()
+            })
+            raise Gone
+          }
+          _ => ()
+        }
       }
       let (site, done) = match sites {
         One(site) => (site, () => ())
@@ -545,6 +610,12 @@ async fn main {
         headers[name.to_string().to_lower()] = value
       }
       let answer = answer(site, sites, logins, request, path, headers, body)
+      if live is Some(live) {
+        // Before anything waits, so that of two heats started at once the one saved last is told last.
+        for b in answer.broadcasts {
+          live.tell(b, background)
+        }
+      }
       // Such as a picture that was never copied to this machine.
       let missing = answer.response.file is Some(file) && !@fs.exists(file)
       let answer = if missing {

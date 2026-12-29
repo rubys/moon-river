@@ -21,7 +21,7 @@ of it, in `~/git/showcase` or wherever `SHOWCASE` says. Needs Ruby with showcase
 2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
    To try Safari's engine as well: `npx --prefix test playwright install webkit`.
 3. Typst: put it in your path, or in `.toolchain/bin/typst`.
-4. showcase's stylesheets, scripts and documentation: `bin/assets DATABASE`, and again when they change there.
+4. showcase's stylesheets, scripts and documentation: `bin/assets DATABASE`, and again when they change there, or `live/` does here.
 
 ```sh
 bin/build && bin/build-offline
@@ -70,6 +70,10 @@ cloud. Files that are added go into that folder, and stay there when the events 
 RAILS_STORAGE=~/git/showcase/storage EVENTS_FROM=~/git/showcase/db bin/moon-river --no-login     # then http://127.0.0.1:3000/
 ```
 
+Live updates come from this server, at `cable` under each event's address, unless `TURBO_CABLE_BROADCAST_URL` is set: then Navigator holds the pages' WebSockets, and is told what
+to send them (`server/live.mbt`). Every open page is a connection, so the limit on open files (`ulimit -n`) has to be more than the pages there may be. Past it, new ones wait.
+The pages' scripts for this are in `live/`, and take the place of showcase's when `bin/assets` is run. `LIVE_PING` is the time between pings, in milliseconds.
+
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 only, and asks for a password unless it's given `--no-login`.
 
@@ -108,7 +112,8 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/songs.mjs DATABASE` | the DJ's list and a dance's songs in Chromium, with a stand-in for the cloud that checks signatures and loses connections |
 | `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
 | `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
-| `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
+| `node test/live.mjs DATABASE` | live updates in Chromium, through the real Navigator (built from `~/git/navigator`, which needs Go), or with `--alone` through this server's own WebSockets |
+| `node test/sockets.mjs DATABASE` | those WebSockets with four events and 600 pages: who's told what, how soon, and what happens when a connection is lost, silent or refused, or the server is away |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
 | `node test/offline.mjs DATABASE` | a judge's browser with the network gone, silent, losing answers, or asking for a password (`BROWSER=webkit` for Safari's engine) |
 | `bin/compare-index` | the map, all the events, and those of each year and studio, against Rails, and that studios are on the maps where showcase drew them |

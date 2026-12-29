@@ -20,6 +20,8 @@ cp "$showcase/db/index.sqlite3" "$work/db/"
 export RAILS_DB_VOLUME="$work/db" RAILS_APP_DB=event RAILS_STORAGE="$work/storage" SECRET_KEY_BASE_DUMMY=1
 cd "$work/showcase"
 mkdir -p tmp
+# Scripts of this app's own, in the place of showcase's.
+cp "$here"/live/*.js app/javascript/controllers/
 RAILS_ENV=production bin/rails assets:precompile > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
 cat > "$work/head.rb" <<'RUBY'
 require 'fileutils'

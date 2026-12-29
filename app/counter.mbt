@@ -142,3 +142,9 @@ fn Site::counter_update(self : Site, event : @rows.Event) -> Broadcast raise {
     content: self.current_heat(event),
   }
 }
+
+///|
+/// The heat that's on now, for a page that has just joined.
+pub fn Site::heat_now(self : Site) -> Broadcast raise {
+  self.counter_update(self.event())
+}

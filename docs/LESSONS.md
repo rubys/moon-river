@@ -403,3 +403,11 @@ One program served all 547 events in the index, each from a copy made when it wa
 
 - Rails makes the pages, so there was nothing to port but what's around them. Following every link, in them and to them, found what comparing pages can't: addresses that end in `.md`, and links from the app that only worked from some places.
 - An error from SQLite was logged by its type alone. The log now has what it said.
+
+## Live updates without Navigator (December 2026)
+
+- What they're for is less than what they can do: the heat that's on, and that scores changed. Keeping only the latest of each made slow pages, reconnecting and many events simple.
+- Showcase's script gives up after one try. That was read in the code first, then seen: the new test, run with showcase's scripts, leaves the counter on the old heat.
+- **A limit that's never been reached is untested.** With more connections than files it may open, the server ended, and every event with it, from the library's own loop. It had nothing to do with WebSockets, but they'd have found it on the day. It now waits.
+- 600 connections at one instant were refused now and then. A plain server in another language did the same: this Mac lets 128 wait. The pages try again, each after a time of its own.
+- In that test, with everything on one Mac, a heat reached all 150 pages of its event within 11 ms while scores were being saved, and the server used about 21 MB. Phones on a real network weren't tried, nor was a proxy in front.

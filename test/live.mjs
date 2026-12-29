@@ -1,14 +1,14 @@
-// Live updates in a real browser: showcase's scripts, the real Navigator holding the WebSockets, and this app.
-//   node live.mjs DATABASE [SCREENSHOT_DIR]    (after bin/build and bin/assets; works on a copy)
+// Live updates in a real browser, with the real Navigator holding the WebSockets, or this app without it.
+//   node live.mjs DATABASE [--alone] [SCREENSHOT_DIR]    (after bin/build and bin/assets; works on a copy)
 // Navigator is built from NAVIGATOR (~/git/navigator) the first time, into .toolchain/.
 import { chromium } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
+const repo = new URL("..", import.meta.url).pathname, alone = process.argv.includes("--alone"), [database, shots] = process.argv.slice(2).filter(a => a !== "--alone");
 if (!database) { console.log("usage: node live.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const navigator = repo + ".toolchain/navigator";
-if (!existsSync(navigator)) execFileSync("go", ["build", "-o", navigator, "./cmd/navigator"], { cwd: process.env.NAVIGATOR || homedir() + "/git/navigator", stdio: "inherit" });
+if (!alone && !existsSync(navigator)) execFileSync("go", ["build", "-o", navigator, "./cmd/navigator"], { cwd: process.env.NAVIGATOR || homedir() + "/git/navigator", stdio: "inherit" });
 const run = mkdtempSync(tmpdir() + "/moon-river-"), file = run + "/event.sqlite3"; copyFileSync(database, file);
 // Its copies of the event go when it does, however it ends, unless KEEP says to leave them.
 process.on("exit", () => { if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
@@ -31,12 +31,12 @@ const score = (heat, judge, slot, value) => sql(`INSERT INTO scores (heat_id, ju
 semi.slice(0, 5).forEach(h => score(h, 900001, 1, 1)); semi.forEach((h, i) => i && score(h, 900002, 1, 1)); score(semi[1], 900001, 2, 1);
 for (const [i, dance] of [[0, 900002], [1, 900003]]) { const h = heat(9002 + i, dance, nine[i]); score(h, 900001, 1, 1); score(h, 900001, 2, 1); }
 
-const root = "/showcase/2025/test", port = 5195, url = `http://127.0.0.1:${port}${root}`;
+const root = "/showcase/2025/test", port = alone ? 5197 : 5195, url = `http://127.0.0.1:${port}${root}`;
 writeFileSync(run + "/navigator.yml", `server:\n  listen: ${port}\n  hostname: 127.0.0.1\ncable:\n  enabled: true\n  path: ${root}/cable\n  broadcast_path: /_broadcast\nroutes:\n  reverse_proxies:\n    - name: moon-river\n      path: "^/"\n      target: http://127.0.0.1:${port + 1}\n`);
 const servers = [
-  spawn(navigator, [run + "/navigator.yml"], { cwd: run, stdio: "ignore" }),
+  ...(alone ? [] : [spawn(navigator, [run + "/navigator.yml"], { cwd: run, stdio: "ignore" })]),
   spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, stdio: "inherit",
-    env: { ...process.env, RAILS_DB_VOLUME: run, RAILS_STORAGE: run + "/storage", RAILS_APP_DB: "event", RAILS_RELATIVE_URL_ROOT: "/showcase", RAILS_APP_SCOPE: "2025/test", PORT: port + 1, TURBO_CABLE_BROADCAST_URL: `http://127.0.0.1:${port}/_broadcast` } })];
+    env: { ...process.env, RAILS_DB_VOLUME: run, RAILS_STORAGE: run + "/storage", RAILS_APP_DB: "event", RAILS_RELATIVE_URL_ROOT: "/showcase", RAILS_APP_SCOPE: "2025/test", PORT: alone ? port : port + 1, ...(!alone && { TURBO_CABLE_BROADCAST_URL: `http://127.0.0.1:${port}/_broadcast` }) } })];
 process.on("exit", () => servers.forEach(s => s.kill()));
 setTimeout(() => { console.log("FAIL took more than 60 s"); process.exit(1); }, 60_000).unref();
 for (let i = 0; i < 50; i++) { try { if ((await fetch(url + "/up")).ok) break; } catch { } await new Promise(r => setTimeout(r, 100)); }
@@ -82,6 +82,12 @@ is("it's saved", sql("SELECT current_heat FROM events"), "9001");
 await shot(counters[0], "counter"); await shot(counters[1], "counter-split");
 await emcee.reload();
 is("and the button is gone", await emcee.getByRole("button", { name: "Start Heat" }).count(), 0);
+if (!alone) {
+  // Navigator goes away for longer than one try, and a heat is started meanwhile. It can't say so when it's back, so the page asks.
+  servers[0].kill(); await new Promise(r => setTimeout(r, 5000)); sql("UPDATE events SET current_heat = 9002");
+  servers[0] = spawn(navigator, [run + "/navigator.yml"], { cwd: run, stdio: "ignore" });
+  is("after Navigator was away, the counter has the heat that's on", await counters[0].waitForFunction(() => document.querySelector(".counter-number").innerText === "9002", null, { timeout: 15_000 }).then(() => true, () => false), true);
+}
 is("no errors in the pages", errors.join("; "), "");
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

@@ -32,6 +32,7 @@
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. For Kamal, this needs a Dockerfile (with Typst and `htpasswd`), a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.
+- Live updates come from Moon River itself once Navigator goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
 
 ## Undecided
 

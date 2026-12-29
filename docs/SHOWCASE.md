@@ -24,7 +24,7 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | Judging: a heat in every style, ballrooms that rotate, and opening a final | ported, compared with Rails |
 | Saving scores, comments, feedback and ranks | ported, compared with Rails and tried in a browser |
 | Everything that Publish prints, as PDFs: back numbers, labels, heat sheets, heat books, invoices, score sheets, guest passes, table lists, staff, question answers and the DJ's list | ported: the same templates and data as showcase, compared with Rails. Their web pages were only for Chrome to print, so here those addresses go to the PDFs |
-| Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers through Navigator |
+| Callbacks, the counter, the emcee's Start Heat, and live updates | ported, compared with Rails and tried in browsers, through Navigator and without it |
 | Scoring without a network: the judging pages, answered by the judge's own browser | ported, compared with Rails and tried in Chromium, in Safari's engine, and by hand on a Mac and a real iPad |
 | Certificates: a template that's uploaded, with each student's name on it | ported: the same template and data as showcase, compared with Rails and tried in a browser |
 | What Publish exports: the event's and the judges' spreadsheets, comments, names and studios, and the database | ported, compared with Rails for every live event |
@@ -55,6 +55,18 @@ These are meant, and allowed for in the comparison.
 - Forms are accepted by where they come from (`Sec-Fetch-Site`, or `Origin`), not by a token.
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
+
+### Live updates
+
+The same pages are live as in showcase, and the messages are the same. How they get there is this server's own when Navigator isn't in front.
+
+- A page that loses its connection keeps trying. Showcase's tries once, after three seconds, so a server that was away for longer left a counter on the old heat until someone loaded it again.
+- It catches up when it's back: with the heat that's on, and by asking for the scores if they changed since it had them. That goes for a page someone goes back to, as well. Showcase's shows what was missed only when something else changes.
+- A connection that's gone without a word is noticed, by the server and by the page. Showcase's page waits on it for good.
+- A page asks for its scores once at a time, and again if there was no answer. In showcase two answers could come in the wrong order, and the older one stay.
+- Pages are told that scores changed once a second at most, always including the last change. With Navigator, it's for each one.
+- If several heats are started at once, the one that's saved is the one that's shown last.
+- A page is only told about its own event. Navigator lets anyone ask for any event's. Neither asks who it is: there's only the heat that's on, which anyone may see, and when scores changed.
 
 ### The front page, and the index
 
