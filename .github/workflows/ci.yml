@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The compiler's version, as its installer has it; .moon-version is moon's.
+  MOONBIT: 1.0.0-rc3+59b6157b9
+  CVC5: 1.5.0
+  CVC5_SHA256: 1627d6a1debbb64d1f7ae3659233d8e14e1ac53db22c1f4e5663da8972ddd6a6
+  TYPST: 0.15.1
+  TYPST_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+  # What Moon River is compared with. Move it on when a fix there has been ported.
+  SHOWCASE_REF: c9f8e970070b2bcb8af4a6afd520bdab7b716849
+
+jobs:
+  # Needs nothing but this repository.
+  alone:
+    name: Tests and proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: test/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .toolchain/home
+            .toolchain/provers
+            .mooncakes
+          key: moonbit-${{ env.MOONBIT }}-cvc5-${{ env.CVC5 }}-${{ hashFiles('moon.mod') }}
+      - uses: actions/cache@v6
+        with:
+          path: ~/.opam
+          key: why3-1.7.2-ocaml-5.2.1-ubuntu-24.04
+      - name: MoonBit
+        run: |
+          mkdir -p .toolchain/home
+          [ -x .toolchain/home/.moon/bin/moon ] || curl -fsSL https://cli.moonbitlang.com/install/unix.sh | HOME="$PWD/.toolchain/home" bash -s -- "$MOONBIT"
+          bin/moon update && bin/moon version --all
+      - name: Provers
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq opam z3 libgmp-dev
+          if [ ! -x ~/.opam/moonprove/bin/why3 ]; then
+            opam init --bare --no-setup --disable-sandboxing -y
+            opam switch create moonprove ocaml-base-compiler.5.2.1 -y
+            opam install --switch=moonprove why3.1.7.2 -y
+          fi
+          if [ ! -x .toolchain/provers/cvc5 ]; then
+            curl -fsSLo "$RUNNER_TEMP/cvc5.zip" "https://github.com/cvc5/cvc5/releases/download/cvc5-$CVC5/cvc5-Linux-x86_64-static.zip"
+            echo "$CVC5_SHA256  $RUNNER_TEMP/cvc5.zip" | sha256sum -c
+            unzip -qo "$RUNNER_TEMP/cvc5.zip" -d "$RUNNER_TEMP/cvc5" && mkdir -p .toolchain/provers && cp "$RUNNER_TEMP"/cvc5/*/bin/cvc5 .toolchain/provers/
+          fi
+      - run: npm --prefix test ci
+      - run: bin/build && bin/build-offline
+      - run: bin/ci alone
+
+  # Against the Rails app, on events that are made up.
+  showcase:
+    name: Compared with showcase, and in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SHOWCASE: ${{ github.workspace }}/showcase
+      NAVIGATOR: ${{ github.workspace }}/navigator
+    defaults:
+      run:
+        working-directory: moon-river
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: moon-river
+      - uses: actions/checkout@v7
+        with:
+          repository: rubys/showcase
+          ref: ${{ env.SHOWCASE_REF }}
+          path: showcase
+      - uses: actions/checkout@v7
+        with:
+          repository: rubys/navigator
+          ref: bc82ddebb7b7562ac4306fbd47cf422812d77db7
+          path: navigator
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: showcase
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            moon-river/test/package-lock.json
+            showcase/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: navigator/go.mod
+          cache-dependency-path: navigator/go.sum
+      - uses: actions/cache@v6
+        with:
+          path: |
+            moon-river/.toolchain/home
+            moon-river/.mooncakes
+          key: moonbit-${{ env.MOONBIT }}-${{ hashFiles('moon-river/moon.mod') }}
+      - name: MoonBit
+        run: |
+          mkdir -p .toolchain/home
+          [ -x .toolchain/home/.moon/bin/moon ] || curl -fsSL https://cli.moonbitlang.com/install/unix.sh | HOME="$PWD/.toolchain/home" bash -s -- "$MOONBIT"
+          bin/moon update && bin/moon version --all
+      - name: Typst, htpasswd and sqlite3
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq apache2-utils sqlite3 poppler-utils
+          curl -fsSLo "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$TYPST/typst-x86_64-unknown-linux-musl.tar.xz"
+          echo "$TYPST_SHA256  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c
+          sudo tar -xJf "$RUNNER_TEMP/typst.tar.xz" --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+      - name: Browser
+        run: npm --prefix test ci && npx --prefix test playwright install --with-deps chromium
+      - name: showcase's stylesheets and scripts
+        run: |
+          npm --prefix "$SHOWCASE" ci
+          echo "$SHOWCASE/node_modules/.bin" >>"$GITHUB_PATH"
+          (cd "$SHOWCASE" && bin/rails tailwindcss:build)
+          PATH="$SHOWCASE/node_modules/.bin:$PATH" bin/assets "$(bin/invent "$RUNNER_TEMP/events" | head -1)"
+      - run: bin/build && bin/build-offline
+      - run: bin/ci showcase

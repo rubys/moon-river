@@ -1,6 +1,13 @@
 #!/bin/sh
-# Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See README.md.
+# Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See README.md, Proofs.
 root=$(cd "$(dirname "$0")/.." && pwd)
 why3=${WHY3_BIN:-$HOME/.opam/moonprove/bin}
 [ -x "$why3/why3" ] || { echo "no Why3 1.7.2: see README.md, Proofs" >&2; exit 1; }
+[ -x "$root/.toolchain/provers/cvc5" ] || { echo "no cvc5 in .toolchain/provers: see README.md, Proofs" >&2; exit 1; }
+# Z3 can ignore its own time limit and never end, so it's run by a script that ends it.
+if [ ! -x "$root/.toolchain/provers/z3" ]; then
+  z3=$(command -v z3) || { echo "no z3" >&2; exit 1; }
+  printf '#!/bin/sh\nexec perl -e '\''alarm 12; exec @ARGV'\'' %s "$@"\n' "$z3" >"$root/.toolchain/provers/z3"
+  chmod +x "$root/.toolchain/provers/z3"
+fi
 cd "$root" && PATH="$root/.toolchain/provers:$why3:$PATH" exec bin/moon prove "${1:-placing}"

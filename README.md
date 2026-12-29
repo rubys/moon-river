@@ -70,6 +70,9 @@ they, the fonts or the pictures differ.
 
 ## Checking
 
+For every push, GitHub runs `bin/ci alone` (formatting, unit and property tests, proofs) and `bin/ci showcase` (every area against showcase, who may see what, and the browser tests). Both run here too. They use
+two events that `bin/invent` makes up, so no real event is needed, or ever sent. What they can't tell is how odd real events are: before anything goes live, run what follows on those.
+
 `bin/test` runs all of these but the last, in about two minutes.
 
 | Check | What it says |
@@ -117,14 +120,8 @@ Everything works on copies. No event data is committed.
 Not proved: turning that order into places, places overall (rules 9 to 11), and that numbers don't overflow, as proofs treat them as unlimited. Tests cover the first two. The proof also trusts MoonBit's
 translation, Why3 and the two solvers.
 
-It needs Why3 1.7.2, which has to be that version: `brew install opam`, `opam init --bare --no-setup`, `opam switch create moonprove ocaml-base-compiler.5.2.1`,
-`opam install --switch=moonprove why3.1.7.2`. In `.toolchain/provers/` it needs `cvc5` (1.5.0, from its GitHub releases) and a script named `z3` that stops Homebrew's Z3 after 12 seconds, since Z3 5.5.0
-can ignore its own limit and hang:
-
-```sh
-#!/bin/sh
-exec perl -e 'alarm 12; exec @ARGV' /opt/homebrew/bin/z3 "$@"
-```
+It needs Why3 1.7.2, which has to be that version: `brew install opam z3`, `opam init --bare --no-setup`, `opam switch create moonprove ocaml-base-compiler.5.2.1`,
+`opam install --switch=moonprove why3.1.7.2`. It also needs `cvc5` (1.5.0, from its GitHub releases) in `.toolchain/provers/`. Z3 5.5.0 can ignore its own time limit and hang, so `bin/prove` ends it after 12 seconds.
 
 ## Layout
 

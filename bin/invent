@@ -1,0 +1,166 @@
+#!/usr/bin/env ruby
+# Makes events up, for checking without real ones, such as in CI. Everybody in them is invented.
+#
+#   bin/invent DIR      writes DIR/2027-invented.sqlite3 and DIR/2027-fixtures.sqlite3, and prints them
+#   bin/compare people -- $(bin/invent DIR)
+#
+# The first is an event of some size: studios, couples, judges, a schedule, scores, finals, solos, tables, prices and payments. It's always the same one.
+# The second is what showcase's own tests use. They need showcase, for the schema and the seeds: SHOWCASE names its checkout (~/git/showcase), which gets
+# what's not in git and Rails or bin/compare can't start without: db/index.sqlite3 and db/deployed-showcases.yml, unless they're there.
+require 'fileutils'
+
+dir = ARGV[0] or abort 'usage: bin/invent DIR'
+dir = File.expand_path(dir)
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+FileUtils.mkdir_p(dir)
+
+rails = lambda do |volume, name, *tasks|
+  env = { 'RAILS_ENV' => 'development', 'RAILS_DB_VOLUME' => volume, 'RAILS_APP_DB' => name, 'DATABASE_URL' => nil }
+  tasks.each do |task|
+    said = IO.popen(env, ['bin/rails', task], chdir: showcase, err: %i[child out], &:read)
+    abort "bin/rails #{task}: #{said}" unless $?.success?
+  end
+end
+sqlite = lambda do |file, sql|
+  said = IO.popen(['sqlite3', '-bail', file], 'r+', err: %i[child out]) { |io| io.write(sql); io.close_write; io.read }
+  abort "#{file}: #{said}" unless $?.success?
+  said
+end
+
+listed = File.join(showcase, 'db/deployed-showcases.yml')
+File.write(listed, "---\n2027:\n  invented:\n    :name: Invented\n    :region: iad\n    :date: 2027-03-05 - 2027-03-06\n") unless File.exist?(listed)
+invented, fixtures = %w[2027-invented 2027-fixtures].map { |n| File.join(dir, "#{n}.sqlite3") }
+FileUtils.rm_f([invented, fixtures])
+index = File.join(showcase, 'db/index.sqlite3')
+work = [
+  -> { rails.call(dir, '2027-invented', 'db:prepare') },
+  -> { rails.call(dir, '2027-fixtures', 'db:prepare', 'db:fixtures:load') },
+]
+work << -> { rails.call(File.join(showcase, 'db'), 'index', 'db:prepare') } unless File.exist?(index)
+# One at a time: each writes db/schema.rb.
+work.each(&:call)
+
+# The tests' data has what no form would save: times that aren't, competitions whose dances have no number, and songs without a file.
+sqlite.call(fixtures, "UPDATE cat_extensions SET day = '2027-03-05', time = '15:00', start_heat = 5; UPDATE multis SET slot = 1; DELETE FROM songs;")
+
+rng = Random.new(2027)
+now = "'2027-01-01 00:00:00.000000'"
+rows = Hash.new { |h, k| h[k] = [] }
+quote = ->(v) { case v when nil then 'NULL' when true then '1' when false then '0' when Numeric then v.to_s else "'#{v.to_s.gsub("'", "''")}'" end }
+add = lambda do |table, **row|
+  row = { id: rows[table].length + 1, **row }
+  rows[table] << row
+  row[:id]
+end
+
+FIRST = %w[Ada Bram Cleo Dario Edda Finn Gilda Hugo Ines Jory Kaia Lars Mina Nico Odile Pavel Quinn Rhea Sven Tova Ugo Vera Wim Xenia Yann Zelda].freeze
+LAST = %w[Applewood Birdsong Copperfield Dovetail Evergreen Fiddlewood Gooseberry Hollyhock Inkwell Juniper Kettledrum Lanternjaw Marmalade Nettlebed Oystercatcher Pepperpot Quillfeather Rainbarrel Saltmarsh Thimble Umberland Velveteen Wintergreen Yarrowby Zither O'Clock].freeze
+used = {}
+name = lambda do
+  loop do
+    n = "#{LAST.sample(random: rng)}, #{FIRST.sample(random: rng)}"
+    return n if used[n].nil? && (used[n] = true)
+  end
+end
+
+packages = { 'Student' => ['Full Weekend', 'Saturday Only'], 'Professional' => %w[Staff], 'Guest' => ['Spectator', 'Spectator and Gala'] }
+package = Hash.new { |h, k| h[k] = [] }
+packages.each { |type, names| names.each_with_index { |n, i| package[type] << add.call(:billables, type: type, name: n, price: 60 + 35.5 * i, order: rows[:billables].length + 1, couples: false) } }
+dinner = add.call(:billables, type: 'Option', name: 'Gala Dinner', price: 85, order: 10, table_size: 8, couples: false)
+lunch = add.call(:billables, type: 'Option', name: 'Lunch', price: 20, order: 11, couples: false)
+[package['Student'][0], package['Guest'][1]].each { |p| add.call(:package_includes, package_id: p, option_id: dinner) }
+question = add.call(:questions, billable_id: dinner, question_text: 'Fish or mushrooms?', question_type: 'radio', choices: '["Fish","Mushrooms"]', order: 1)
+
+categories = ['Closed Smooth', 'Closed Rhythm', 'Open Smooth', 'Open Rhythm', 'Solos', 'All Arounds'].each_with_index.map do |n, i|
+  add.call(:categories, name: n, order: i + 1, day: i < 3 ? '2027-03-05' : '2027-03-06', time: %w[09:00 11:00 14:00][i % 3], use_category_scoring: false, pro: false)
+end
+closed_smooth, closed_rhythm, open_smooth, open_rhythm, solos, arounds = categories
+smooth = %w[Waltz Tango] + ['Fox Trot']
+rhythm = %w[Rumba Swing] + ['Cha Cha']
+dances = (smooth + rhythm).each_with_index.to_h do |n, i|
+  [n, add.call(:dances, name: n, order: i + 1, closed_category_id: i < 3 ? closed_smooth : closed_rhythm, open_category_id: i < 3 ? open_smooth : open_rhythm, solo_category_id: solos, semi_finals: false)]
+end
+final = add.call(:dances, name: 'All Around Smooth', order: 7, heat_length: 3, multi_category_id: arounds, semi_finals: true)
+small = add.call(:dances, name: 'All Around Rhythm', order: 8, heat_length: 2, multi_category_id: arounds, semi_finals: true)
+smooth.each_with_index { |n, i| add.call(:multis, parent_id: final, dance_id: dances[n], slot: i + 1) }
+rhythm.first(2).each_with_index { |n, i| add.call(:multis, parent_id: small, dance_id: dances[n], slot: i + 1) }
+
+studios = ['Boxstep Hall', 'The Quarter Turn', 'Heel & Toe', "O'Pivot's", 'Promenade ', 'Whisk Ballroom'].each_with_index.map do |n, i|
+  add.call(:studios, name: n, email: "studio#{i + 1}@example.com", tables: 2, heat_cost: i == 2 ? 27.5 : nil, default_student_package_id: i == 1 ? package['Student'][1] : nil)
+end
+add.call(:studio_pairs, studio1_id: studios[0], studio2_id: studios[3])
+judges = Array.new(5) { |i| add.call(:people, name: name.call, type: 'Judge', studio_id: 0) }
+judges.each_with_index { |id, i| add.call(:judges, person_id: id, sort: %w[back level][i % 2], show_assignments: %w[first only mixed][i % 3], review_solos: %w[All Even Odd None][i % 4], ballroom: 'Both', present: i < 4) }
+add.call(:people, name: name.call, type: 'Emcee', studio_id: 0)
+add.call(:people, name: name.call, type: 'DJ', studio_id: 0)
+
+back = 100
+couples = []
+studios.each do |studio|
+  tables = Array.new(2) { |i| add.call(:tables, number: rows[:tables].length + 1, row: rows[:tables].length / 4 + 1, col: rows[:tables].length % 4 + 1, size: i.zero? ? nil : 6, locked: false) }
+  sit = -> { rng.rand(8).zero? ? nil : tables.sample(random: rng) }
+  lead_pro = add.call(:people, name: name.call, type: 'Professional', role: 'Leader', studio_id: studio, back: back += 1, package_id: package['Professional'][0], table_id: sit.call)
+  follow_pro = add.call(:people, name: name.call, type: 'Professional', role: 'Follower', studio_id: studio, package_id: package['Professional'][0], table_id: sit.call)
+  7.times do |i|
+    leads = i.even?
+    student = add.call(:people, name: name.call, type: 'Student', role: leads ? 'Leader' : 'Follower', studio_id: studio, level_id: rng.rand(1..7), age_id: rng.rand(1..8),
+      back: leads ? (back += 1) : nil, package_id: package['Student'].sample(random: rng), table_id: sit.call)
+    couples << add.call(:entries, lead_id: leads ? student : lead_pro, follow_id: leads ? follow_pro : student, instructor_id: nil, level_id: rows[:people].last[:level_id], age_id: rows[:people].last[:age_id])
+    add.call(:person_options, person_id: student, option_id: lunch) if rng.rand(3).zero?
+    add.call(:answers, person_id: student, question_id: question, answer_value: %w[Fish Mushrooms].sample(random: rng)) if i.even?
+    add.call(:payments, person_id: student, amount: 100 + 12.5 * i, date: "2027-02-#{format('%02d', i + 1)}", comment: i.zero? ? 'Deposit' : '') if i < 3
+  end
+  2.times { add.call(:people, name: name.call, type: 'Guest', studio_id: studio, package_id: package['Guest'].sample(random: rng), table_id: sit.call) }
+end
+
+number = 0
+heat = ->(entry, dance, category, n) { add.call(:heats, entry_id: entry, dance_id: dance, category: category, number: n, ballroom: nil) }
+score = ->(id, judge, value, slot = nil, **more) { add.call(:scores, heat_id: id, judge_id: judge, value: value, slot: slot, **more) }
+{ 'Closed' => %w[GH G S B], 'Open' => %w[1 2 3 F] }.each do |category, marks|
+  dances.each_value do |dance|
+    couples.sample(20, random: rng).each_slice(7) do |group|
+      number += 1
+      group.each do |entry|
+        id = heat.call(entry, dance, category, number)
+        judges.first(3).each { |j| score.call(id, j, marks.sample(random: rng)) } if number < 20
+      end
+    end
+  end
+end
+couples.sample(12, random: rng).each_with_index do |entry, i|
+  # The last two aren't scheduled yet.
+  id = heat.call(entry, dances.values.sample(random: rng), 'Solo', i < 10 ? (number += 1) : 0)
+  solo = add.call(:solos, heat_id: id, order: i + 1, song: "Tune No. #{i + 1}", artist: 'The Invented Band', combo_dance_id: i == 3 ? dances['Rumba'] : nil)
+  add.call(:formations, solo_id: solo, person_id: rows[:people].find { |p| p[:type] == 'Professional' }[:id], on_floor: i.odd?) if i < 3
+  score.call(id, judges[0], '85', comments: 'Lovely frame') if i < 5
+end
+couples.sample(6, random: rng).each { |entry| heat.call(entry, dances['Tango'], 'Open', 0) }
+# A semi-final of ten, whose best six dance again, and a final of five.
+[[final, 10, 3], [small, 5, 2]].each do |dance, size, length|
+  number += 1
+  heats = couples.each_slice(3).map(&:first).first(size).map { |entry| heat.call(entry, dance, 'Multi', number) }
+  if size > 8
+    judges.first(3).each { |j| (1..length).each { |slot| heats.sample(6, random: rng).each { |id| score.call(id, j, '1', slot) } } }
+    called = heats.sort_by { |id| [-rows[:scores].count { |s| s[:heat_id] == id && s[:slot] }, id] }.first(6)
+  else
+    called = heats
+  end
+  judges.first(3).each { |j| (1..length).each { |slot| called.shuffle(random: rng).each_with_index { |id, i| score.call(id, j, (i + 1).to_s, slot + (size > 8 ? length : 0)) } } }
+end
+[%w[Frame F], %w[Footwork W], %w[Timing T], %w[Posture P]].each_with_index { |(v, a), i| add.call(:feedbacks, value: v, abbr: a, order: i + 1) }
+
+sql = +"PRAGMA foreign_keys = OFF; BEGIN;\n"
+# The seeds' people and dances give way; their ages and levels stay.
+(rows.keys + %i[cat_extensions songs]).uniq.each { |table| sql << "DELETE FROM #{table}#{' WHERE id > 0' if %i[people studios].include?(table)};\n" }
+rows.each do |table, list|
+  list.each { |r| sql << "INSERT INTO #{table} (#{r.keys.map { |k| %("#{k}") }.join(', ')}, created_at, updated_at) VALUES (#{r.values.map(&quote).join(', ')}, #{now}, #{now});\n" }
+end
+sql << <<~SQL
+  UPDATE events SET name = 'Invented Showcase', location = 'Nowhere in Particular', date = '2027-03-05 - 2027-03-06', heat_length = 75, solo_length = 150, max_heat_size = 8, ballrooms = 1,
+    heat_cost = 30, solo_cost = 75, multi_cost = 45, table_size = 8, track_ages = 1, judge_comments = 1, current_heat = 1, email = 'events@example.com';
+  COMMIT;
+  SELECT 'missing: ' || "table" || ' ' || rowid || ' ' || parent FROM pragma_foreign_key_check;
+SQL
+said = sqlite.call(invented, sql)
+abort "2027-invented points at what isn't there:\n#{said.lines.first(5).join}" unless said.empty?
+puts invented, fixtures

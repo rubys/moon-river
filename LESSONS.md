@@ -362,3 +362,6 @@ The rules for placing couples in one dance are now proved with `moon prove`, and
 - `→`, `!`, `&&` and `||` only work inside predicates. Names such as `to` and `end` are Why3's own, and give a syntax error in a file you didn't write. Solvers need a time limit from outside.
 - **A comparison that compared nothing looks much like one that passed.** The first one skipped every event as "old schema", and the area chosen first doesn't show places at all.
 - Worth it for small rules that matter and can be said in a sentence. Not for pages, forms or anything with a database.
+
+**CI (December 2026).** The checks all leaned on real events, which can never leave this machine. An invented event and the data of showcase's own tests turned out to do for nearly all of them: every area agrees on both,
+in three minutes. The differences they found first were in what was made up, not in either app. Real events are still what finds the odd cases, so those stay for before anything goes live.

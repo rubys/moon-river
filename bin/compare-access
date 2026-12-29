@@ -68,7 +68,10 @@ people.each_with_index do |(user, (sites, owns, sisters)), i|
 end
 judge = run.(db, "SELECT id FROM people WHERE type = 'Judge' ORDER BY id LIMIT 1").dig(0, 0)
 heat = run.(db, 'SELECT min(cast(number AS integer)) FROM heats WHERE number > 0 AND number = cast(number AS integer)').dig(0, 0)
-judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/scores/#{judge}/heat/#{heat}"], *%w[post post-feedback update-rank].map { |to| ['POST', "/scores/#{judge}/#{to}"] },
+ranked = run.(db, "SELECT min(id) FROM heats WHERE number = #{heat}").dig(0, 0) if heat
+judging = judge && heat ? [['GET', "/scores/#{judge}/heatlist"], ['GET', "/scores/#{judge}/heat/#{heat}"], *%w[post post-feedback].map { |to| ['POST', "/scores/#{judge}/#{to}"] },
+  # (Without a heat, Rails ranks those that aren't scheduled. The page always names one.)
+  ['POST', "/scores/#{judge}/update-rank?source=#{ranked}&target=#{ranked}"],
   ['GET', "/scores/#{judge}/heats"], ['GET', "/offline/#{judge}/data"], ['POST', "/offline/#{judge}/changes"]] : []
 person, other, staff = [one[0], two[0], 0].map { |studio| run.(db, "SELECT id FROM people WHERE studio_id = #{studio} AND id <> 0 ORDER BY id LIMIT 1").dig(0, 0) }
 abort 'needs people in both studios, and staff' unless person && other && staff
