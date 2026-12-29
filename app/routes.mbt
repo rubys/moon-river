@@ -462,9 +462,24 @@ fn Site::route(
         ("review_solos", Json::string(judge.review_solos))
       })
     }
-    ("GET", ["event", "settings"]) if get("tab") == Some("Prices") =>
-      self.prices_page(page).answer(self)
-    ("PATCH" | "PUT", ["event", _]) => self.save_event(request.params)
+    ("GET", ["event", "summary"]) => self.summary(page).answer(self)
+    ("GET", ["event", "settings"]) =>
+      match get("tab") {
+        Some(tab) if tab != "Clone" =>
+          self.settings_page(page, tab, self.event(), []).answer(self)
+        _ => self.first_settings(page, access).answer(self)
+      }
+    ("GET", ["event", "clone"]) => self.clone_page(page, access).answer(self)
+    ("POST", ["event", "clone"]) =>
+      self.clone_event(page, access, request.params)
+    ("GET", ["event", "ages" | "levels" | "dances" as list]) =>
+      self.list_page(page, list).answer(self)
+    ("POST", ["event", "ages" | "levels" | "dances" as list]) =>
+      self.save_list(page, list, get(list).unwrap_or(""))
+    ("POST", ["heats", "reset_open"]) => self.reset_heats("Closed", "Open")
+    ("POST", ["heats", "reset_closed"]) => self.reset_heats("Open", "Closed")
+    ("POST", ["scores", "reset"]) => self.reset_scores()
+    ("PATCH" | "PUT", ["event", _]) => self.save_event(page, request.params)
     ("GET", ["billables"]) => self.billables_index(page).answer(self)
     ("POST", ["billables"]) =>
       self.billable_save(page, None, request.params.expect("billable"))

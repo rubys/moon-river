@@ -33,6 +33,8 @@ pub(all) struct Site {
   auth : Auth?
   /// All the events, if this knows of them.
   index : @db.Db?
+  /// The event that this one's to be started from, for the request that does it.
+  other : @db.Db?
   /// The maps for the index's pages, by name: what's inside each <svg>.
   maps : Map[String, String]
   /// CAMPFIRE_INVITE_URL: where those who run events can ask.

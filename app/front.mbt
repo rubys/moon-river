@@ -51,31 +51,6 @@ fn Site::around(self : Site) -> Around raise {
 }
 
 ///|
-/// Whether there's another event that this user may copy from.
-fn Site::has_others(self : Site, user : String?) -> Bool raise {
-  guard self.index is Some(index) else { return false }
-  let sites = match user {
-    Some(user) =>
-      match
-        index.value("SELECT sites FROM users WHERE userid = ?", [Text(user)]) {
-        Text(sites) => Some(sites.split(",").map(s => s.to_owned()).to_array())
-        _ => Some([])
-      }
-    // Nobody's asked who they are.
-    None => None
-  }
-  events_in(index)
-  .iter()
-  .any(e => {
-    e.path.replace_all(old="/", new="-") != self.name &&
-    (match sites {
-      Some(sites) => sites.contains(e.place.name)
-      None => true
-    })
-  })
-}
-
-///|
 fn Site::front(self : Site, page : Page, access : Access) -> Page raise {
   let event = self.event()
   let of = type_ => {
@@ -118,7 +93,7 @@ fn Site::front(self : Site, page : Page, access : Access) -> Page raise {
       djs,
       emcees,
       backnums: event.backnums,
-      cloneable: empty && !demo && self.has_others(access.user),
+      cloneable: empty && !self.others(access.user).is_empty(),
       around: self.around(),
       campfire: if access.user is Some(_) && !demo {
         self.campfire

@@ -1,0 +1,12 @@
+<%! settings_errors(form : @web.Form) %>
+<% if !form.errors.is_empty() { %>
+<div id="error_explanation" class="bg-red-50 text-red-500 px-3 py-2 font-medium rounded-lg mt-3">
+  <h2><%= form.errors.length() %> <%= if form.errors.length() == 1 { "error" } else { "errors" } %> prohibited these settings from being saved:</h2>
+
+  <ul>
+    <% for e in form.errors { %>
+      <li><%= e.full() %></li>
+    <% } %>
+  </ul>
+</div>
+<% } %>

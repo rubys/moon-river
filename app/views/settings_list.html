@@ -1,0 +1,38 @@
+<%! settings_list(site : Site, page : Page, name : String, text : String) %>
+<div class="mx-auto w-full">
+<%= notice(page) %>
+<h1 class="font-bold text-4xl pb-5 text-center"><%= @web.humanize(name) %></h1>
+
+<div data-controller="info-box">
+  <div class="info-button">ⓘ</div>
+  <ul class="info-box" style="display: block;">
+  <% if name == "ages" { %>
+  <li>Format of each line is age category name, then a colon, then the description of the category.
+  <li><strong>Example:</strong> <code>A1: Ages 18-35</code> or <code>Senior: Ages 50+</code>
+  <% } else if name == "levels" { %>
+  <li>List of levels.  Order is from least experienced to most advanced.</li>
+  <% } else { %>
+  <li>List of dances.  Order controls heat order, but can be changed later.</li>
+  <% } %>
+  <% if name == "dances" { %>
+  <li><span class="text-red-600 font-bold">Taking a dance off the list removes its heats too.</span>  A dance whose name is changed here is
+  a new one, without the old one's heats.  To change a name, or to change multi-dances, go to the <a href="../dances/" class="text-blue-800 underline">dances</a> page.</li>
+  <% } else { %>
+  <li>Lines can be added anywhere, and moved: everyone keeps the <%= if name == "ages" { "age" } else { "level" } %> they have.  Changing a line where it is
+  changes its name for everyone who has it.  One that someone has can't be taken off.</li>
+  <% } %>
+  </ul>
+</div>
+
+<form class="contents" action="<%= site.root %>/event/<%= name %>" accept-charset="UTF-8" method="post">
+
+<textarea rows="<%= text.split("\n").count() + 1 %>" class="<%= @web.FIELD %>" name="<%= name %>" id="<%= name %>">
+<%= text %></textarea>
+
+<div class="mx-auto w-full mt-4 text-center">
+  <input type="submit" name="commit" value="Save" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" data-disable-with="Save">
+  <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.settings_path("Advanced") %>">Back to Settings</a>
+</div>
+
+</form>
+</div>

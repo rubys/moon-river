@@ -1,0 +1,120 @@
+<%! summary_page(site : Site, s : Summary) %>
+<div class="mx-auto">
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+    <li>This summary provides a comprehensive overview of all participants, packages, and heats for your event.
+    <li><strong>People section</strong>: Click any type or role to filter the people list. Shows total counts by type (Professional, Student, Guest, Judge, etc.) and role (Leader, Follower).
+    <li><strong>Packages</strong>: View registration package distribution. Click package name to see who has that package.
+    <li><strong>Options</strong>: Track optional add-ons (meals, social events, etc.). Click to see participant list.
+    <li><strong>Students by level/age</strong>: Quick filtering by dance level (Newcomer, Bronze, Silver, etc.) or age category.
+    <li><strong>Heats by Studio</strong>: Shows total heat count for each participating studio.
+    <li><strong>See also section</strong>: Direct links to reports and score pages organized by different groupings.
+    <li>Score pages show live results during the event and final scores afterward.
+  </ul>
+</div>
+
+<h1 class="font-bold text-center text-4xl mb-6">Event Summary</h1>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+  <div>
+    <h2 class="font-bold text-2xl mb-4">People</h2>
+    <ul class="list-disc list-inside">
+      <% for people in s.people { %>
+        <li><a href="<%= people.0.path %>"><%= people.0.name %></a>: <%= people.0.count %></li>
+        <% if people.0.name is ("Professional" | "Student") { %>
+        <ul class="ml-4 list-disc list-inside">
+          <% for row in people.1 { %>
+            <li><a href="<%= row.path %>"><%= row.name %></a>: <%= row.count %></li>
+          <% } %>
+        </ul>
+        <% } %>
+      <% } %>
+    </ul>
+
+    <% if !s.packages.is_empty() { %>
+    <h2 class="font-bold text-2xl mt-6 mb-4">Packages</h2>
+    <ul class="list-disc list-inside">
+      <% for packages in s.packages { %>
+        <li><%= packages.0 %>
+        <ul class="ml-4 list-disc list-inside">
+        <% for row in packages.1 { %>
+          <li><a href="<%= row.path %>"><%= row.name %></a>: <%= row.count %></li>
+        <% } %>
+        </ul>
+      <% } %>
+    </ul>
+    <% } %>
+
+    <% if !s.options.is_empty() { %>
+    <h2 class="font-bold text-2xl mt-6 mb-4">Options</h2>
+    <ul class="list-disc list-inside">
+      <% for row in s.options { %>
+        <li><a href="<%= row.path %>"><%= row.name %></a>: <%= row.count %></li>
+      <% } %>
+    </ul>
+    <% } %>
+
+    <% if s.questions { %>
+    <div class="mt-6">
+      <a class="btn-pale-blue" href="<%= site.root %>/answers">View Question Answers</a>
+    </div>
+    <% } %>
+  </div>
+
+  <div>
+    <% if !s.levels.is_empty() { %>
+    <h2 class="font-bold text-2xl mb-4">Students, by level</h2>
+    <ul class="list-disc list-inside">
+      <% for row in s.levels { %>
+        <li><a href="<%= row.path %>"><%= row.name %></a>: <%= row.count %></li>
+      <% } %>
+    </ul>
+
+    <% if s.track_ages { %>
+    <h2 class="font-bold text-2xl mt-6 mb-4">Students, by age</h2>
+    <ul class="list-disc list-inside">
+      <% for row in s.ages { %>
+        <li><a href="<%= row.path %>"><%= row.name %></a>: <%= row.count %></li>
+      <% } %>
+    </ul>
+    <% } %>
+    <% } %>
+  </div>
+
+  <div>
+    <h2 class="font-bold text-2xl mb-4">Heats, by Studio</h2>
+    <ul class="list-disc list-inside">
+      <% for studio in s.studios { %>
+        <li><%= studio.0 %>: <%= studio.1 %></li>
+      <% } %>
+    </ul>
+  </div>
+</div>
+
+<h2 class="font-bold text-2xl my-4">See also:</h2>
+
+<div class="grid grid-cols-3 gap-1">
+<a class="btn-pale-green" href="<%= site.root %>/people/couples">Couples</a>
+<a class="btn-pale-green" href="<%= site.root %>/people/professionals">Professionals</a>
+<a class="btn-pale-green" href="<%= site.root %>/people/guests">Guests</a>
+
+<a class="btn-pale-blue" href="<%= site.root %>/dances">Dances</a>
+<a class="btn-pale-blue" href="<%= site.root %>/categories">Categories</a>
+<a class="btn-pale-green" href="<%= site.root %>/scores/by-studio">Scores by studio</a>
+
+<a class="btn-pale-green" href="<%= site.root %>/scores/by-level">Scores by level</a>
+<% if s.track_ages { %>
+<a class="btn-pale-green" href="<%= site.root %>/scores/by-age">Scores by age</a>
+<% } %>
+<a class="btn-pale-green" href="<%= site.root %>/scores/instructor">Instructor Scores</a>
+<% if s.multis { %>
+<a class="btn-pale-green" href="<%= site.root %>/scores/multis">Multi Scores</a>
+<% } %>
+<% if s.pro_heats { %>
+<a class="btn-pale-green" href="<%= site.root %>/scores/pros">Pro Scores</a>
+<% } %>
+</div>
+
+</div>

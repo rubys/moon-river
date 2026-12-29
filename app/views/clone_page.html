@@ -1,0 +1,10 @@
+<%! clone_page(site : Site, page : Page, others : Array[String]) %>
+<div class="mx-auto md:w-2/3 w-full">
+
+<%= notice(page) %>
+<p class="text-red-600 text-xl"><strong>Warning</strong>: cloning data from another database will
+overwrite data you may have already entered in this database.</p>
+
+<%= clone_form(site, others, false) %>
+
+</div>

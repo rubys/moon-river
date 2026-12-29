@@ -16,7 +16,7 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
 | Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, the form for a heat, and who's over the limits | ported, compared with Rails and tried in a browser. The lists to print, not yet |
-| Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser. The settings' other tabs, not yet: Navigator should send those to Rails |
+| Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser |
 | Tables, the event's and each option's: seating everybody, arranging and renumbering, one table's form, moving people, the lists by table and by studio, the public list and its QR code | ported, compared with Rails and tried in a browser |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
 | Who may see what | ported for those routes, compared with Rails |
@@ -33,7 +33,9 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | Judges' recordings, and the page where a student hears them | ported, compared with Rails for every live event and tried in a browser with a made-up microphone |
 | The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
-| An event's front page | ported, compared with Rails and tried in a browser. Summary, and Settings but for prices, are still Rails' |
+| An event's front page | ported, compared with Rails and tried in a browser |
+| Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser. Not yet: the score pages that Summary links to, and the editor of feedback buttons that Advanced does |
+| Starting an event from another (Clone) | ported, compared with Rails and tried in a browser |
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
 | Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
 
@@ -108,7 +110,18 @@ These are meant, and allowed for in the comparison.
   two categories with one name. Rails says that it did, and didn't.
 - Prices can be saved for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
 - A package is given to people who aren't valid for some other reason, such as a student without a level. Rails counts them, and doesn't.
-- Only the prices and the settings on the agenda's page are saved here, of all the event's settings. A request with any other setting in it is answered 404, for Rails to answer.
+- Summary counts someone once for each option. Rails counts them twice if it's in their package and also written down for them, with their table.
+- Ages and levels can have lines added, taken out or moved, and people and entries keep the ones they have. Rails goes by line number: a line added at the top moves everyone, and saving ages can give everybody the same one.
+  One that someone has can't be taken out. Rails can't take out the last where they're numbered from 0, as some events' are.
+- Saving the list of dances leaves multi-dances alone. They aren't in the list, so Rails removes them all, with their heats. A dance with a comma or two spaces in its name stays whole. Rails makes several of it, and its heats go.
+- Partnerless entries can be allowed in an event that has a Nobody of its own. Rails refused for two of the five live events that do.
+- Saving a setting works for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
+- The Staff tab and Advanced don't have Rails' slips in their HTML: a list closed as something else, and a stray `>`.
+- Clone, compared with Rails':
+  - It only offers events that the user may use, from the index, and refuses any other. Rails takes any name, and for one that isn't there removes what's here and copies nothing.
+  - People are only copied along with their studios and levels, and it says so. The agenda and dances can be copied without them.
+  - Pairs of studios, and the level that solos start with, are copied. Rails forgets them. People who sat at a table, or whom someone else pays for, don't stop it. Of two people whose names only differ in their spaces, Rails leaves one out without a word (two live events).
+  - It's all or nothing.
 - How many a table seats can be saved for an event whose counter has an old kind of file (one live event), as its prices can.
 - An amount of $100,000 or more keeps its cents.
 - A package's or option's own page isn't here, nor a payment's. Nothing links to them.

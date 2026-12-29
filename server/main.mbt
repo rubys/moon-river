@@ -153,6 +153,7 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
     started: @env.now().to_string(),
     offline: false,
     index: None,
+    other: None,
     maps: {},
     campfire: env("CAMPFIRE_INVITE_URL"),
   }
@@ -511,7 +512,7 @@ async fn main {
       for name, value in request.headers {
         headers[name.to_string().to_lower()] = value
       }
-      let answer = answer(site, logins, request, path, headers, body)
+      let answer = answer(site, sites, logins, request, path, headers, body)
       // Such as a picture that was never copied to this machine.
       let missing = answer.response.file is Some(file) && !@fs.exists(file)
       let answer = if missing {
@@ -605,6 +606,7 @@ async fn main {
 ///|
 async fn answer(
   site : @app.Site,
+  sites : Sites,
   logins : Logins,
   request : @http.Request,
   path : String,
@@ -653,5 +655,49 @@ async fn answer(
     @web.BadRequest(what) =>
       return plain(@web.Response::text("Bad request: \{what}", status=400))
   }
-  site.handle(request, { user, here: from_here(headers), })
+  let access : @app.Access = { user, here: from_here(headers), }
+  // The one request that reads two events.
+  if request.meth == "POST" &&
+    path.has_suffix("/event/clone") &&
+    site.index is Some(index) &&
+    request.params.get("source") is Some(source) &&
+    source != site.name &&
+    @app.events_in(index)
+    .iter()
+    .find_first(e => e.path.replace_all(old="/", new="-") == source)
+    is Some(event) {
+    let (other, done) = sites.other(event.path, source)
+    defer done()
+    return { ..site, other, }.handle(request, access)
+  }
+  site.handle(request, access)
+}
+
+///|
+/// Another event's database, if it's there, and what to call when done with it.
+async fn Sites::other(
+  self : Sites,
+  path : String,
+  name : String,
+) -> (@db.Db?, () -> Unit) {
+  match self {
+    One(_) => {
+      let file = "\{env("RAILS_DB_VOLUME").unwrap_or("db")}/\{name}.sqlite3"
+      if !@fs.exists(file) {
+        return (None, () => ())
+      }
+      let db = @native.open(file)
+      (Some(db), () => db.sql.close())
+    }
+    Many(events) => {
+      let event = events.enter(path) catch {
+        e if @async.is_being_cancelled() => raise e
+        e => {
+          say("\{path} not opened: \{e}")
+          return (None, () => ())
+        }
+      }
+      (Some(event.site.db), () => event.done())
+    }
+  }
 }

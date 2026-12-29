@@ -376,3 +376,12 @@ One program served all 547 events in the index, each from a copy made when it wa
 - Four mistakes were put in on purpose: another event's database, another's owner, two copies at once, and closing one that's in use. The first test missed the last, since every request was over too soon. It took
   a form sent in two halves.
 - Not shown: many people at once, live updates, or moving an event. What's saved is in the copy only.
+
+## Summary, Settings and Clone (December 2026)
+
+- **Saving a form as it is found what comparing with Rails couldn't.** Both apps removed heats when the list of dances was saved untouched, for dances with a comma or two spaces in their names (three of 47 events in the
+  sample). Showcase does it too, so comparing the two says nothing.
+- Going by line number, as Rails does for ages and levels, is right until a line is added. Then everyone's level is wrong, and nothing says so.
+- Every live event was needed: the only one with gaps in how its levels are numbered isn't in the sample, nor are the two where Rails refuses partnerless entries.
+- Some comparisons, and once a browser test, failed only because macOS had no address left for a connection (`EADDRNOTAVAIL`), though few were open. `bin/compare` now waits and tries again. For a browser test, look for that before
+  looking for a mistake, and don't run other comparisons beside it.

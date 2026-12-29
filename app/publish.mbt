@@ -102,30 +102,6 @@ fn Site::qrcode(self : Site, page : Page) -> Page raise {
 }
 
 ///|
-/// How the public pages look, which the Publish page saves as soon as it's changed.
-fn Site::save_public_pages(self : Site, form : @web.Fields) -> Answer raise {
-  let was = self.event()
-  let flag = (name, was) => form.text(name).map(v => v == "1").unwrap_or(was)
-  ignore(
-    @rows.update(
-      self.db,
-      was,
-      put_right({
-        ..was,
-        font_family: form.text("font_family").unwrap_or(was.font_family),
-        font_size: form.text("font_size").unwrap_or(was.font_size),
-        include_times: flag("include_times", was.include_times),
-        print_studio_heats: flag("print_studio_heats", was.print_studio_heats),
-      }),
-    ),
-  )
-  self.redirect(
-    "\{self.root}/event/settings",
-    notice="Event was successfully updated.",
-  )
-}
-
-///|
 /// What was once only a web page for Chrome to print is only printed here: the page's address goes to the PDF.
 fn Site::to_pdf(
   self : Site,

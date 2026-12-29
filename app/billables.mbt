@@ -122,23 +122,6 @@ fn change_prices(was : @rows.Event, form : @web.Fields) -> @rows.Event {
 }
 
 ///|
-/// Saves the event's prices. The other settings are still showcase's.
-fn Site::save_prices(self : Site, form : @web.Fields) -> Answer raise {
-  let ours = [
-    "package_required", "student_package_description", "payment_due", "proam_studio_invoice",
-    "heat_cost", "solo_cost", "multi_cost", "pro_heat_cost", "pro_solo_cost", "pro_multi_cost",
-    "studio_formation_cost",
-  ]
-  guard form.text("heat_cost") is Some(_) &&
-    form.keys().iter().all(k => ours.contains(k)) else {
-    raise NotFound
-  }
-  let was = self.event()
-  ignore(@rows.update(self.db, was, put_right(change_prices(was, form))))
-  self.redirect(self.prices_path(), notice="Event was successfully updated.")
-}
-
-///|
 /// A question in an option's form. `at`: what the form calls it.
 priv struct QuestionForm {
   form : @web.Form

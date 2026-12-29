@@ -1,0 +1,115 @@
+<%! settings_judging(site : Site, page : Page, s : Settings) %>
+<% let form = s.form %><% let event = s.event %>
+<%# With both in one heat, they're scored alike. %>
+<% let combined = event.heat_range_cat == Some(1) %><% let closed = if combined { "=" } else { event.closed_scoring } %>
+<div class="mx-auto md:w-2/3 w-full" data-controller="anchored">
+
+<%= notice(page) %>
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>While national events tend to have predefined set of rules, local and regional events may vary widely in how they are run.
+    Use this page to customize your event's scoring system.
+  <li><strong>Scoring systems comparison:</strong>
+    <ul class="ml-4 list-disc">
+      <li><strong>1/2/3/F</strong>: Placement scoring (1st, 2nd, 3rd, 4th/Finalist). Common for competitive heats.</li>
+      <li><strong>GH/G/S/B</strong>: Letter grades (Great Honor, Great, Satisfactory, Bronze). Common for showcase/pro-am events.</li>
+      <li><strong>Number (85, 95, ...)</strong>: Numeric scores 0-100. Provides granular feedback.</li>
+      <li><strong>Feedback</strong>: Qualitative feedback buttons (Needs Work On / Great Job With). For developmental events.</li>
+      <li><strong>Number + Feedback</strong>: Combines 1-5 scoring with feedback buttons.  Available for open and closed heats independently, so you can place open heats 1/2/3/F while giving closed heats a 1-5 score with feedback.</li>
+      <li><strong>GH/G/S/B + Feedback</strong>: Combines letter grades with feedback buttons.</li>
+    </ul>
+  <li><strong>Solo scoring</strong>: Choose between single number (0-100) or 4-part scoring (Technique, Execution, Poise, Showmanship).
+  <li><strong>Multi scoring</strong>: For multi-dance competitions (All Arounds, Triple Threats, etc.).
+  <li>Detailed descriptions of these options can be found in the <a href="<%= DOCS %>tasks/Settings" class="text-blue-800 underline">documentation</a>.</li>
+  </ul>
+</div>
+
+<h1 class="font-bold text-4xl mb-6" id="options">Scoring</h1>
+
+<%= form.open(action=site.event_path(event), class=None, patch=true) %>
+
+  <%= settings_errors(form) %>
+
+  <% if event.include_closed || event.include_open { %>
+  <div class="my-5">
+  <%= form.label(if event.include_open { "open_scoring" } else { "closed_scoring" }) %>
+  <ul class="ml-6">
+  <li class="my-2"><%= form.radio_button("open_scoring", "1", checked=event.open_scoring == "1") %> 1/2/3/F
+  <li class="my-2"><%= form.radio_button("open_scoring", "G", checked=event.open_scoring == "G") %> GH/G/S/B
+  <li class="my-2"><%= form.radio_button("open_scoring", "#", checked=event.open_scoring == "#") %> Number (85, 95, ...)
+  <li class="my-2"><%= form.radio_button("open_scoring", "+", checked=event.open_scoring == "+") %> Feedback (Needs Work On / Great Job With)
+  <li class="my-2"><%= form.radio_button("open_scoring", "&", checked=event.open_scoring == "&") %> Number (1-5) <b>and</b> Feedback
+  <li class="my-2"><%= form.radio_button("open_scoring", "@", checked=event.open_scoring == "@") %> GH/G/S/B <b>and</b> Feedback
+  <li class="my-2"><%= form.radio_button("open_scoring", "0", checked=event.open_scoring == "0") %> None
+  </ul>
+  </div>
+  <% } %>
+
+  <% if event.include_closed && event.include_open { %>
+  <% if combined { %>
+  <div class="my-5 bg-slate-300 opacity-50 cursor-not-allowed" title="open and closed are combined">
+  <% } else { %>
+  <div class="my-5">
+  <% } %>
+  <%= form.label("closed_scoring") %>
+  <ul class="ml-6">
+  <li class="my-2"><%= form.radio_button("closed_scoring", "1", checked=closed == "1", disabled=combined) %> 1/2/3/F
+  <li class="my-2"><%= form.radio_button("closed_scoring", "G", checked=closed == "G", disabled=combined) %> GH/G/S/B
+  <li class="my-2"><%= form.radio_button("closed_scoring", "#", checked=closed == "#", disabled=combined) %> Number (85, 95, ...)
+  <li class="my-2"><%= form.radio_button("closed_scoring", "&", checked=closed == "&", disabled=combined) %> Number (1-5) <b>and</b> Feedback
+  <li class="my-2"><%= form.radio_button("closed_scoring", "=", checked=closed == "=", disabled=combined) %> Same as Open
+  </ul>
+  </div>
+  <% } %>
+
+  <div class="my-5">
+  <%= form.label("solo_scoring") %>
+  <ul class="ml-6">
+  <li class="my-2"><%= form.radio_button("solo_scoring", "1", checked=event.solo_scoring == "1") %> One number (0-100)
+  <li class="my-2"><%= form.radio_button("solo_scoring", "4", checked=event.solo_scoring == "4") %> Technique, Execution, Poise, Showmanship (each 0-25)
+  </ul>
+  </div>
+
+  <div class="my-5">
+  <%= form.label("multi_scoring") %>
+  <ul class="ml-6">
+  <li class="my-2"><%= form.radio_button("multi_scoring", "1", checked=event.multi_scoring == "1") %> 1/2/3/F
+  <li class="my-2"><%= form.radio_button("multi_scoring", "G", checked=event.multi_scoring == "G") %> GH/G/S/B
+  <li class="my-2"><%= form.radio_button("multi_scoring", "#", checked=event.multi_scoring == "#") %> Number (85, 95, ...)
+  </ul>
+  </div>
+
+  <div class="my-5 flex items-center">
+    <%= form.check_box("judge_comments", checked=event.judge_comments, class="entry-count h-10") %>
+    <%= form.label("judge_comments", text="Enable judge comments?") %>
+  </div>
+
+  <div class="my-5 flex items-center">
+    <%= form.check_box("judge_recordings", checked=event.judge_recordings, class="entry-count h-10") %>
+    <%= form.label("judge_recordings", text="Enable judge recordings? - Experimental") %>
+  </div>
+
+  <div class="my-5 flex items-center">
+    <%= form.check_box("assign_judges", checked=event.assign_judges == 1, class="entry-count h-10") %>
+    <%= form.label("agenda_based_entries", text="Assign judges couples to evaluate?") %>
+  </div>
+
+  <div class="my-5 flex items-center">
+    <%= form.check_box("student_judge_assignments", checked=event.student_judge_assignments, class="entry-count h-10") %>
+    <%= form.label("student_judge_assignments", text="Enable student judge assignments by category?") %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("finalist", text="Finalist indicator") %>
+    <%= form.text_field("finalist", Some(event.finalist)) %>
+  </div>
+
+  <div class="inline">
+    <button name="tab" type="submit" value="Judging" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer">Save</button>
+  </div>
+
+</form>
+
+</div>

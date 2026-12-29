@@ -52,6 +52,12 @@ KINDS = {
   # Put right: how closed heats are scored, if there are no open ones.
   'prices' => [->(_, _) { '/event/settings?tab=Prices' }, '#billable-form', "SELECT id, 0 FROM events WHERE include_open OR NOT include_closed OR closed_scoring = '='"],
   'ages' => [->(_, _) { '/event/settings?tab=Prices' }, '#age-discounts', 'SELECT id, 0 FROM events WHERE track_ages AND EXISTS (SELECT 1 FROM age_costs)'],
+  # Put right: as for prices, and how far heats may mix ages, or open and closed, for an event without them.
+  **%w[Description Options Judging Heats Advanced].to_h { |tab| [tab == 'Heats' ? 'heat-settings' : tab.downcase, [->(_, _) { "/event/settings?tab=#{tab}" }, 'form[action*="/event/"]:has([name^="event["])', tab == 'Heats' ? 'SELECT id, 0 FROM events WHERE (track_ages OR heat_range_age IS (SELECT count(*) - 1 FROM ages)) AND (include_open AND include_closed OR heat_range_cat IS 0) AND (include_open OR NOT include_closed OR closed_scoring = \'=\')' :
+    "SELECT id, 0 FROM events WHERE include_open OR NOT include_closed OR closed_scoring = '='"]] },
+  # Put right: two ages or levels with one name can't be saved, and spaces around names go.
+  'lists' => [->(_, list) { "/event/#{list}" }, 'form.contents',
+    "SELECT 1, 'ages' WHERE NOT EXISTS (SELECT 1 FROM ages GROUP BY category HAVING count(*) > 1) UNION SELECT 2, 'levels' WHERE NOT EXISTS (SELECT 1 FROM levels GROUP BY name HAVING count(*) > 1) UNION SELECT 3, 'dances'"],
   # As the agenda opens it. Put right: as for entries, and a judge for those without one.
   'heats' => [->(id, _) { "/heats/#{id}/edit?return_to=/heats" }, '#heat-form',
     "SELECT h.id, 0 FROM heats h JOIN entries ON entries.id = entry_id WHERE h.category <> 'Solo' AND h.id % 5 = 0 AND NOT (#{PUT_RIGHT}) AND NOT (SELECT assign_judges <> 0 AND EXISTS (SELECT 1 FROM scores WHERE value IS NULL) AND EXISTS (SELECT 1 FROM heats n WHERE n.number > 0 AND n.category <> 'Solo' AND n.id NOT IN (SELECT heat_id FROM scores WHERE heat_id IS NOT NULL)) FROM events)"],
@@ -70,7 +76,7 @@ def rows(db, query) = IO.popen(['sqlite3', '-readonly', '-json', db, query], err
 # (No song is the same as a blank one, and so on. Not routines is the same as not saying. A price the event doesn't have is the same as 0.)
 def everything(db)
   rows(db, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").flat_map do |t|
-    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at').tap { |x| %w[song artist day time split].each { |c| x[c] = x[c].to_s if x.key?(c) }; (x.keys.grep(/_cost$/).each { |c| x[c] = x[c].to_f }; %w[payment_due student_package_description].each { |c| x[c] = x[c].to_s.gsub("\r\n", "\n") }) if t['name'] == 'events'; x['routines'] = x['routines'].to_i if x.key?('routines') }] }
+    rows(db, "SELECT rowid AS row_, * FROM \"#{t['name']}\"").map { |r| [[t['name'], r['row_']], r.except('updated_at').tap { |x| %w[song artist day time split].each { |c| x[c] = x[c].to_s if x.key?(c) }; (x.keys.grep(/_cost$/).each { |c| x[c] = x[c].to_f }; x['date'] = x['date'].to_s.sub(/\A(\S+) - \1\z/, '\1'); x['counter_color'] = x['counter_color'].to_s.downcase; %w[payment_due student_package_description theme].each { |c| x[c] = x[c].to_s.gsub("\r\n", "\n") }) if t['name'] == 'events'; x['routines'] = x['routines'].to_i if x.key?('routines') }] }
   end.to_h
 end
 

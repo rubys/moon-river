@@ -74,6 +74,7 @@ pub fn Setup::site(
     new_key: () => "",
     auth: None,
     index: None,
+    other: None,
     maps: {},
     campfire: None,
     started: "",

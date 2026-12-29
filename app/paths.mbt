@@ -457,3 +457,14 @@ fn Site::edit_item_path(self : Site, item : Item) -> String {
     None => self.category_path(item.category.id)
   }
 }
+
+///|
+/// One of the pages of the event's settings.
+fn Site::settings_path(self : Site, tab : String) -> String {
+  "\{self.root}/event/settings?tab=\{@web.percent(tab)}"
+}
+
+///|
+fn Site::event_path(self : Site, event : @rows.Event) -> String {
+  "\{self.root}/event/\{event.id}"
+}

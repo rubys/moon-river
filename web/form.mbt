@@ -112,7 +112,8 @@ pub fn Form::label(
 }
 
 ///|
-const FIELD = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full"
+/// How a field looks.
+pub const FIELD = "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full"
 
 ///|
 pub fn Form::text_field(
@@ -241,6 +242,7 @@ pub fn Form::radio_button(
   value : String,
   checked~ : Bool,
   class? : String,
+  disabled~ : Bool = false,
 ) -> Html {
   // Its id ends with its value: spaces and dots as _, and only what's a letter in some language,
   // a digit, - or _ besides.
@@ -253,6 +255,7 @@ pub fn Form::radio_button(
   )
   tag("input", [
     flag("checked", checked),
+    flag("disabled", disabled),
     ("class", class),
     ("type", Some("radio")),
     ("value", Some(value)),

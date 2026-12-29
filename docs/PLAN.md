@@ -9,7 +9,7 @@
 6. **The index**: locations, users, events and hosts. It includes moving events between hosts, and every host knowing where each event is.
    - First, a model in Quint of moving an event: nothing saved may be lost, and no event may be open for changes in two places.
    - Then the pages, compared with showcase where it has them. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
-   - Also what's left of an event: its other settings, some JSON pages, emailing invoices, waking the print server.
+   - Also what's left of an event: score pages by studio, level, age and instructor, the editor of feedback buttons, some JSON pages, emailing invoices, waking the print server.
 7. **Checks of its own**, as comparing with showcase will say less once pages change:
 
    | Part | Method |

@@ -63,6 +63,7 @@ class Area
   def ids(query) = sql(query).map { |r| r[0].to_i }
   # `mask`: [pattern, replacement]s for what's meant to be written differently.
   # `unordered`: a pattern whose second group is a list of names that Rails has in no set order.
+  # `ties`: a pattern whose second group is a list by count, the most first, that Rails has in no set order where counts are the same.
   # `by`: the headings of the columns that its last table is sorted by, if rows can be the same in those.
   # `keep`: this read saves something, such as the ranks a final deals out.
   def get(path, **more) = requests << { meth: 'GET', path: path, **more }
@@ -70,6 +71,23 @@ class Area
   def run(file) = instance_eval(File.read(file), file)
   # Anything else.
   def ask(**request) = @requests << request
+  # Another event, for this one to be started from: a copy of the next database in the list, in the index as one of 1999. Changed first by `query`, whose text has no semicolons in it.
+  def other(query)
+    name = "of-#{File.basename(db, '.sqlite3')}"
+    key = nil
+    %w[rails mine].each do |side|
+      dir = File.join(File.dirname(db), '..', side)
+      key = IO.popen(['sqlite3', File.join(dir, 'index.sqlite3'), "INSERT INTO showcases (year, key, name, date, \"order\", location_id, created_at, updated_at) SELECT 1999, '#{name}', 'Before', '1999-01-01', 0, min(id), 0, 0 FROM locations; SELECT key FROM locations WHERE id = (SELECT min(id) FROM locations)"], &:read).strip
+      file = File.join(dir, "1999-#{key}-#{name}.sqlite3")
+      system('sqlite3', '-readonly', self.class.originals[(self.class.originals.index { |o| File.basename(o) == File.basename(db) } + 1) % self.class.originals.length], ".backup '#{file}'", exception: true)
+      # (An older event may lack a column.)
+      query.split(';').each { |q| IO.popen(['sqlite3', file, "PRAGMA foreign_keys = OFF; #{q}"], err: %i[child out], &:read).then { |said| abort "#{file}: #{said}" unless $?.success? || said.include?('no such column') } }
+    end
+    "1999-#{key}-#{name}"
+  end
+  class << self
+    attr_accessor :originals
+  end
   # Changes the copies of the event before anything is asked, for what no event has yet.
   # (An old schema may not have the column. Those aren't compared.)
   def prepare(query)
@@ -99,7 +117,9 @@ work = Dir.mktmpdir("#{kind}-", out)
 %w[rails mine].each { |side| FileUtils.mkdir_p(File.join(work, side)) }
 # Both know of the other events, which an empty one can be copied from.
 %w[rails mine].each { |side| FileUtils.cp(File.join(SHOWCASE, 'db/index.sqlite3'), File.join(work, side)) }
-runs = databases.reject { |d| File.basename(d) == 'index.sqlite3' }.map do |original|
+databases.reject! { |d| File.basename(d) == 'index.sqlite3' }
+Area.originals = databases
+runs = databases.map do |original|
   name = File.basename(original, '.sqlite3')
   rails, mine = %w[rails mine].map { |side| File.join(work, side, "#{name}.sqlite3") }
   # SQLite's own copy, so one that's open in Rails is copied whole.
@@ -183,8 +203,20 @@ def tables(db, before, ids: true)
   end
 end
 
+# With several of these at once, macOS sometimes has no address left for a while. Waits for one: for something that's safe to do again.
+def patiently
+  tries = 0
+  begin
+    yield
+  rescue Errno::EADDRNOTAVAIL
+    raise if (tries += 1) > 300
+    sleep 0.2
+    retry
+  end
+end
+
 def free_port
-  s = TCPServer.new('127.0.0.1', 0)
+  s = patiently { TCPServer.new('127.0.0.1', 0) }
   s.addr[1].tap { s.close }
 end
 
@@ -197,7 +229,7 @@ check = lambda do |run|
   requests = JSON.parse(File.read(run[:requests]))
   locale = answers.filter_map { |a| a['body'][/data-locale="([^"]+)"/, 1] }.first.to_s.tr('-', '_')
   port = free_port
-  sink = TCPServer.new('127.0.0.1', 0) # stands in for Navigator's /_broadcast
+  sink = patiently { TCPServer.new('127.0.0.1', 0) } # stands in for Navigator's /_broadcast
   sent = Queue.new
   listener = Thread.new do
     while (c = sink.accept)
@@ -233,7 +265,9 @@ check = lambda do |run|
   end
   problems = []
   begin
-    Net::HTTP.start('127.0.0.1', asked, read_timeout: 30) do |http|
+    # (Nothing's been asked yet.)
+    http = patiently { Net::HTTP.start('127.0.0.1', asked, read_timeout: 30) }
+    begin
       requests.zip(answers).each_with_index do |(q, rails), i|
         r = Net::HTTPGenericRequest.new(q['meth'], !q['body'].nil?, true, q['path'], 'Host' => 'showcase.test')
         r['Cookie'] = "moon_river_notice=#{URI.encode_uri_component(q['notice'])}" if q['notice']
@@ -281,7 +315,7 @@ check = lambda do |run|
           note.('data', theirs, mine) if theirs != mine
           next
         end
-        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
+        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['ties'] ? b.sub(Regexp.new(q['ties'])) { $1 + $2.scan(%r{<li>(.*?)</li>}m).flatten.sort_by { |l| [-l[/\d+\z/].to_i, l] }.map { |l| "<li>#{l}</li>" }.join + '</ul>' } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
         note.('page', theirs, mine) if theirs != mine
       end
     end

@@ -1,0 +1,113 @@
+<%! settings_heats(site : Site, page : Page, s : Settings) %>
+<% let form = s.form %><% let event = s.event %>
+<% let per = if event.heat_range_cat == Some(1) { "" } else { " per category" } %>
+<div class="mx-auto md:w-2/3 w-full" data-controller="anchored">
+
+<%= notice(page) %>
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+    <li>Number of heats is largely controlled by the number of entries and number of instructors, but you
+    can set some limits on who can be on the floor at the same time which may increase the number of heats.</li>
+    <li>Setting a limit on the number of entries per dance<%= per %> can also keep the number of heats down. The limit applies to all dances, but can be adjusted for each dance individually.</li>
+    <li>With the sliders all the way to the left:
+    <ul class="ml-4 list-disc list-outside">
+    <li>Full Bronze students can only be on the floor
+    with other Full Bronze students.
+    <% if event.track_ages { %>
+    <li>People in age category B1 can only
+    be on the floor with others in the same age category.
+    <% } %>
+    <li>Open and Closed heats in the same agenda item cannot be on the floor at the same time.
+    </ul>
+    </li>
+    <li>
+    With the sliders all the way to the right:
+    <ul class="ml-4 list-disc list-outside">
+    <li>Newcomers can be on the dance floor at the
+    same time as Full Gold students.
+    <% if event.track_ages { %>
+    <li>People in any age category can be on the floor at the same time.
+    <% } %>
+    <li>Open and Closed heats in the same agenda item can be on the floor at the same time.
+    </ul>
+    </li>
+    <li><strong>Counter settings</strong> control the projected <a href="../../docs/tasks/Counter" class="text-blue-800 underline">counter</a> display: optional background art (image or video) and the text color.</li>
+    <li>The <strong>current heat number</strong> drives the big number on the counter. It normally advances on its own as the emcee starts each heat; set it here (e.g. to 0) to reset or jump the counter.</li>
+  </ul>
+</div>
+
+<h1 id="adjust" class="font-bold text-4xl mb-6">Adjust the number of heats</h1>
+
+  <%= settings_errors(form) %>
+
+<%= form.open(action=site.event_path(event), class=None, patch=true, multipart=true) %>
+  <div class="my-5">
+    <%= form.label("max_heat_size") %>
+    <%= form.number_field("max_heat_size", number_text_of(event.max_heat_size), whole=true) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("dance_limit", text="Limit # of entries per dance\{per}") %>
+    <%= form.number_field("dance_limit", number_text_of(event.dance_limit), whole=true) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("heat_range_level", text="level") %>
+    <input min="0" max="<%= s.levels.length() - 1 %>" class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="range" value="<%= number_text_of(event.heat_range_level).unwrap_or("") %>" name="event[heat_range_level]" id="event_heat_range_level">
+  </div>
+
+  <% if event.track_ages { %>
+  <div class="my-5">
+    <%= form.label("heat_range_age", text="age") %>
+    <input min="0" max="<%= s.ages - 1 %>" class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="range" value="<%= number_text_of(event.heat_range_age).unwrap_or("") %>" name="event[heat_range_age]" id="event_heat_range_age">
+  </div>
+  <% } else { %>
+    <%= form.hidden("heat_range_age", (s.ages - 1).to_string()) %>
+  <% } %>
+
+  <% if event.include_open && event.include_closed { %>
+  <div class="my-5">
+    <%= form.label("heat_range_cat", text="open/closed") %>
+    <input min="0" max="<%= 1 %>" class="block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" type="range" value="<%= number_text_of(event.heat_range_cat).unwrap_or("") %>" name="event[heat_range_cat]" id="event_heat_range_cat">
+  </div>
+  <% } else { %>
+    <%= form.hidden("heat_range_cat", "0") %>
+  <% } %>
+
+  <h1 id="counter" class="font-bold text-4xl mb-6 mt-10">Counter settings</h1>
+
+  <div class="my-5">
+    <%= form.label("counter_art") %>
+    <% if s.art is Some(art) { %>
+    <% if art.kind.has_prefix("video") { %>
+    <video controls autoplay loop muted style="height: 5em">
+      <source src="<%= site.counter_art_path(art) %>" type="<%= art.kind %>">
+    </video>
+    <% } else { %>
+    <img style="height: 5em" src="<%= site.counter_art_path(art) %>">
+    <% } %>
+    <% } %>
+    <%= form.file_field("counter_art", accept=ART_KINDS) %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("counter_color") %>
+    <%= form.text_field("counter_color", Some(color(event.counter_color)), kind="color") %>
+  </div>
+
+  <div class="my-5">
+    <%= form.label("current_heat", text="Current heat number (set to 0 to reset the counter display)") %>
+    <%= form.number_field("current_heat", number_text_of(event.current_heat), whole=true, min="0") %>
+  </div>
+
+  <div class="inline">
+    <button name="tab" type="submit" value="Heats" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer">Save</button>
+    <% if s.any_heats { %>
+      <a class="ml-3 rounded-lg py-3 px-5 bg-green-600 text-white inline-block font-medium cursor-pointer" href="<%= site.heats_path() %>/limits">Check</a>
+    <% } %>
+  </div>
+</form>
+
+</div>

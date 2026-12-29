@@ -1,0 +1,24 @@
+<%! clone_form(site : Site, others : Array[String], fresh : Bool) %>
+<h1 class="font-bold text-4xl my-6">Copy data from another event</h1>
+
+<p>Using a prior event as a starting point may save you some data entry.  What will <strong>not</strong>
+be copied is entries, heats, scores, and any package and options a participant may have selected.</p>
+
+<form action="<%= site.root %>/event/clone" accept-charset="UTF-8" method="post">
+
+  <div class="my-5">
+    <label for="source">Source</label>
+    <%= @web.select_tag("source", others.map(name => (name, name)), None, class=@web.FIELD) %>
+  </div>
+
+  <% for what in clonable { %>
+  <div class="my-5 flex items-center">
+    <input name="<%= what %>" type="hidden" value="0" autocomplete="off"><input class="entry-count h-8" type="checkbox" value="1" checked="checked" name="<%= what %>" id="<%= what %>">
+    <label class="text-xl pt-2" for="<%= what %>"><%= @web.humanize(what) %></label>
+  </div>
+  <% } %>
+
+  <div class="inline">
+    <input type="submit" name="commit" value="Clone" class="rounded-lg py-3 px-5 <%= if fresh { "bg-blue-600" } else { "bg-red-600" } %> text-white inline-block font-medium cursor-pointer" data-disable-with="Save">
+  </div>
+</form>
