@@ -5,6 +5,7 @@ fn overall(list : Array[(Int64, Array[Double])]) -> Array[(Int64, Int32)] {
     places: Map::from_iter(list.iter()),
     marks: Map([]),
     majority: 3,
+    story: None,
   }
   let places = compiling.overall().to_array()
   places.sort_by((a, b) => a.0.compare(b.0))

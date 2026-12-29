@@ -1,0 +1,14 @@
+<%! feedbacks_buttons(site : Site, boxes : Array[FeedbackBox]) %>
+<form data-controller="drop auto-submit" method="post" id="buttons"
+  action="<%= site.feedbacks_path() %>/update_values"
+  class="grid gap-x-2" style="grid-template-columns: repeat(5, 1fr)"
+  data-drop-action="<%= site.feedbacks_path() %>/drop">
+  <% for box in boxes { %>
+  <input
+    id="<%= box.order %>" name="<%= box.order %>"
+    draggable="true" data-drag-id="<%= box.order %>"
+    class="cursor-text w-full m-2 rounded-lg my-2 py-1 bg-gray-100 inline-block font-medium text-center"
+    value="<%= box.value %>"
+  />
+  <% } %>
+</form>

@@ -117,6 +117,8 @@ fn Site::route(
       self.counter(page, get("layout"), get("names")).answer(self)
     ("GET", ["public", "counter-art", key]) => self.counter_art(key)
     ("POST", ["event", "start_heat"]) => self.start_heat(get("heat"))
+    ("GET", ["scores", "skating", id]) => self.skating_page(page, id_of(id))
+    ("POST", ["scores", "skating", id]) => self.skating_again(id_of(id))
     ("GET", ["scores", "callbacks"]) =>
       self.callbacks_page(page, get("details") == Some("true")).answer(self)
     ("GET", ["scores", "details", "callbacks"]) =>
@@ -509,6 +511,13 @@ fn Site::route(
     ("POST", ["heats", "reset_closed"]) => self.reset_heats("Open", "Closed")
     ("POST", ["scores", "reset"]) => self.reset_scores()
     ("PATCH" | "PUT", ["event", _]) => self.save_event(page, request.params)
+    ("GET", ["feedbacks"]) => self.feedbacks_page(page).answer(self)
+    ("POST", ["feedbacks", "update_values"]) =>
+      self.save_feedback_names(request.params)
+    ("POST", ["feedbacks", "update_abbrs"]) =>
+      self.save_feedback_abbrs(request.params)
+    ("POST", ["feedbacks", "drop"]) => self.feedback_drop(request)
+    ("POST", ["feedbacks", "reset"]) => self.reset_feedbacks()
     ("GET", ["billables"]) => self.billables_index(page).answer(self)
     ("POST", ["billables"]) =>
       self.billable_save(page, None, request.params.expect("billable"))

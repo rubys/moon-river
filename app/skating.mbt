@@ -62,30 +62,61 @@ priv struct Compiling {
   places : Map[Int64, Array[Double]]
   marks : Map[Int64, Array[Int64]]
   majority : Int32
+  /// For who wants to know why.
+  story : Story?
+}
+
+///|
+fn Compiling::tell(self : Compiling, step : (Story) -> String) -> Unit {
+  if self.story is Some(story) {
+    story.tell(step(story))
+  }
 }
 
 ///|
 /// Puts couples with the same sum in order, those who can't be told apart together (rules 10 and 11).
-/// `last`: the last place that's theirs.
+/// `last`: the last place that's theirs. `again`: these are what's left of a tie that's being told of.
 fn Compiling::order(
   self : Compiling,
   couples : Array[Int64],
   place : Int32,
   last : Int32,
+  again~ : Bool = false,
 ) -> Array[Array[Int64]] {
-  let counts = alike(
-    couples.map(id => {
-      let list = self.places.get(id).unwrap_or([])
-      (id, list.filter(p => p <= place.to_double()).length())
-    }),
-  )
+  if !again {
+    self.tell(s => {
+      "Rule 10: Breaking tie between \{s.names(couples)} at place \{place}"
+    })
+  }
+  let good = id => {
+    let list = self.places.get(id).unwrap_or([])
+    list.filter(p => p <= place.to_double()).length()
+  }
+  let counts = alike(couples.map(id => (id, good(id))))
+  for group in counts.rev() {
+    self.tell(s => {
+      "\{counted(good(group[0]), "mark", "marks")} at place \{place} or better: \{s.names(group)}"
+    })
+  }
   guard counts.last() is Some(top) else { return [] }
   let first = if top.length() == 1 {
+    self.tell(s => "Winner: \{s.names(top)} (most marks at place \{place})")
     [top]
   } else if place < last {
-    self.order(top, if counts.length() == 1 { place + 1 } else { place }, last)
+    self.tell(_ => "Continuing tie-break at next place level")
+    self.order(
+      top,
+      if counts.length() == 1 {
+        place + 1
+      } else {
+        place
+      },
+      last,
+      again=true,
+    )
   } else {
     // Between these, by all their marks as if for one dance.
+    self.tell(s => "Rule 11: Head-to-head comparison needed for \{s.names(top)}")
     let marks = Map([])
     for id in top {
       if self.marks.get(id) is Some(list) {
@@ -100,8 +131,14 @@ fn Compiling::order(
       last=place,
     )
     match top.iter().find_first(id => best.get(id) == Some(1.0)) {
-      Some(id) => [[id]]
-      None => [top]
+      Some(id) => {
+        self.tell(s => "Head-to-head winner: \{s.names([id])}")
+        [[id]]
+      }
+      None => {
+        self.tell(_ => "Unbreakable tie - all tied at this position")
+        [top]
+      }
     }
   }
   let rest = couples.filter(id => !first.any(group => group.contains(id)))
@@ -118,9 +155,17 @@ fn Compiling::overall(self : Compiling) -> Map[Int64, Int32] {
   let sums = self.places
     .to_array()
     .map(x => (x.0, x.1.fold(init=0.0, (a, b) => a + b)))
+  let groups = alike(sums)
+  self.tell(_ => "Rule 9: Initial ranking by sum of placements:")
+  let sum = Map::from_iter(sums.iter())
+  for group in groups {
+    self.tell(s => {
+      "Sum \{number_text(sum.get(group[0]).unwrap_or(0))}: \{s.names(group)}"
+    })
+  }
   let overall = Map([])
   let mut before = 0
-  for group in alike(sums) {
+  for group in groups {
     let ordered = if group.length() == 1 {
       [group]
     } else {

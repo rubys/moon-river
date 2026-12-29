@@ -392,3 +392,9 @@ One program served all 547 events in the index, each from a copy made when it wa
 - What Rails leaves to chance (which of those who tie comes first) made half of the differences at first. The comparison now puts both in the same order, and where Rails shows one of several, checks that it's one of ours.
 - **Rare events found the faults in showcase, once more.** Professionals who dance something twice, a competition whose first couple is scratched, and a final with a place missing are in a handful of live events each.
 - A made-up event with few enough scores to add up by hand showed what comparing had passed over: shares of 200%, which both apps gave.
+
+## Calculations, and feedback buttons (December 2026)
+
+- The rulebook's procedure had been kept as a test's second opinion on the proved places. It now tells the page why, and the same test has the two agree on 20,000 made-up dances. What explains an answer needs checking against it.
+- Where parts of a competition share a heat, Rails' account is of all of them. Giving each part a heat of its own, in both copies, left the rest of every page to compare, rather than marking it as different.
+- **Try a form from where an event starts.** The worst fault in the editor, names lost by changing an abbreviation, only happens before an event has buttons of its own. Every event with some would have hidden it.

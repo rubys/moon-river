@@ -51,6 +51,9 @@ KINDS = {
   'payments' => [->(id, person) { "/people/#{person}/payments/#{id}/edit" }, '#payment-form', 'SELECT id, person_id FROM payments'],
   # Put right: how closed heats are scored, if there are no open ones.
   'prices' => [->(_, _) { '/event/settings?tab=Prices' }, '#billable-form', "SELECT id, 0 FROM events WHERE include_open OR NOT include_closed OR closed_scoring = '='"],
+  # (From the usual ones, saving makes them the event's own.)
+  'feedback-names' => [->(_, _) { '/feedbacks' }, '#buttons', "SELECT id, 0 FROM events WHERE EXISTS (SELECT 1 FROM feedbacks)"],
+  'feedback-abbrs' => [->(_, _) { '/feedbacks' }, '#abbreviations', "SELECT id, 0 FROM events WHERE EXISTS (SELECT 1 FROM feedbacks)"],
   'ages' => [->(_, _) { '/event/settings?tab=Prices' }, '#age-discounts', 'SELECT id, 0 FROM events WHERE track_ages AND EXISTS (SELECT 1 FROM age_costs)'],
   # Put right: as for prices, and how far heats may mix ages, or open and closed, for an event without them.
   **%w[Description Options Judging Heats Advanced].to_h { |tab| [tab == 'Heats' ? 'heat-settings' : tab.downcase, [->(_, _) { "/event/settings?tab=#{tab}" }, 'form[action*="/event/"]:has([name^="event["])', tab == 'Heats' ? 'SELECT id, 0 FROM events WHERE (track_ages OR heat_range_age IS (SELECT count(*) - 1 FROM ages)) AND (include_open AND include_closed OR heat_range_cat IS 0) AND (include_open OR NOT include_closed OR closed_scoring = \'=\')' :

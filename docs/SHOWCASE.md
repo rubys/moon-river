@@ -34,8 +34,10 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 | An event's front page | ported, compared with Rails and tried in a browser |
-| Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser. Not yet: the editor of feedback buttons that Advanced links to |
-| Scores while judging goes on: by level, age and studio, for professionals and instructors, and in multi-dances | ported, compared with Rails for every live event and tried in a browser. Not yet: how a competition's places were worked out (Calculations) |
+| Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser |
+| The editor of feedback buttons that Advanced links to | ported, compared with Rails and tried in a browser |
+| Scores while judging goes on: by level, age and studio, for professionals and instructors, and in multi-dances | ported, compared with Rails for every live event and tried in a browser |
+| How a competition's places were worked out (Calculations) | ported, compared with Rails for every live event that has finals, and tried in a browser |
 | Starting an event from another (Clone) | ported, compared with Rails and tried in a browser |
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
 | Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
@@ -126,6 +128,18 @@ These are meant, and allowed for in the comparison.
   - A competition whose first couple is scratched has its own number. Rails gives it the scratched one, such as -24 (four live events).
   - In a final, each place is under the dance that it's for. Where a couple has none in one of the dances, Rails has the rest of theirs under the wrong ones (one live event).
   - An open Scores by studio doesn't get another set of hints with each update.
+- Calculations, for a final:
+  - Only the marks of its own couples are told of. Where parts of a competition share a heat, Rails counts the marks of all of them for each (five live events).
+  - Couples are called by their back numbers, or by their names where two have the same number. Rails goes by numbers alone, so it leaves out one of the two (one live event).
+  - Names are under the right heading where it's Student and Instructor. Rails has whoever leads under Student.
+  - The number of dances is how many there are. Rails has how many the first couple has a place in.
+  - For a competition without such places it says so on Multi Scores. Rails means to, and fails.
+- The editor of feedback buttons:
+  - It starts from the names that judges have. Rails starts from two that are a little different (Dance & Frame, and Style), which judges then get when anything is saved.
+  - Changing an abbreviation before anything else keeps the names. In Rails every button loses its name.
+  - One whose name has no capitals, so no abbreviation, is in the legend in red, to be given one. Rails leaves it out there, and judges can't give feedback until it has one.
+  - Dragging an empty place does nothing. In Rails it moves the buttons in between.
+  - A button's own page, and the forms to add or edit one by itself, aren't here. Nothing links to them.
 - Clone, compared with Rails':
   - It only offers events that the user may use, from the index, and refuses any other. Rails takes any name, and for one that isn't there removes what's here and copies nothing.
   - People are only copied along with their studios and levels, and it says so. The agenda and dances can be copied without them.

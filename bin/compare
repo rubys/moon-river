@@ -63,6 +63,7 @@ class Area
   def ids(query) = sql(query).map { |r| r[0].to_i }
   # `mask`: [pattern, replacement]s for what's meant to be written differently.
   # `unordered`: a pattern whose second group is a list of names that Rails has in no set order.
+  # `sorted`: a pattern of lists that Rails has in no set order.
   # `level`: what the columns are called that tables are in order of, where Rails has rows with the same there in no set order, as it does parts that are danced in the same heat.
   # `best`: tables have the first in each group, by the first two columns. Where some have as much Rails has one of them, whichever, and here they all are: that it's one of those is what's checked.
   # `ties`: a pattern whose second group is a list by count, the most first, that Rails has in no set order where counts are the same.
@@ -362,6 +363,7 @@ check = lambda do |run|
         end
         bodies = [rails['body'], res.body.force_encoding('utf-8')]
         bodies = level(bodies, q['level'], q['best']) if q['level'] || q['best']
+        bodies = bodies.map { |b| b.gsub(Regexp.new(q['sorted'])) { $&.split(', ').sort.join(', ') } } if q['sorted']
         theirs, mine = bodies.map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['ties'] ? b.sub(Regexp.new(q['ties'])) { $1 + $2.scan(%r{<li>(.*?)</li>}m).flatten.sort_by { |l| [-l[/\d+\z/].to_i, l] }.map { |l| "<li>#{l}</li>" }.join + '</ul>' } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
         note.('page', theirs, mine) if theirs != mine
       end

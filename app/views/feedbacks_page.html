@@ -1,0 +1,41 @@
+<%! feedbacks_page(site : Site, page : Page, boxes : Array[FeedbackBox]) %>
+<div class="w-full">
+  <%= notice(page) %>
+
+  <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box" style="display: block;">
+    <li>Click on a button to edit its name.</li>
+    <li>Change its name to blank to delete it.</li>
+    <li>Drag and drop to reorder.</li>
+    <li>Click on an abbreviation to edit it.  Make sure abbreviations are unique. If not, they will show up with a red background.</li>
+    </ul>
+  </div>
+
+  <h1 class="font-bold text-4xl pb-5 text-center">Feedback Buttons</h1>
+
+  <%= feedbacks_buttons(site, boxes) %>
+
+  <h2 class="font-bold text-2xl mt-5 mb-3">Legend</h2>
+
+  <% let unclear = unclear(boxes) %>
+  <% let named = boxes.filter(b => b.used()) %>
+  <% named.stable_sort_by((a, b) => a.abbr.lexical_compare(b.abbr)) %>
+  <form class="ml-4" data-controller="auto-submit" method="post" id="abbreviations"
+    action="<%= site.feedbacks_path() %>/update_abbrs">
+  <div class="grid grid-cols-2 gap-x-4" style="grid-template-columns: auto 1fr; column-count: 2;">
+    <% for box in named { %>
+      <input
+        id="abbr-<%= box.order %>" name="<%= box.order %>" type="text"
+        class="appearance-none py-0 border-none w-12 mb-1 text-sm<% if unclear.contains(box.abbr) { %> bg-red-300 text-center<% } %>"
+        value="<%= box.abbr %>">
+      <span><%= box.value %></span>
+    <% } %>
+  </div>
+  </form>
+
+  <div class="mx-auto w-full mt-4 text-center">
+    <form class="inline-block" method="post" action="<%= site.feedbacks_path() %>/reset"><button class="btn-orange" data-turbo-confirm="Are you sure?" type="submit">Reset</button></form>
+    <a class="btn-grey" href="<%= site.settings_path("Advanced") %>">Back to Settings</a>
+  </div>
+</div>

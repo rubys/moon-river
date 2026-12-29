@@ -111,7 +111,8 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `bin/compare-index` | the map, all the events, and those of each year and studio, against Rails, and that studios are on the maps where showcase drew them |
 | `node test/index.mjs DATABASE` | from the map to a studio, an event and its front page in Chromium, and the keys between them |
 | `node test/settings.mjs DATABASE` | Summary, each tab of Settings, the lists of ages, levels and dances, and starting an event from another, in Chromium |
-| `node test/standings.mjs DATABASE` | the pages of scores that Summary links to: ties, pro heats, links, and following the judges, in Chromium |
+| `node test/standings.mjs DATABASE` | the pages of scores that Summary links to: ties, pro heats, links, how a final's places were worked out, and following the judges, in Chromium |
+| `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 

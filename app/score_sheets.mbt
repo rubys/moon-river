@@ -314,14 +314,22 @@ fn ScoreSheets::whole_categories(
 }
 
 ///|
-/// `Dance#scrutineering`: how everybody in a competition's final did, by entry.
-fn ScoreSheets::results_of(
-  self : ScoreSheets,
-  dance : @rows.Dance,
-) -> Map[Int64, Result] {
-  if self.results.get(dance.id) is Some(known) {
-    return known
-  }
+/// One of the dances of a competition: which of its slots, and the marks that each entry has in it.
+priv struct JudgedDance {
+  slot : Int64
+  name : String
+  marks : Map[Int64, Array[Int64]]
+}
+
+///|
+/// What judges made of a competition: of its final, if there's been one.
+priv struct Judged {
+  judges : Int32
+  dances : Array[JudgedDance]
+}
+
+///|
+fn ScoreSheets::judged(self : ScoreSheets, dance : @rows.Dance) -> Judged {
   let heats = self.by_dance.get(dance.id).unwrap_or([])
   let slots : Array[Int64] = []
   let judges = Map([])
@@ -346,9 +354,7 @@ fn ScoreSheets::results_of(
       child.dance_id,
     )
   }
-  let results : Map[Int64, Map[String, Double]] = Map([])
-  let all : Map[Int64, Array[Int64]] = Map([])
-  for slot in danced {
+  let dances = danced.map(slot => {
     let marks : Map[Int64, Array[Int64]] = Map([])
     for c in heats {
       if c.number() <= 0 {
@@ -358,26 +364,60 @@ fn ScoreSheets::results_of(
         if s.slot == Some(slot) &&
           s.value is Some(value) &&
           value.lexical_compare("1") >= 0 {
-          let mark = @web.cast_int(value).unwrap_or(0)
-          marks.get_or_init(c.entry.id, () => []).push(mark)
-          all.get_or_init(c.entry.id, () => []).push(mark)
+          marks
+          .get_or_init(c.entry.id, () => [])
+          .push(@web.cast_int(value).unwrap_or(0))
         }
       }
     }
-    let name = names.get(slot).unwrap_or("Dance \{slot}")
-    for entry, place in places(marks, judges.length() / 2 + 1) {
-      results.get_or_init(entry, () => Map([]))[name] = place
+    { slot, name: names.get(slot).unwrap_or("Dance \{slot}"), marks, }
+  })
+  { judges: judges.length(), dances, }
+}
+
+///|
+/// Each entry's places in the dances.
+fn Judged::results(self : Judged) -> Map[Int64, Map[String, Double]] {
+  let results : Map[Int64, Map[String, Double]] = Map([])
+  for dance in self.dances {
+    for entry, place in places(dance.marks, self.judges / 2 + 1) {
+      results.get_or_init(entry, () => Map([]))[dance.name] = place
     }
   }
-  let compiling : Compiling = {
-    places: Map::from_iter(
-      results.iter().map(x => (x.0, x.1.values().to_array())),
-    ),
-    marks: all,
-    majority: judges.length() * danced.length() / 2 + 1,
+  results
+}
+
+///|
+fn Judged::compiling(self : Judged, story? : Story) -> Compiling {
+  let marks : Map[Int64, Array[Int64]] = Map([])
+  for dance in self.dances {
+    for entry, list in dance.marks {
+      marks.get_or_init(entry, () => []).append(list)
+    }
   }
+  {
+    places: Map::from_iter(
+      self.results().iter().map(x => (x.0, x.1.values().to_array())),
+    ),
+    marks,
+    majority: self.judges * self.dances.length() / 2 + 1,
+    story,
+  }
+}
+
+///|
+/// `Dance#scrutineering`: how everybody in a competition's final did, by entry.
+fn ScoreSheets::results_of(
+  self : ScoreSheets,
+  dance : @rows.Dance,
+) -> Map[Int64, Result] {
+  if self.results.get(dance.id) is Some(known) {
+    return known
+  }
+  let judged = self.judged(dance)
+  let results = judged.results()
   let known = Map([])
-  for entry, place in compiling.overall() {
+  for entry, place in judged.compiling().overall() {
     known[entry] = {
       dances: results.get(entry).unwrap_or(Map([])).to_array(),
       place,
@@ -452,6 +492,12 @@ fn Site::skills(self : Site, event : @rows.Event) -> Array[Skill] raise {
   if !own.is_empty() {
     return own.map(f => (f.abbr.unwrap_or(""), f.value.unwrap_or("")))
   }
+  usual_feedback(event)
+}
+
+///|
+/// What those are for an event without its own.
+fn usual_feedback(event : @rows.Event) -> Array[Skill] {
   let style = ["Open", "Closed"]
     .iter()
     .map(kind => scoring_for(event, kind))

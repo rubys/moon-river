@@ -1,0 +1,48 @@
+<%! skating_content(site : Site, event : @rows.Event, sums : Calculations) %>
+<div id="skating-content">
+  <div class="bg-white shadow rounded-lg mb-8">
+    <div class="px-6 py-4 border-b border-gray-200">
+      <h3 class="text-lg font-medium text-gray-900">Final Results</h3>
+    </div>
+    <div class="p-6">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <% let (first, second) = partners(event) %>
+          <thead class="bg-gray-50">
+            <tr>
+              <% for name in ["Rank", "Back #", first, second] { %>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= name %></th>
+              <% } %>
+              <% if sums.contest is Some(contest) { %><% for name in contest.columns([]) { %>
+              <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider bg-slate-200"><%= name %></th>
+              <% } %><% } %>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            <% if sums.contest is Some(contest) { %><% for c in contest.couples { %>
+            <tr>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><%= c.points %></td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><%= c.couple.lead.back.map(n => n.to_string()).unwrap_or("") %></td>
+              <% for person in c.couple.names(event) { %>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><a class="text-blue-600 hover:text-blue-800" href="<%= site.person_path(person.id) %>"><%= display_name(person.name) %></a></td>
+              <% } %>
+              <% for cell in contest.cells(c) { %>
+              <td class="px-3 py-4 whitespace-nowrap text-sm text-center bg-slate-200"><%= cell %></td>
+              <% } %>
+            </tr>
+            <% } %><% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-6">
+    <%= skating_card("Setup Information", "", sums.setup) %>
+    <% for dance in sums.dances { %>
+    <%= skating_card("Individual Dance: \{dance.0}", "Skating System Rules 5-8: Single Dance Placement", dance.1) %>
+    <% } %>
+    <%= skating_card("Multi-Dance Compilation", "Skating System Rules 9-11: Overall Placement", sums.compilation) %>
+    <%= skating_card("Final Results", "", ["Final rankings determined for \{counted(sums.placed, "competitor", "competitors")}"]) %>
+  </div>
+</div>

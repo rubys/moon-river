@@ -86,6 +86,27 @@ sql(`PRAGMA foreign_keys = OFF; INSERT INTO dances (id, name, "order", heat_leng
 await p.reload(); const final = await p.locator("tr", { has: p.locator("th:text-is('Test Tango')") }).locator("xpath=ancestor::table").locator("tr").evaluateAll(all => all.map(r => [...r.cells].map(c => c.innerText.trim() || "-").join(" ")).join("; ")); await shot("multis-all");
 is("a place is under its own dance", final, "Rank Lead Follow Test Waltz Test Tango; 1 Terry Teacher Sam Student - 1; 2 Terry Teacher Pat Pupil 1 2");
 is("in the heat that's danced", await p.locator("h2", { hasText: "Test Final" }).innerText(), "Heat 9007: Test Final - Scrutineering");
+// How its places were worked out. Another part of it shares its heat, and Terry leads both couples, so a number doesn't say which.
+sql(`PRAGMA foreign_keys = OFF; INSERT INTO dances (id, name, "order", heat_length, semi_finals, multi_category_id, created_at, updated_at) VALUES (9005, 'Test Final', -9005, 2, 1, 9001, ${at});
+  INSERT INTO multi_levels (id, name, dance_id, created_at, updated_at) VALUES (9004, 'Part One', 9004, ${at}), (9005, 'Part Two', 9005, ${at});
+  INSERT INTO multis (id, parent_id, dance_id, created_at, updated_at) VALUES (9003, 9005, 9001, ${at}), (9004, 9005, 9002, ${at});
+  INSERT INTO heats (id, number, category, dance_id, entry_id, created_at, updated_at) VALUES (9012, 9007, 'Multi', 9005, 9003, ${at});
+  INSERT INTO scores (judge_id, heat_id, slot, value, created_at, updated_at) VALUES (9000, 9012, 1, '3', ${at}), (9000, 9012, 2, '3', ${at});`);
+await p.reload(); await p.locator("a:text-is('Calculations')").first().click(); await p.waitForSelector("h1:text-is('Skating System Calculations')"); await shot("skating");
+const placed = () => p.locator("#skating-content tbody tr").evaluateAll(all => all.map(r => [...r.cells].map(c => c.innerText.trim() || "-").join(" ")).join("; "));
+is("it's about one part", await p.locator("h2").first().innerText(), "Test Final (Part One)");
+is("with its places", await placed(), "1 9001 Terry Teacher Sam Student - 1; 2 9001 Terry Teacher Pat Pupil 1 2");
+const steps = title => p.locator("#skating-content .bg-white", { has: p.locator(`h3:text-is("${title}")`) }).last().locator("p.mb-1, li").evaluateAll(all => all.map(x => x.innerText.trim()).join(" / "));
+is("and only its own couples' marks", await steps("Individual Dance: Test Tango"), "Starting single dance placement calculation (Rules 5-8) / Found 2 competitors with marks / Majority required: 1 mark / Examining place 1: / - Terry Teacher and Sam Student: 1 mark for place 1 or better / Rule 6: Terry Teacher and Sam Student has clear majority (1 mark) - assigned rank 1 / Examining place 2: / - Terry Teacher and Pat Pupil: 1 mark for place 2 or better / Rule 6: Terry Teacher and Pat Pupil has clear majority (1 mark) - assigned rank 2 / Final single dance rankings determined");
+is("which come to its places", (await steps("Multi-Dance Compilation")).split("Final multi-dance rankings: / ")[1], "Terry Teacher and Sam Student: 1 / Terry Teacher and Pat Pupil: 2");
+await p.waitForFunction(() => window.Turbo); await p.waitForTimeout(500);
+sql("UPDATE scores SET value = '5' WHERE heat_id = 9010"); sql("UPDATE scores SET value = '1' WHERE heat_id = 9011"); score(9010, 1); sql("UPDATE scores SET slot = 1 WHERE heat_id = 9010 AND slot IS NULL AND value = '1'"); sql("UPDATE scores SET value = '4' WHERE heat_id = 9010 AND slot = 1");
+await p.evaluate(() => document.getElementById("last-score-update").textContent = "now");
+for (let i = 0; i < 50 && !(await placed()).startsWith("1 9001 Terry Teacher Pat"); i++) await p.waitForTimeout(100);
+is("it follows the judges", await placed(), "1 9001 Terry Teacher Pat Pupil 1 1; 2 9001 Terry Teacher Sam Student 2 2");
+await p.click("a:has-text('Back to Results')"); await p.waitForSelector("h1:text-is('Multi Scores')"); is("the way back is to its part", new URL(p.url()).hash, "#Test-Final-Part-One");
+is("which is there", await p.locator("#Test-Final-Part-One").innerText(), "Heat 9007: Test Final (Part One) - Scrutineering");
+await p.goto(url + "/scores/skating/9003"); is("one that isn't placed like that says so", await p.locator("text=This dance does not use skating system calculations.").count(), 1);
 await p.click("a:text-is('Back to summary')"); await p.waitForSelector("h1:text-is('Event Summary')");
 
 is("no errors in the page", errors.join("; "), "");

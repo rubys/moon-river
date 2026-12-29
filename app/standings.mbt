@@ -450,6 +450,8 @@ priv struct Contender {
 ///|
 /// A competition, and how everyone does in it.
 priv struct Contest {
+  /// Its first heat's.
+  number : Double
   dance : Int64
   name : String
   /// Where it is on the page with everyone.
@@ -490,7 +492,7 @@ fn Array::most_first(self : Array[Contender]) -> Unit {
 
 ///|
 /// Every competition's, in the order they're danced. Parts of one that's split are on their own.
-fn Site::contests(self : Site, event : @rows.Event) -> Array[Contest] raise {
+fn Site::contests(self : Site) -> Array[Contest] raise {
   let dances : Array[@rows.Dance] = @rows.select(
     self.db,
     "WHERE name IN (SELECT name FROM dances WHERE multi_category_id IS NOT NULL AND \"order\" >= 1) ORDER BY id",
@@ -510,86 +512,93 @@ fn Site::contests(self : Site, event : @rows.Event) -> Array[Contest] raise {
     [],
   )
   let parts = by(parts, p => p.dance_id)
+  let list = dances.filter_map(d => {
+    scored.contest(d, parts.get(d.id).map(p => p.name))
+  })
+  list.stable_sort_by((a, b) => a.number.compare(b.number))
+  list
+}
+
+///|
+/// How a competition went, if it's been danced and scored. `part`: which part of one that's split.
+/// `skating`: whether it's by its places, if that's known.
+fn ScoreSheets::contest(
+  self : ScoreSheets,
+  dance : @rows.Dance,
+  part : String?,
+  skating? : Bool,
+) -> Contest? {
+  let event = self.event
   let marks = columns_of(event.multi_scoring)
-  let list = []
-  for dance in dances {
-    let heats = scored.by_dance.get(dance.id).unwrap_or([])
-    let numbers : Array[Double] = []
-    for c in heats {
-      if c.number() > 0 && !numbers.contains(c.number()) {
-        numbers.push(c.number())
-      }
+  let heats = self.by_dance.get(dance.id).unwrap_or([])
+  let numbers : Array[Double] = []
+  for c in heats {
+    if c.number() > 0 && !numbers.contains(c.number()) {
+      numbers.push(c.number())
     }
-    guard numbers is [first, ..] else { continue }
-    let skating = dance.semi_finals && numbers.length() == 1
-    let couples : Map[Int64, Contender] = Map([])
-    let new = (c : Couple) => {
-      let new : Contender = {
-        couple: c,
-        points: 0,
-        counts: Array::make(marks.length(), 0L),
-        dances: [],
-      }
-      new
-    }
-    if skating {
-      let results = scored.results_of(dance)
-      for c in heats {
-        if results.get(c.entry.id) is Some(result) {
-          couples[c.entry.id] = {
-            ..new(c),
-            points: result.place.to_int64(),
-            dances: result.dances,
-          }
-        }
-      }
-    } else {
-      for c in heats {
-        for s in scored.scores.get(c.heat.id).unwrap_or([]) {
-          let row = couples.get_or_init(c.entry.id, () => new(c))
-          if event.multi_scoring == "#" {
-            row.points += s.value.bind(@web.cast_int).unwrap_or(0)
-          } else {
-            row.add(marks, s.value)
-          }
-        }
-      }
-    }
-    if couples.is_empty() {
-      continue
-    }
-    let couples = couples.values().to_array()
-    couples.most_first()
-    if skating {
-      couples.stable_sort_by((a, b) => a.points.compare(b.points))
-    }
-    let part = parts.get(dance.id).map(p => p.name)
-    let heat = if numbers.length() == 1 {
-      "Heat \{number_text(first)}: "
-    } else {
-      ""
-    }
-    list.push(
-      (
-        first,
-        {
-          dance: dance.id,
-          name: "\{heat}\{dance.name}\{part.map(p => " (\{p})").unwrap_or("")}\{if skating { " - Scrutineering" } else { "" }}",
-          anchor: "\{dashed(dance.name)}\{part.map(p => "-\{dashed(p)}").unwrap_or("")}",
-          skating,
-          couples,
-        },
-      ),
-    )
   }
-  list.stable_sort_by((a, b) => a.0.compare(b.0))
-  list.map(x => x.1)
+  guard numbers is [first, ..] else { return None }
+  let skating = skating.unwrap_or(dance.semi_finals && numbers.length() == 1)
+  let couples : Map[Int64, Contender] = Map([])
+  let new = (c : Couple) => {
+    let new : Contender = {
+      couple: c,
+      points: 0,
+      counts: Array::make(marks.length(), 0L),
+      dances: [],
+    }
+    new
+  }
+  if skating {
+    let results = self.results_of(dance)
+    for c in heats {
+      if results.get(c.entry.id) is Some(result) {
+        couples[c.entry.id] = {
+          ..new(c),
+          points: result.place.to_int64(),
+          dances: result.dances,
+        }
+      }
+    }
+  } else {
+    for c in heats {
+      for s in self.scores.get(c.heat.id).unwrap_or([]) {
+        let row = couples.get_or_init(c.entry.id, () => new(c))
+        if event.multi_scoring == "#" {
+          row.points += s.value.bind(@web.cast_int).unwrap_or(0)
+        } else {
+          row.add(marks, s.value)
+        }
+      }
+    }
+  }
+  if couples.is_empty() {
+    return None
+  }
+  let couples = couples.values().to_array()
+  couples.most_first()
+  if skating {
+    couples.stable_sort_by((a, b) => a.points.compare(b.points))
+  }
+  let heat = if numbers.length() == 1 {
+    "Heat \{number_text(first)}: "
+  } else {
+    ""
+  }
+  Some({
+    number: first,
+    dance: dance.id,
+    name: "\{heat}\{dance.name}\{part.map(p => " (\{p})").unwrap_or("")}\{if skating { " - Scrutineering" } else { "" }}",
+    anchor: contest_anchor(dance.name, part),
+    skating,
+    couples,
+  })
 }
 
 ///|
 fn Site::multi_scores(self : Site, details : Bool) -> Scores raise {
   let event = self.event()
-  let contests = self.contests(event)
+  let contests = self.contests()
   {
     id: "multis-scores",
     list: if details {
@@ -897,4 +906,10 @@ fn Contest::cells(self : Contest, c : Contender) -> Array[String] {
   } else {
     c.counts.map(blank_if_none)
   }
+}
+
+///|
+/// Where a competition is on the page with everyone.
+fn contest_anchor(name : String, part : String?) -> String {
+  "\{dashed(name)}\{part.map(p => "-\{dashed(p)}").unwrap_or("")}"
 }
