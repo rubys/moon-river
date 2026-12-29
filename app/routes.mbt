@@ -123,6 +123,35 @@ fn Site::route(
       self.callbacks_page(page, true).answer(self)
     ("POST", ["scores", "callbacks"] | ["scores", "details", "callbacks"]) =>
       self.callbacks_again()
+    (
+      "GET",
+      [
+        "scores",
+        "by-level"
+        | "by-age"
+        | "by-studio"
+        | "multis"
+        | "pros"
+        | "instructor" as name,
+      ],
+    ) =>
+      self.scores_page(page, name, get("details") == Some("true")).answer(self)
+    ("GET", ["scores", "details", "by-level" | "by-age" | "multis" as name]) =>
+      self.scores_page(page, name, true).answer(self)
+    (
+      "POST",
+      [
+        "scores",
+        "by-level"
+        | "by-age"
+        | "by-studio"
+        | "multis"
+        | "pros"
+        | "instructor" as name,
+      ],
+    ) => self.scores_again(name, get("details") == Some("true"))
+    ("POST", ["scores", "details", "by-level" | "by-age" | "multis" as name]) =>
+      self.scores_again(name, true)
     ("GET", ["scores", judge, "heatlist"]) =>
       self.heatlist(page, id_of(judge), get("style")).answer(self)
     ("GET", ["scores", judge, "heatlist", "qrcode"]) =>

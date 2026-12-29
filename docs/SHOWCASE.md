@@ -34,7 +34,8 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
 | An event's front page | ported, compared with Rails and tried in a browser |
-| Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser. Not yet: the score pages that Summary links to, and the editor of feedback buttons that Advanced does |
+| Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser. Not yet: the editor of feedback buttons that Advanced links to |
+| Scores while judging goes on: by level, age and studio, for professionals and instructors, and in multi-dances | ported, compared with Rails for every live event and tried in a browser. Not yet: how a competition's places were worked out (Calculations) |
 | Starting an event from another (Clone) | ported, compared with Rails and tried in a browser |
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
 | Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
@@ -117,6 +118,14 @@ These are meant, and allowed for in the comparison.
 - Partnerless entries can be allowed in an event that has a Nobody of its own. Rails refused for two of the five live events that do.
 - Saving a setting works for an event whose counter has an old kind of file (one live event). Rails refuses, for the file.
 - The Staff tab and Advanced don't have Rails' slips in their HTML: a list closed as something else, and a stray `>`.
+- The pages of scores that Summary links to:
+  - Everyone who ties for the most points at a level or age is shown as the top. Rails shows one of them, whichever comes first.
+  - Pro Scores counts every heat. Where professionals dance something in several heats, Rails only has the last (four live events).
+  - A studio's share of each mark is out of the marks as they're counted, where a couple's is half for each. Rails rounds the half up first, so the shares can come to more than 100%.
+  - Those with the same points are in order of their names, and parts of a competition that are in the same heat in the order they were made. Rails has them in no set order.
+  - A competition whose first couple is scratched has its own number. Rails gives it the scratched one, such as -24 (four live events).
+  - In a final, each place is under the dance that it's for. Where a couple has none in one of the dances, Rails has the rest of theirs under the wrong ones (one live event).
+  - An open Scores by studio doesn't get another set of hints with each update.
 - Clone, compared with Rails':
   - It only offers events that the user may use, from the index, and refuses any other. Rails takes any name, and for one that isn't there removes what's here and copies nothing.
   - People are only copied along with their studios and levels, and it says so. The agenda and dances can be copied without them.

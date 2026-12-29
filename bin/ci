@@ -25,13 +25,13 @@ showcase)
   events=$(mktemp -d); bin/invent "$events" >"$logs/events" || exit 1
   all=$(cat "$logs/events"); one=$(head -1 "$logs/events")
   # Two at a time, as a small machine is slow enough for the browser tests to give up waiting.
-  { for area in studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings heatlist heat scores callbacks offline front setup clone; do
+  { for area in studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings heatlist heat scores callbacks offline front setup clone standings; do
       check "$area" bin/compare --workers 2 --out "$logs/compare" $area -- $all
     done
     check access bin/compare-access "$one"
     check index bin/compare-index
     check unchanged bin/unchanged --workers 2 entries heats solos formations dancers multis dances categories parts billables prices ages payments tables description options judging heat-settings advanced lists -- $all; } &
-  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline many index settings; do
+  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline many index settings standings; do
       check "browser-$test" node "test/$test.mjs" "$one"
     done
     check browser-build bin/compare --browser --workers 2 --out "$logs/browser" scores heatlist heat -- $all; } &

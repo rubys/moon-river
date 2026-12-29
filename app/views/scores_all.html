@@ -1,0 +1,28 @@
+<%! scores_all(by_ : Ladder, buckets : Array[Bucket], rungs : Array[Rung]) %>
+<div id="scores-by-<%= by_.name() %>">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Scores by <%= @web.humanize(by_.name()) %></h1>
+  <% let mut empty = true %>
+  <% for i, name in student_groups { %>
+  <% let rungs = rungs.filter(r => !r.groups[i].is_empty()) %>
+  <% if !rungs.is_empty() { %>
+  <% empty = false %>
+  <h2 class="font-bold <%= match by_ { Levels => "pt-4"; Ages => "mt-8" } %> text-4xl pb-5"><%= name %></h2>
+  <% } %>
+  <% for rung in rungs { %>
+  <h3 class="font-bold pt-4 text-2xl pb-5" id="<%= rung.anchor(i) %>"><%= rung.title %></h3>
+  <table class="mb-8">
+    <%= scores_head(buckets, "Points") %>
+    <% for s in rung.groups[i] { %>
+    <tr>
+      <td class="row-main text-right"><%= commas(s.points) %></td>
+      <%= scores_names(s.who) %>
+      <%= scores_cells(buckets, s.cells()) %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% } %>
+  <% if empty { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

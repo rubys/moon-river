@@ -1,0 +1,28 @@
+<%! multis_top(site : Site, event : @rows.Event, contests : Array[Contest]) %>
+<div id="multis-scores">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Top Multi Scores</h1>
+  <% let (first, second) = partners(event) %>
+  <% for contest in contests { %>
+  <a href="<%= site.scores_path("multis", true) %>#<%= contest.anchor %>">
+    <h2 class="font-bold pt-4 text-2xl pb-5"><%= contest.name %></h2>
+  </a>
+  <table class="mb-8">
+    <thead>
+      <tr>
+        <% for name in [if contest.skating { "Rank" } else { "Points" }, first, second] { %>
+        <th class="row-head"><%= name %></th>
+        <% } %>
+      </tr>
+    </thead>
+    <% for c in contest.top() { %>
+    <tr>
+      <td class="row-main text-right"><%= commas(c.points) %></td>
+      <% for person in c.couple.names(event) { %><%= scores_person(site, person) %><% } %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% if contests.is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

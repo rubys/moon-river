@@ -1,0 +1,42 @@
+<%! scores_studios(buckets : Array[Bucket], levels : Array[StudioLevel]) %>
+<div id="scores-by-studio">
+  <% if levels is [.., total] { %>
+  <% let top = best(total.studios) %>
+  <h1 class="font-bold mt-8 text-4xl p-5 text-center border-4 border-green-600 rounded-2xl bg-green-500 text-white">
+    Top <%= if top.length() == 1 { "Studio" } else { "Studios" } %>: <%= top.map(s => s.name()).join(", ") %>
+  </h1>
+  <% } %>
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Scores by Studio</h1>
+  <% if levels.is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } else { %>
+  <h2 class="font-bold pt-4 text-4xl pb-5">Total Points</h2>
+  <% for level in levels { %>
+  <h3 class="font-bold pt-4 text-2xl pb-5"><%= level.name %></h3>
+  <table class="mb-8">
+    <%= scores_head(buckets, "Points") %>
+    <% for s in level.studios { %>
+    <tr>
+      <td class="row-main text-right"><%= commas(half_up(s.points)) %></td>
+      <%= scores_names(s.who) %>
+      <%= scores_cells(buckets, s.counts.map(list => list.map(n => if n == 0 { "" } else { half_up(n).to_string() }))) %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <h2 class="font-bold pt-4 text-4xl pb-5">Average Points</h2>
+  <% for i, level in levels { %>
+  <h3 class="font-bold pt-4 text-2xl pb-5"><%= if i == levels.length() - 1 { "Overall Averages" } else { level.name } %></h3>
+  <table class="mb-8">
+    <%= scores_head(buckets, "Points") %>
+    <% for s in level.by_average() { %>
+    <tr>
+      <td class="row-main text-right"><%= s.average() %></td>
+      <%= scores_names(s.who) %>
+      <%= scores_cells(buckets, s.counts.map(list => list.map(n => if n == 0 { "" } else { part_of_all(n, list) }))) %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% } %>
+</div>

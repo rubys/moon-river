@@ -1,0 +1,37 @@
+<%! multis_all(site : Site, event : @rows.Event, marks : Array[String], contests : Array[Contest]) %>
+<div id="multis-scores">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Multi Scores</h1>
+  <% let (first, second) = partners(event) %>
+  <% for contest in contests { %>
+  <div class="flex justify-between items-center pt-4 pb-5">
+    <h2 class="font-bold text-2xl" id="<%= contest.anchor %>"><%= contest.name %></h2>
+    <% if contest.skating { %>
+    <a class="inline-flex items-center px-3 py-2 border border-purple-300 shadow-sm text-sm leading-4 font-medium rounded-md text-white bg-purple-500 hover:bg-purple-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500" href="<%= site.skating_path(contest.dance) %>">Calculations</a>
+    <% } %>
+  </div>
+  <table class="mb-8">
+    <thead>
+      <tr>
+        <% for name in [if contest.skating { "Rank" } else { "Points" }, first, second] { %>
+        <th class="row-head"><%= name %></th>
+        <% } %>
+        <% for name in contest.columns(marks) { %>
+        <th class="row-head bg-slate-200"><%= name %></th>
+        <% } %>
+      </tr>
+    </thead>
+    <% for c in contest.couples { %>
+    <tr>
+      <td class="row-main text-right"><%= commas(c.points) %></td>
+      <% for person in c.couple.names(event) { %><%= scores_person(site, person) %><% } %>
+      <% for cell in contest.cells(c) { %>
+      <td class="row text-right px-4 bg-slate-200"><%= cell %></td>
+      <% } %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% if contests.is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

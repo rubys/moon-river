@@ -117,8 +117,9 @@ recorded = [['POST', "/people/#{staff}/assign_judges"], ['POST', "/people/#{staf
 # (Lists as they are. Resetting takes the scores away, so that's asked last.)
 setup = [%w[GET /event/summary], %w[GET /event/settings], *%w[Description Options Judging Staff Heats Advanced].map { |tab| ['GET', "/event/settings?tab=#{tab}"] }, *%w[ages levels dances].map { |list| ['GET', "/event/#{list}"] }, %w[GET /event/clone],
   ['PATCH', "/event/#{run.(db, 'SELECT id FROM events').dig(0, 0)}?tab=Options&event[backnums]=1"]]
+standings = %w[by-level by-age by-studio multis pros instructor details/by-level details/by-age details/multis].flat_map { |page| %w[GET POST].map { |meth| [meth, "/scores/#{page}"] } }
 resets = [%w[POST /scores/reset], %w[POST /heats/reset_open], %w[POST /heats/reset_closed]]
-routes = [*tables, *setup, *heats, *paid, *billables, *categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], *recorded, %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging, *resets]
+routes = [*tables, *setup, *standings, *heats, *paid, *billables, *categories, *dances, *multis, *peopled, *entries, *solos, *formations, %w[GET /public/counter], %w[GET /event/counter], *recorded, %w[POST /event/start_heat], %w[GET /scores/callbacks], %w[POST /scores/callbacks], %w[GET /studios], %w[GET /studios/new], ['GET', "/studios/#{one[0]}"], ['GET', "/studios/#{two[0]}"], %w[GET /studios/0], ['GET', "/studios/#{one[0]}/edit"], ['DELETE', "/studios/#{one[0]}"], *judging, *resets]
 cases = routes.product(people.keys).map { |(meth, path), user| [meth, path, "test-#{user}"] }
 File.write(File.join(work, 'cases.json'), JSON.generate(cases))
 

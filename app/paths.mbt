@@ -229,6 +229,18 @@ fn Site::callbacks_path(self : Site, details : Bool) -> String {
 }
 
 ///|
+/// A page of scores: the best, or everyone's.
+fn Site::scores_path(self : Site, name : String, details : Bool) -> String {
+  "\{self.root}/scores/\{if details { "details/" } else { "" }}\{name}"
+}
+
+///|
+/// How a competition's places were worked out.
+fn Site::skating_path(self : Site, dance : Int64) -> String {
+  "\{self.root}/scores/skating/\{dance}"
+}
+
+///|
 fn Site::multis_path(self : Site) -> String {
   "\{self.root}/scores/multis"
 }

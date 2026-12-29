@@ -1,0 +1,4 @@
+<%! scores_cells(buckets : Array[Bucket], cells : Array[Array[String]]) %>
+<% for i, list in cells { %><% for cell in list { %>
+<td class="row text-right px-4 <%= buckets[i].shade() %>"><%= cell %></td>
+<% } %><% } %>

@@ -1,0 +1,2 @@
+<%! scores_names(who : Array[(String, String?)]) %>
+<td class="row-main"><% for i, one in who { %><% if i > 0 { %> and <% } %><% if one.1 is Some(path) { %><a href="<%= path %>"><%= one.0 %></a><% } else { %><%= one.0 %><% } %><% } %></td>

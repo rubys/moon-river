@@ -1,0 +1,18 @@
+<%! scores_head(buckets : Array[Bucket], first : String) %>
+<thead>
+  <% if buckets.filter(b => !b.marks.is_empty()).length() > 1 { %>
+  <tr>
+    <th colspan="2"></th>
+    <% for b in buckets { %>
+    <th colspan="<%= b.marks.length() %>" class="<%= b.shade() %>"><%= b.category %></th>
+    <% } %>
+  </tr>
+  <% } %>
+  <tr>
+    <th class="row-head"><%= first %></th>
+    <th class="row-head">Name</th>
+    <% for b in buckets { %><% for mark in b.marks { %>
+    <th class="row-head <%= b.shade() %>"><%= mark %></th>
+    <% } %><% } %>
+  </tr>
+</thead>

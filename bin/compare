@@ -63,6 +63,8 @@ class Area
   def ids(query) = sql(query).map { |r| r[0].to_i }
   # `mask`: [pattern, replacement]s for what's meant to be written differently.
   # `unordered`: a pattern whose second group is a list of names that Rails has in no set order.
+  # `level`: what the columns are called that tables are in order of, where Rails has rows with the same there in no set order, as it does parts that are danced in the same heat.
+  # `best`: tables have the first in each group, by the first two columns. Where some have as much Rails has one of them, whichever, and here they all are: that it's one of those is what's checked.
   # `ties`: a pattern whose second group is a list by count, the most first, that Rails has in no set order where counts are the same.
   # `by`: the headings of the columns that its last table is sorted by, if rows can be the same in those.
   # `keep`: this read saves something, such as the ranks a final deals out.
@@ -203,6 +205,49 @@ def tables(db, before, ids: true)
   end
 end
 
+# Rows of tables that have the same in a column, in order of what they say; or only the one that Rails has too.
+def level(bodies, columns, best)
+  pages = bodies.map { |html| Nokogiri::HTML5(html, max_errors: 0) }
+  said = ->(node) { node.text.gsub(/\s+/, ' ').strip }
+  # With where it leads, as two people may have the same name.
+  whole = ->(node) { [said.(node), *node.css('a').map { |a| a['href'] }] }
+  tables = pages.map { |page| page.css('table').to_a }
+  tables[1].each_with_index do |mine, i|
+    theirs = best && tables[0][i] ? tables[0][i].css('tr').map(&whole) : []
+    [mine, *(best ? [] : [tables[0][i]].compact)].each do |table|
+      rows = table.css('tr').select { |r| r.at_css('td') }
+      cells = ->(r) { r.css('td').to_a }
+      column = table.css('thead tr').last&.css('th').to_a.map(&said).index { |name| columns&.include?(name) }
+      next unless best || column
+      rows.slice_when { |a, b| (best ? [0, 1] : [column]).any? { |c| cells.(a)[c].to_s != cells.(b)[c].to_s } }.each do |same|
+        next if same.length < 2
+        if best
+          keep = same.find { |r| theirs.include?(whole.(r)) } or next
+          (same - [keep]).each(&:remove)
+        else
+          spot = same.last.next_sibling
+          home = same.last.parent
+          same.sort_by { |r| whole.(r) }.each { |r| spot ? spot.add_previous_sibling(r) : home.add_child(r) }
+        end
+      end
+    end
+  end
+  pages.each do |page|
+    # A heading in a link or a box, and its table.
+    parts = page.css('#multis-scores > *').to_a.drop(1).each_slice(2).to_a
+    heat = ->(part) { said.(part[0])[/\AHeat [\d.]+:/] }
+    # (One that's danced in several heats doesn't say which, so it goes last.)
+    several, parts = parts.partition { |part| heat.(part).nil? }
+    several.flatten.each { |node| node.parent.children.last.add_next_sibling(node) } if parts.any?
+    parts.slice_when { |a, b| heat.(a).nil? || heat.(a) != heat.(b) }.each do |same|
+      next if same.length < 2
+      spot = same.first[0].previous_sibling
+      same.sort_by { |part| said.(part[0]) }.flatten.each { |node| spot = spot.add_next_sibling(node) }
+    end
+  end
+  pages.map(&:to_html)
+end
+
 # With several of these at once, macOS sometimes has no address left for a while. Waits for one: for something that's safe to do again.
 def patiently
   tries = 0
@@ -315,7 +360,9 @@ check = lambda do |run|
           note.('data', theirs, mine) if theirs != mine
           next
         end
-        theirs, mine = [rails['body'], res.body.force_encoding('utf-8')].map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['ties'] ? b.sub(Regexp.new(q['ties'])) { $1 + $2.scan(%r{<li>(.*?)</li>}m).flatten.sort_by { |l| [-l[/\d+\z/].to_i, l] }.map { |l| "<li>#{l}</li>" }.join + '</ul>' } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
+        bodies = [rails['body'], res.body.force_encoding('utf-8')]
+        bodies = level(bodies, q['level'], q['best']) if q['level'] || q['best']
+        theirs, mine = bodies.map { |body| dom((q['mask'] || []).inject(body) { |b, (from, to)| b.gsub(Regexp.new(from), to) }.then { |b| q['unordered'] ? b.gsub(Regexp.new(q['unordered'])) { $1 + $2.strip.split(', ').sort.join(', ') } : b }.then { |b| q['ties'] ? b.sub(Regexp.new(q['ties'])) { $1 + $2.scan(%r{<li>(.*?)</li>}m).flatten.sort_by { |l| [-l[/\d+\z/].to_i, l] }.map { |l| "<li>#{l}</li>" }.join + '</ul>' } : b }.then { |b| q['by'] ? in_order(b, q['by']) : b }) }
         note.('page', theirs, mine) if theirs != mine
       end
     end

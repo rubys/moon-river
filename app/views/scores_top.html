@@ -1,0 +1,23 @@
+<%! scores_top(site : Site, by_ : Ladder, rungs : Array[Rung]) %>
+<div id="scores-by-<%= by_.name() %>">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Top Scores by <%= @web.humanize(by_.name()) %></h1>
+  <% let rungs = rungs.filter(r => !r.groups.iter().all(g => g.is_empty())) %>
+  <% for rung in rungs { %>
+  <h2 class="font-bold pt-4 text-4xl pb-5"><%= rung.name %></h2>
+  <table class="mb-8">
+    <thead>
+      <tr><th class="row-head">Group</th><th class="row-head">Points</th><th class="row-head">Name</th></tr>
+    </thead>
+    <% for i, group in rung.groups { %><% for s in best(group) { %>
+    <tr>
+      <td class="row-main"><a href="<%= site.scores_path("by-\{by_.name()}", true) %>#<%= rung.anchor(i) %>"><%= student_groups[i] %></a></td>
+      <td class="row-main text-right"><%= commas(s.points) %></td>
+      <%= scores_names(s.who) %>
+    </tr>
+    <% } %><% } %>
+  </table>
+  <% } %>
+  <% if rungs.is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

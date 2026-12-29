@@ -1,0 +1,120 @@
+<%! scores_page(site : Site, page : Page, name : String, details : Bool, updated : String?, callbacks : Bool, list : @web.Html) %>
+<div class="mx-auto md:w-5/6 w-full flex">
+  <div class="mx-auto">
+    <% if name is ("by-studio" | "pros" | "instructor") { %><%= notice(page) %><% } %>
+    <% if name == "by-level" && !details { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box" style="display: none;">
+        <li>Scores are organized by dance level (Newcomer, Bronze, Silver, Gold, etc.) and role (Leader/Follower).
+        <li>Click on <em>Followers</em> or <em>Leaders</em> or <em>Couples</em> to see all the scores for that group.
+        <li>Scores are aggregated across all dances within each level category.
+        <li>Use "All scores" button to toggle between summary and detailed views with individual judge scores.
+        <li>Average scores are calculated from all heats danced at that level.
+        <li>Page updates automatically when judges enter new scores (live scoring).
+        </li>
+        </ul>
+    </div>
+    <% } %>
+    <% if name == "by-age" && !details { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box" style="display: none;">
+        <li>Scores are organized by age category (A1, A2, Senior, etc.) and role (Leader/Follower).
+        <li>Click on <em>Followers</em> or <em>Leaders</em> or <em>Couples</em> to see all the scores for that group.
+        <li>Scores are aggregated across all dances within each age category.
+        <li>Use "All scores" button to toggle between summary and detailed views with individual judge scores.
+        <li>Average scores are calculated from all heats danced in that age category.
+        <li>Page updates automatically when judges enter new scores (live scoring).
+        </li>
+        </ul>
+    </div>
+    <% } %>
+    <% if name == "multis" && !details { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box" style="display: none;">
+        <li>Multi-dances (All Arounds, Three Heats, Triple Threats, Scholarships) show scores for each dance performed.
+        <li>Click on a heat name to see all detailed scores for that heat.
+        <li>If scrutineering is enabled, scores may show callbacks for semi-finals and finals.
+        <li>Each multi-dance is scored separately. Participants must meet minimum scores to advance to final rounds.
+        <li>Use "All scores" button to toggle between summary and detailed views with individual judge scores.
+        <li>Page updates automatically when judges enter new scores (live scoring).
+        </li>
+        </ul>
+    </div>
+    <% } %>
+    <% if name == "by-studio" { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box">
+        <li>Studio scores aggregate all results for each participating studio at the event.
+        <li><strong>Total Points</strong>: Sum of all scores from all heats for that studio. Rewards studios with more entries.
+        <li><strong>Average Points</strong>: Total points divided by number of scores, shown as a percentage. Rewards studios with higher individual scores.
+        <li>Both metrics provide different perspectives - total recognizes participation volume, average recognizes quality.
+        <li>Averages may not total to exactly 100% due to rounding to the nearest percentage.
+        <li>Page updates automatically during the event when judges enter new scores (live scoring).
+        <li>This public-facing page is often displayed on screens during the event for studio owners and participants.
+      </ul>
+    </div>
+    <% } %>
+    <% if name == "pros" { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box">
+        <li>Professional scores show results for professional-level heats where both partners are professionals.
+        <li>These are typically professional showcases, professional competitions, or professional-amateur partnerships dancing in professional divisions.
+        <li>Scores are organized by couple and may include placement rankings, judge scores, or other metrics based on the scoring system.
+        <li>Page updates automatically during the event when judges enter new scores (live scoring).
+        <li>Final results are available after all professional heats have been completed and scored.
+        <li>This public-facing page can be shared with participants and spectators to view results in real-time.
+      </ul>
+    </div>
+    <% } %>
+    <% if name == "instructor" { %>
+    <div data-controller="info-box">
+      <div class="info-button">&#x24D8;</div>
+      <ul class="info-box">
+        <li>Instructor scores show aggregated results for all instructors (Professionals) at the event.
+        <li>Scores are compiled across all heats where the instructor danced with their students.
+        <li>Results may include total points, average scores, placement counts, or other metrics depending on the scoring system used.
+        <li>Page updates automatically during the event when judges enter new scores (live scoring).
+        <li>Final scores are available after all heats have been judged and scores entered.
+        <li>This public-facing page can be shared with instructors and studios to view results in real-time.
+      </ul>
+    </div>
+    <% } %>
+    <% if !(name is ("by-studio" | "pros" | "instructor")) { %><%= notice(page) %><% } %>
+    <% if name == "instructor" { %>
+    <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Instructor Scores</h1>
+    <% } %>
+    <%= live("live-scores-\{site.name}") %>
+    <span data-controller="live-scores" action="<%= site.scores_path(name, details) %>">
+      <span class="hidden" id="last-score-update"><%= updated %></span>
+    </span>
+    <% if name == "by-studio" { %>
+    <div data-controller="info-box">
+    <div class="info-button">&#x24D8;</div>
+    <ul class="info-box">
+<li>Scores are presented first by total points, then by average points.
+  Total points are the sum of all scores entered for a studio.
+  Average points are the total points divided by the number of scores entered for a studio.  
+  The average is rounded to the nearest percentage point.
+  <ul class="ml-4 list-disc list-outside">
+    <li>Total Points rewards studios that have more entries.</li>
+    <li>Average Points rewards studios that have higher scores.</li>
+  </ul>
+<li>Averages may not total 100% due to rounding.</li>
+</ul>
+    </div>
+    <% } %>
+    <%= list %>
+    <% if name is ("by-level" | "by-age" | "multis") { %>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-blue-500 text-white inline-block font-medium" href="<%= site.scores_path(name, !details) %>"><% if details { %><%= match name { "by-level" => "By level scores"; "by-age" => "By age scores"; _ => "Multi scores" } %><% } else { %>All scores<% } %></a>
+    <% } %>
+    <% if callbacks { %>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-green-500 text-white inline-block font-medium" href="<%= site.callbacks_path(false) %>">Callbacks</a>
+    <% } %>
+    <a class="ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" href="<%= site.root %>/event/summary">Back to summary</a>
+  </div>
+</div>

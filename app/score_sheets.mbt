@@ -480,6 +480,20 @@ fn Site::all_sheets(
 ) -> Array[Json] raise {
   let (heats, _) = couples(self.db, "1 = 1", [])
   heats.stable_sort_by((a, b) => a.number().abs().compare(b.number().abs()))
+  let sheets = self.scored(all, heats)
+  let studios = names_by_id(self.db, "SELECT id, name FROM studios", [])
+  people
+  .filter(p => p.id != 0)
+  .filter_map(p => sheets.sheet(p, p.studio_id.bind(id => studios.get(id))))
+}
+
+///|
+/// Everything there is to tell how these heats went.
+fn Site::scored(
+  self : Site,
+  all : Array[@rows.Score],
+  heats : Array[Couple],
+) -> ScoreSheets raise {
   let dancing : Map[Int64, Array[Couple]] = Map([])
   let by_dance : Map[Int64, Array[Couple]] = Map([])
   for c in heats {
@@ -505,7 +519,7 @@ fn Site::all_sheets(
     children.get_or_init(m.parent_id, () => []).push(m)
   }
   let event = self.event()
-  let sheets : ScoreSheets = {
+  {
     event,
     agenda: agenda(self.db),
     dancing,
@@ -516,10 +530,6 @@ fn Site::all_sheets(
     children,
     results: Map([]),
   }
-  let studios = names_by_id(self.db, "SELECT id, name FROM studios", [])
-  people
-  .filter(p => p.id != 0)
-  .filter_map(p => sheets.sheet(p, p.studio_id.bind(id => studios.get(id))))
 }
 
 ///|

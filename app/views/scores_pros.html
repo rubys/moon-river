@@ -1,0 +1,32 @@
+<%! scores_pros(site : Site, marks : Array[String], list : Array[(String, Array[Contender])]) %>
+<div id="pros-scores">
+  <h1 class="font-bold mt-8 text-4xl pb-5 text-center">Pro Scores</h1>
+  <% for part in list { %>
+  <h2 class="font-bold pt-4 text-2xl pb-5"><%= part.0 %></h2>
+  <table class="mb-8">
+    <thead>
+      <tr>
+        <% for name in ["Points", "Lead", "Follow"] { %>
+        <th class="row-head"><%= name %></th>
+        <% } %>
+        <% for mark in marks { %>
+        <th class="row-head bg-slate-200"><%= mark %></th>
+        <% } %>
+      </tr>
+    </thead>
+    <% for c in part.1 { %>
+    <tr>
+      <td class="row-main text-right"><%= commas(c.points) %></td>
+      <%= scores_person(site, c.couple.lead) %>
+      <%= scores_person(site, c.couple.follow) %>
+      <% for n in c.counts { %>
+      <td class="row text-right px-4 bg-slate-200"><%= blank_if_none(n) %></td>
+      <% } %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% if list.is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

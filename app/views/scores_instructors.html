@@ -1,0 +1,58 @@
+<%! scores_instructors(site : Site, buckets : Array[Bucket], skills : Array[Skill], feedback : Array[Told]?, points : Array[Standing]?) %>
+<div id="instructor-scores">
+  <% if feedback is Some(list) { %>
+  <% if points is Some(_) { %>
+  <h2 class="font-bold pt-4 text-2xl pb-5">Feedback</h2>
+  <% } %>
+  <table class="mb-8">
+    <thead>
+      <tr>
+        <th class="row-head">Name</th>
+        <th class="row-head">Heats</th>
+        <% for skill in skills { %>
+        <th class="row-head"><abbr title="<%= skill.1 %>"><%= skill.0 %></abbr></th>
+        <% } %>
+      </tr>
+    </thead>
+    <% for told in list { %>
+    <tr>
+      <%= scores_person(site, told.person) %>
+      <td class="row text-right px-4"><%= told.scores %></td>
+      <% for skill in skills { %>
+      <td class="row text-center px-2">
+        <% if told.good.get(skill.0) is Some(n) { %><div class="text-green-600"><%= n %></div><% } %>
+        <% if told.bad.get(skill.0) is Some(n) { %><div class="text-red-600"><%= n %></div><% } %>
+      </td>
+      <% } %>
+    </tr>
+    <% } %>
+  </table>
+  <table class="ml-8 w-full mb-8">
+    <% for some in skills.chunks(5) { %>
+    <tr>
+      <% for skill in some { %>
+      <td><abbr><%= skill.0 %></abbr>: <span><%= skill.1 %></span></td>
+      <% } %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% if points is Some(list) { %>
+  <% if feedback is Some(_) { %>
+  <h2 class="font-bold pt-4 text-2xl pb-5">Points</h2>
+  <% } %>
+  <table class="mb-8">
+    <%= scores_head(buckets, "Points") %>
+    <% for s in list { %>
+    <tr>
+      <td class="row-main text-right"><%= s.points %></td>
+      <%= scores_names(s.who) %>
+      <%= scores_cells(buckets, s.cells()) %>
+    </tr>
+    <% } %>
+  </table>
+  <% } %>
+  <% if feedback.unwrap_or([]).is_empty() && points.unwrap_or([]).is_empty() { %>
+  <p class="my-8">No scores entered yet.</p>
+  <% } %>
+</div>

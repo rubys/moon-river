@@ -386,3 +386,9 @@ One program served all 547 events in the index, each from a copy made when it wa
 - Some comparisons failed only because macOS had no address left for a connection (`EADDRNOTAVAIL`), though few were open. `bin/compare` now waits and tries again.
 - **An explanation that fits isn't the cause until it's traced.** A test of recordings failed at the same time, and was put down to that too. Then it failed on Linux. It waited for what was so already, so it hardly checked
   that recording again replaces the first, and sometimes looked at the wrong moment. Wait for something that only the step itself makes true.
+
+## Scores while judging goes on (December 2026)
+
+- What Rails leaves to chance (which of those who tie comes first) made half of the differences at first. The comparison now puts both in the same order, and where Rails shows one of several, checks that it's one of ours.
+- **Rare events found the faults in showcase, once more.** Professionals who dance something twice, a competition whose first couple is scratched, and a final with a place missing are in a handful of live events each.
+- A made-up event with few enough scores to add up by hand showed what comparing had passed over: shares of 200%, which both apps gave.
