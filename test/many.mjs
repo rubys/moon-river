@@ -42,11 +42,11 @@ if (real) {
   mkdirSync(from);
   events = [["2027/alpha", "Alpha"], ["2027/beta/spring", "Beta"], ["2027/beta/fall", "Beta"], ["2028/alpha/showcase-ball", "Alpha"]].map(([path, owner]) => ({ path, owner, locale: "en_US", logo: "" }));
   const line = (name, password) => execFileSync("htpasswd", ["-nbB", name, password], { encoding: "utf8" }).trim();
-  sql(from + "/index.sqlite3", `CREATE TABLE users (id integer, userid varchar, password varchar, sites varchar); CREATE TABLE locations (id integer, key varchar, name varchar, logo varchar, locale varchar, user_id integer, sisters varchar, trust_level integer);
-    CREATE TABLE showcases (id integer, year integer, key varchar, name varchar, location_id integer, "order" integer);
+  sql(from + "/index.sqlite3", `CREATE TABLE users (id integer, userid varchar, password varchar, sites varchar); CREATE TABLE locations (id integer, key varchar, name varchar, logo varchar, locale varchar, user_id integer, sisters varchar, trust_level integer, latitude float, longitude float);
+    CREATE TABLE showcases (id integer, year integer, key varchar, name varchar, location_id integer, "order" integer, date varchar);
     INSERT INTO users VALUES (1, 'ann', '${line("ann", "a")}', 'Alpha'), (2, 'bob', '${line("bob", "b")}', 'Beta'), (3, 'nobody', NULL, 'Beta');
-    INSERT INTO locations VALUES (1, 'alpha', 'Alpha', NULL, 'en-US', NULL, NULL, 0), (2, 'beta', 'Beta', '', NULL, NULL, NULL, 0);
-    INSERT INTO showcases VALUES (1, 2027, 'showcase', 'Showcase', 1, 1), (2, 2027, 'spring', 'Spring', 2, 2), (3, 2027, 'fall', 'Fall', 2, 3), (4, 2028, 'showcase-ball', 'Ball', 1, 4), (5, 2028, 'showcase', 'Not there', 2, 5);`);
+    INSERT INTO locations VALUES (1, 'alpha', 'Alpha', NULL, 'en-US', NULL, NULL, 0, 40, -80), (2, 'beta', 'Beta', '', NULL, NULL, NULL, 0, NULL, NULL);
+    INSERT INTO showcases VALUES (1, 2027, 'showcase', 'Showcase', 1, 1, NULL), (2, 2027, 'spring', 'Spring', 2, 2, '2027-04-02'), (3, 2027, 'fall', 'Fall', 2, 3, NULL), (4, 2028, 'showcase-ball', 'Ball', 1, 4, NULL), (5, 2028, 'showcase', 'Not there', 2, 5, NULL);`);
   for (const [i, e] of events.entries()) {
     const file = `${from}/${e.path.replaceAll("/", "-")}.sqlite3`; copyFileSync(given, file);
     // What one event has, no other does.
@@ -60,7 +60,7 @@ const originals = () => events.map(e => [e.file, ...[e.file + "-wal"].filter(exi
 const before = originals();
 
 // Every event's pages at once, in no order, with only a few kept open.
-const pages = ["/studios", "/people", "/people/students", "/heats", "/public/heats", "/public/counter", "/solos/djlist", "/event/publish", "/categories", "/scores/callbacks"];
+const pages = ["", "/", "/studios", "/people", "/people/students", "/heats", "/public/heats", "/public/counter", "/solos/djlist", "/event/publish", "/categories", "/scores/callbacks"];
 const banner = /\n?<style>body::after.*?<\/style>/s;
 {
   const many = await start(port, ["--no-login"], { EVENTS_FROM: from, RAILS_DB_VOLUME: run + "/copies", EVENTS_OPEN: real ? 20 : 2 });
@@ -76,7 +76,7 @@ const banner = /\n?<style>body::after.*?<\/style>/s;
   if (many.said.replace(/^(fetched|\d+ events on).*\n/gm, "")) console.log(many.said.replace(/^(fetched|\d+ events on).*\n/gm, "").split("\n").slice(0, 10).join("\n"));
   await many.stop();
   // The same from a program for each.
-  mkdirSync(run + "/one"); let next = port + 1; const ports = Array.from({ length: 8 }, () => next++), different = [], statuses = {};
+  mkdirSync(run + "/one"); copyFileSync(from + "/index.sqlite3", run + "/one/index.sqlite3"); let next = port + 1; const ports = Array.from({ length: 8 }, () => next++), different = [], statuses = {};
   await each(events, 8, async e => {
     const at = ports.pop();
     copyFileSync(e.file, `${run}/one/${e.name}.sqlite3`); if (existsSync(e.file + "-wal")) copyFileSync(e.file + "-wal", `${run}/one/${e.name}.sqlite3-wal`);
@@ -124,6 +124,16 @@ if (!real) {
   is("a studio with several, without saying which", await status(prefix + "/2027/beta/studios"), 404);
   is("an event without a database", await status(prefix + "/2028/beta/studios"), 404);
   is("leaves no database behind", existsSync(run + "/signed/2028-beta.sqlite3"), false);
+  is("nobody's asked for a name to see the map", await status(prefix + "/studios/", as()), 200);
+  is("or a studio's events", await status(prefix + "/studios/beta/", as()), 200);
+  is("but are for an event's front page", await status(at(alpha) + "/", as()), 401);
+  is("which another's staff can't see, and may sign in again for", await status(at(alpha) + "/", as("bob:b")), 401);
+  is("a studio that isn't there", await status(prefix + "/studios/gamma/", as()), 404);
+  is("nothing is saved in the index", await status(prefix + "/studios/", as("ann:a", form)), 404);
+  const around = async e => [...(await ask(port, at(e) + "/", as(e.owner === "Alpha" ? "ann:a" : "bob:b"))).body.matchAll(/<a rel="(up|prev|next)" href="([^"]*)"/g)].map(m => `${m[1]} ${m[2]}`).join(", ");
+  is("Beta's first event leads to its next", await around(spring), `up ${prefix}/studios/beta, next ${at(fall)}/`);
+  is("Alpha's to the year after", await around(alpha), `up ${prefix}/studios/alpha, next ${at(events[3])}/`);
+  is("and back", await around(events[3]), `up ${prefix}/studios/alpha, prev ${at(alpha)}/`);
   is("the program is up", await status(prefix + "/up"), 200);
   await many.stop();
 

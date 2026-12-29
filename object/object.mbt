@@ -140,6 +140,9 @@ pub fn handle(
     },
     new_key: () => "",
     auth: None,
+    index: None,
+    maps: {},
+    campfire: None,
     started,
     offline: false,
   }

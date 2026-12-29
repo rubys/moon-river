@@ -33,7 +33,9 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | Judges' recordings, and the page where a student hears them | ported, compared with Rails for every live event and tried in a browser with a made-up microphone |
 | The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
 | The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
-| Creating events, studios' and users' accounts, and the list of all events (the index) | not yet |
+| An event's front page | ported, compared with Rails and tried in a browser. Summary, and Settings but for prices, are still Rails' |
+| The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
+| Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
 
 ## Differences
 
@@ -47,6 +49,13 @@ These are meant, and allowed for in the comparison.
 - Forms are accepted by where they come from (`Sec-Fetch-Site`, or `Origin`), not by a token.
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
+
+### The front page, and the index
+
+- The maps' studios come from the index each time, by the same projections. In showcase they're there once the maps have been drawn again.
+- Regions aren't on the map, and have no pages: what becomes of them is still to be decided. Up from a studio's page goes to the map, and from a year to all the events.
+- There are no buttons for a new event, passwords or administration yet. Links to the documentation and the demo go to showcase's.
+- The front page doesn't say that another server should be used, or that a browser is too old.
 
 ### People, and who may see what
 

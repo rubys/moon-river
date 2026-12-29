@@ -1,0 +1,8 @@
+<%! event_date(site : Site, event : Held) %>
+<% if event.date is Some(date) { %>
+<% if is_dated(date) { %>
+<span class="text-slate-400">- <span data-controller="date-range" data-date-range-year-value="<%= event.year %>" data-date-range-date-value="<%= date %>" data-date-range-target="output"><%= site.long_date(date) %></span></span>
+<% } else { %>
+<span class="text-slate-400">- <%= date %></span>
+<% } %>
+<% } %>

@@ -1,0 +1,109 @@
+<%! event_front(site : Site, front : Front) %>
+<div class="mx-auto md:w-2/3 lg:w-1/2">
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box">
+  <li>Edit event information on the Settings page.
+  <li>Add Studios, then add Professionals, Guests, and Students to Studios</li>
+  <li>Review Dances, then add Heats and Solos to Students.
+  <li>Define Agenda, then redo Heats.</li>
+  <li>A form to assign back numbers to all leaders can be found on the Backs page.</li>
+  <li>Publish when closer to the event.</li>
+  <li>Enter scores from the judges pages.</li>
+  <li>Click on the logo on the top right at any time to return to this page. Up arrow on your keyboard will return you to your studios page. Left and right will take you to other events,
+  </ul>
+</div>
+
+<%= around_links(front.around) %>
+
+  <h1 class="font-bold text-center text-4xl"><%= front.name %></h1>
+
+  <p class="mt-4 text-center"><%= front.location %></p>
+  <p class="mt-2 text-center" data-controller="date-range" data-date-range-date-value="<%= front.date %>">
+    <span data-date-range-target="output"><%= site.long_date(front.date) %></span>
+  </p>
+  <p class="mt-2 text-center"><%= front.heats %> <%= if front.heats == 1 { "heat" } else { "heats" } %>
+  <% if front.unscheduled > 0 { %>
+  + <%= front.unscheduled %> unscheduled
+  <% } %>
+  </p>
+
+  <% if !front.judges.is_empty() { %>
+  <h2 class="font-bold text-2xl mt-4 mb-2"><%= if front.judges.length() == 1 { "Judge" } else { "Judges" } %></h2>
+  <ul class="list-disc list-inside">
+    <% for judge in front.judges { %>
+      <li><%= @web.tag("a", [("class", if judge.1 { Some("opacity-40") } else { None }), ("href", Some(site.person_path(judge.0.id)))]) %><%= display_name(judge.0.name) %></a></li>
+    <% } %>
+  </ul>
+  <% } %>
+
+  <% if !front.djs.is_empty() { %>
+  <h2 class="font-bold text-2xl mt-4 mb-2">DJ<% if front.emcees.is_empty() { %> / Emcee<% } %></h2>
+  <ul class="list-disc list-inside">
+    <% for dj in front.djs { %>
+      <li><a href="<%= site.person_path(dj.id) %>"><%= display_name(dj.name) %></a></li>
+    <% } %>
+  </ul>
+  <% } %>
+
+  <% if !front.emcees.is_empty() { %>
+  <h2 class="font-bold text-2xl mt-4 mb-2">Emcee</h2>
+  <ul class="list-disc list-inside">
+    <% for emcee in front.emcees { %>
+      <li><a href="<%= site.person_path(emcee.id) %>"><%= display_name(emcee.name) %></a></li>
+    <% } %>
+  </ul>
+  <% } %>
+
+  <div class="mt-8 grid grid-cols-3 gap-1">
+    <a class="btn-green" href="<%= site.studios_path() %>">Studios</a>
+    <a class="btn-blue" href="<%= site.root %>/people/students">Students</a>
+    <a class="btn-green" href="<%= site.root %>/heats">Heats</a>
+
+    <a class="btn-pale-blue" href="<%= site.root %>/dances">Dances</a>
+    <a class="btn-pale-green" href="<%= site.root %>/categories">Agenda</a>
+    <% if front.backnums { %>
+    <a class="btn-pale-blue" href="<%= site.backs_path() %>">Backs</a>
+    <% } else { %>
+    <a role="link" aria-disabled="true" class="btn-pale-blue btn-disabled">Backs</a>
+    <% } %>
+
+    <a class="btn-grey" href="<%= site.root %>/event/summary">Summary</a>
+    <a class="btn-pale-orange" href="<%= site.root %>/event/publish">Publish</a>
+    <% if front.cloneable { %>
+    <a class="btn-purple" href="<%= site.root %>/event/settings">Clone</a>
+    <% } else { %>
+    <a class="btn-grey" href="<%= site.root %>/event/settings">Settings</a>
+    <% } %>
+  </div>
+
+  <% if front.campfire is Some(url) { %>
+  <p class="mt-8 text-center">
+  Questions or requests? Join us on <a class="font-bold" target="_blank" rel="noopener" href="<%= url %>">Campfire</a>.
+  </p>
+  <% } %>
+
+  <% let new = front.heats == 0 && front.unscheduled == 0 %>
+  <p class="mt-4 text-right">
+  See:
+  <%= @web.tag("a", [("class", if new { Some("font-bold text-xl text-purple-600") } else { None }), ("href", Some(DOCS))]) %>docs</a>,
+  <a href="https://github.com/rubys/showcase#readme">code</a>,
+  <a href="https://github.com/rubys/showcase/issues">issues</a>.
+  </p>
+
+  <% if new { %>
+<p class="mt-4">Click on the <span class="text-emerald-600">ⓘ</span> in the top
+left corner of this page to see helpful hints.</p>
+
+  <% if front.cloneable { %>
+<p class="font-bold mt-4">Click on the <span class="text-white bg-purple-600 p-1 rounded-md">Clone</span> button to copy data from previous events.</p>
+  <% } %>
+  <% } %>
+  <% if site.auth is Some({ owner: "Demo", .. }) { %>
+<p class="mt-4 p-2 border border-red-600 rounded-md">
+All data entered in this demo event is visible to everyone, and will be discarded about an hour after this
+demo is last accessed, or when a new version of the showcase software is deployed, whichever comes first.
+</p>
+  <% } %>
+</div>

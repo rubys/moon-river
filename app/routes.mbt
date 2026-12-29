@@ -66,8 +66,14 @@ fn Site::route(
   request : @web.Request,
   access : Access,
 ) -> Answer raise {
-  guard request.path.strip_prefix(self.root) is Some(rest) &&
-    rest is ['/', .. path] else {
+  if self.is_index() {
+    return self.index_route(request)
+  }
+  guard request.path.strip_prefix(self.root) is Some(rest) else {
+    raise NotFound
+  }
+  // The front page is there without its last slash as well.
+  guard (if rest == "" { "/" } else { rest.to_owned() }) is ['/', .. path] else {
     raise NotFound
   }
   let parts = path
@@ -105,6 +111,7 @@ fn Site::route(
     )
   }
   match (request.meth, parts) {
+    ("GET", [""]) => self.front(page, access).answer(self)
     ("GET", ["up"]) => { response: @web.Response::text("ok"), broadcasts: [], }
     ("GET", ["public" | "event", "counter"]) =>
       self.counter(page, get("layout"), get("names")).answer(self)

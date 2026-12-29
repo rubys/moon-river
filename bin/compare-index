@@ -1,0 +1,130 @@
+#!/usr/bin/env ruby
+# Compares the pages about all the events with showcase: the map, all the events, and those of each year, each studio, and each studio's year.
+#
+#   bin/compare-index [--invented]     (after bin/build and bin/assets; SHOWCASE names its checkout, whose db/index.sqlite3 is read)
+#
+# Rails is asked as in production, where these are pages made beforehand. An index with nothing in it, as in CI, or any with --invented, is given made-up places.
+# What's meant to differ is taken out of both, and is in docs/SHOWCASE.md: links to what isn't here yet, and where Up goes.
+showcase = File.expand_path(ENV.fetch('SHOWCASE', '~/git/showcase'))
+if ARGV[1] # the Rails side: PATHS.json OUT.json. (Before any `require`, which would load gems ahead of showcase's.)
+  Dir.chdir(showcase)
+  require File.join(showcase, 'config/environment')
+  Rails.logger.level = :fatal
+  answers = JSON.parse(File.read(ARGV[0])).map do |path|
+    # A page's logo stays for the next one that has none of its own, so each starts afresh.
+    EventController.logo = nil
+    status, _, body = Rails.application.routes.call('PATH_INFO' => path, 'REQUEST_METHOD' => 'GET', 'QUERY_STRING' => '', 'HTTP_HOST' => 'showcase.test', 'rack.url_scheme' => 'https', 'rack.input' => StringIO.new(''))
+    text = +''
+    body.each { |part| text << part }
+    [status, text]
+  rescue ActiveRecord::RecordNotFound
+    [404, '']
+  end
+  File.write(ARGV[1], JSON.generate(answers))
+  exit
+end
+
+require 'json'
+require 'net/http'
+require 'nokogiri'
+require 'fileutils'
+require 'socket'
+require 'tmpdir'
+here = File.expand_path('..', __dir__)
+work = Dir.mktmpdir('moon-river-index')
+at_exit { FileUtils.rm_rf(work) }
+index = File.join(work, 'rails/index.sqlite3')
+FileUtils.mkdir_p([File.join(work, 'rails'), File.join(work, 'from')])
+system('sqlite3', '-readonly', File.join(showcase, 'db/index.sqlite3'), ".backup '#{index}'", exception: true)
+sql = ->(query) { IO.popen(['sqlite3', '-separator', "\t", index, query], &:read).lines.map { |l| l.chomp.split("\t", -1) } }
+sql.('DELETE FROM showcases; DELETE FROM locations') if ARGV[0] == '--invented'
+if sql.('SELECT count(*) FROM locations') == [['0']]
+  places = [['quarterturn', 'Quarter Turn', 35.8, -78.6, 'en_US', nil], ['heeltoe', "Heel & Toe's", 50.4, 30.5, 'uk_UA', 'ras.jpg'], ['boxstep', 'Box <Step>', -33.9, 151.2, 'en_AU', 'ras.jpg'],
+            ['promenade', 'Promenade', 34.7, 135.2, 'ja_JP', ''], ['whisk', 'Whisk', 21.3, -157.8, nil, nil], ['pivot', 'Pivot', nil, nil, 'fr-CA', nil], ['twinkle', 'Twinkle', 53.5, -113.5, 'en_CA', nil]]
+  quote = ->(v) { v.nil? ? 'NULL' : v.is_a?(String) ? "'#{v.gsub("'", "''")}'" : v.to_s }
+  places.each_with_index { |p, i| sql.("INSERT INTO locations (id, key, name, latitude, longitude, locale, logo, created_at, updated_at) VALUES (#{[i + 1, *p, 0, 0].map(&quote).join(', ')})") }
+  # Rails needs a region for each: the nearest, or for one that isn't anywhere, the one it's given.
+  sql.("DELETE FROM regions; INSERT INTO regions (type, code, location, latitude, longitude, created_at, updated_at) VALUES ('fly', 'iad', 'Ashburn', 39.02, -77.46, 0, 0); UPDATE locations SET region = 'iad'")
+  held = [[2025, 'showcase', 'Showcase', 1, '2025-03-07'], [2025, 'spring', 'Spring Fling', 2, '2025-04-04 - 2025-04-06'], [2025, 'fall', 'Fall & All', 2, '2025-10-31 - 2025-11-02'], [2026, 'showcase', 'Showcase', 2, '9/8/2026'],
+          [2026, 'gala', 'Gala', 1, nil], [2026, 'showcase', 'Showcase', 3, '2026-12-31 - 2027-01-01'], [2027, 'showcase', 'Showcase', 4, ''], [2027, 'showcase', 'Showcase', 6, '2027-02-05 - 2027-02-06'], [2027, 'ball', 'Ball', 6, '2027-05-01']]
+  held.each_with_index { |h, i| sql.("INSERT INTO showcases (id, year, key, name, location_id, date, \"order\", created_at, updated_at) VALUES (#{[i + 1, *h, i + 1, 0, 0].map(&quote).join(', ')})") }
+end
+FileUtils.cp(index, File.join(work, 'from'))
+
+keys = sql.('SELECT key FROM locations ORDER BY key').flatten
+years = sql.('SELECT DISTINCT year FROM showcases ORDER BY year').flatten
+both = sql.('SELECT DISTINCT s.year, l.key FROM showcases s JOIN locations l ON l.id = location_id').map { |y, k| "/#{y}/#{k}/" }
+# (Where a studio's one event has no name of its own, this is the event.)
+alone = sql.("SELECT s.year, l.key FROM showcases s JOIN locations l ON l.id = location_id WHERE s.key = 'showcase' AND (SELECT count(*) FROM showcases o WHERE o.year = s.year AND o.location_id = l.id) = 1").map { |y, k| "/#{y}/#{k}/" }
+idle = years.product(keys).map { |y, k| "/#{y}/#{k}/" } - both
+paths = ['/studios/', '/events/', *years.map { |y| "/#{y}/" }, *keys.map { |k| "/studios/#{k}/" }, *(both - alone), *idle.sample(10, random: Random.new(1)), '/studios/nowhere/', '/1999/', '/1999/nowhere/']
+File.write(File.join(work, 'paths.json'), JSON.generate(paths))
+regions = File.join(work, 'rails/showcases.yml')
+env = { 'RAILS_ENV' => 'production', 'RAILS_APP_DB' => 'index', 'RAILS_DB_VOLUME' => File.dirname(index), 'SECRET_KEY_BASE_DUMMY' => '1', 'DATABASE_URL' => nil, 'RAILS_PROXY_HOST' => nil }
+# The list that production makes from the index.
+system(env, 'ruby', '-r./lib/region_configuration', '-ryaml', '-e', "File.write(#{regions.inspect}, YAML.dump(RegionConfiguration.generate_showcases_data))", chdir: showcase, exception: true)
+system(env, 'ruby', File.expand_path(__FILE__), File.join(work, 'paths.json'), File.join(work, 'answers.json'), chdir: showcase, err: File.join(work, 'log'), out: File::NULL) or abort "Rails failed:\n#{File.read(File.join(work, 'log')).lines.first(15).join}"
+answers = JSON.parse(File.read(File.join(work, 'answers.json')))
+
+port = TCPServer.new('127.0.0.1', 0).then { |s| s.addr[1].tap { s.close } }
+pid = spawn({ 'EVENTS_FROM' => File.join(work, 'from'), 'RAILS_DB_VOLUME' => File.join(work, 'mine'), 'PORT' => port.to_s }, File.join(here, 'bin/moon-river'), chdir: here, %i[out err] => File.join(work, 'mine.log'))
+at_exit { Process.kill('TERM', pid) rescue nil }
+200.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.02) }
+
+# A page as a browser reads it, without what's meant to differ. The dots of the map are compared by themselves.
+read = lambda do |html, dots|
+  page = Nokogiri::HTML5(html, max_errors: 0)
+  body = page.at('body')
+  body.css('a').each do |a|
+    a['href'] = 'DOCS' if a['href'].to_s.include?('/docs/')
+    a.remove if %w[New\ Event Auth Admin Regions Map].include?(a.text.strip)
+    a['href'] = '/' if a.at('img')
+    a.remove if a['rel'] == 'up'
+    a['href'] = '/events/' if a.text.strip == 'Index'
+  end
+  body.css('h1 a').each { |a| a.replace(a.children) }
+  body.css('style, li:contains("New Event")').each(&:remove)
+  body.css('p:contains("There are no showcases")').each { |p| p.content = p.text[/There are no.*?\./] }
+  body.css('svg a').each { |a| dots << [a['href'].chomp('/'), a['xlink:title'], a.at('circle')['cx'], a.at('circle')['cy']] unless a['class'] == 'region-marker'; a.remove }
+  lines = []
+  walk = lambda do |node|
+    if node.text? then lines << node.text.gsub(/\s+/, ' ').strip.inspect unless node.text.strip.empty?
+    elsif node.element?
+      attrs = node.attribute_nodes.map { |x| %( #{x.name}="#{x.value.gsub(/\s+/, ' ').strip}") }.sort.join
+      # Around the buttons that aren't here, and spans that Rails opens where it means to close them.
+      lines << "<#{node.name}#{attrs}>" unless %w[span br].include?(node.name) && attrs.empty? || attrs =~ /class="(mt-8|flex w-full mt-8 mb-8|flex-auto|flex-none flex flex-col)"/ && node.name == 'div'
+      node.children.each(&walk)
+    end
+  end
+  walk.(body)
+  lines
+end
+different = 0
+statuses = Hash.new(0)
+drawn = placed = 0
+Net::HTTP.start('127.0.0.1', port) do |http|
+  paths.zip(answers).each do |path, (status, body)|
+    mine = http.get(path)
+    statuses[status] += 1
+    wrong = "Rails #{status}, here #{mine.code}" if mine.code.to_i != status
+    if !wrong && status == 200
+      theirs, ours = [], []
+      a, b = read.(body, theirs), read.(mine.body.force_encoding('utf-8'), ours)
+      if path == '/studios/'
+        # Theirs has the studios there were when it was drawn.
+        listed = ours.to_h { |d| [d[0], d] }
+        theirs.select! { |d| keys.include?(d[0].split('/').last) }
+        off = theirs.reject { |d| listed[d[0]]&.values_at(0, 2, 3) == d.values_at(0, 2, 3) }
+        drawn, placed = theirs.length, ours.length
+        wrong = "dots: #{off.first(5)}, here #{off.first(5).map { |d| listed[d[0]] }}" if off.any?
+      end
+      at = a.zip(b).index { |x, y| x != y } || (a.length unless a.length == b.length)
+      wrong ||= "line #{at}:\n    Rails #{a[at]}\n    here  #{b[at]}" if at
+    end
+    next unless wrong
+    different += 1
+    puts "#{path}: #{wrong}" if different <= 8
+  end
+end
+puts "index: #{paths.length} pages compared with Rails (#{statuses.sort.map { |s, n| "#{n} #{s}" }.join(', ')}); #{different} different; #{placed} studios on the maps, #{drawn} of them where showcase drew them"
+exit(different.zero? && statuses[200] > 5 ? 0 : 1)

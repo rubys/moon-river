@@ -37,6 +37,11 @@ mkdir -p "$here/public"
 if [ -d "$here/public/assets" ]; then mv "$here/public/assets" "$work/old-assets"; fi
 mv public/assets "$here/public/assets"
 cp public/intertwingly.png "$here/public/"
+# The studios' logos.
+for f in public/*.gif public/*.jpg public/*.webp public/*.png; do case $f in *apple-touch*) ;; *) cp "$f" "$here/public/" ;; esac; done
+# The maps, without the studios, which come from the index.
+mkdir -p "$here/public/maps"
+for map in us eu au jp; do grep '^<path ' "app/views/event/_${map}map.html.erb" > "$here/public/maps/$map.svg"; done
 # The one stylesheet that only its own page asks for.
 cp app/assets/stylesheets/dictaphone.css "$here/public/"
 # What PDFs are made with. The templates, in typst/, are kept here.

@@ -13,32 +13,12 @@ priv struct Listed {
 }
 
 ///|
-/// The events, by path: 2025/boston, or 2025/boston/spring where a studio has several or gives its one a name.
+/// The events, by path.
 fn listed(index : @db.Db) -> Map[String, Listed] raise {
-  let rows = index.query(
-    "SELECT s.year, l.key, s.key, l.name, l.locale, l.logo, (SELECT count(*) FROM showcases o JOIN locations m ON m.id = o.location_id WHERE o.year = s.year AND m.key = l.key) FROM showcases s JOIN locations l ON l.id = s.location_id ORDER BY s.year, l.key, s.\"order\"",
-    [],
-  )
   let events : Map[String, Listed] = Map([])
   let names : Map[String, String] = Map([])
-  for row in rows {
-    guard row
-      is [
-        Integer(year),
-        Text(place),
-        Text(key),
-        Text(owner),
-        locale,
-        logo,
-        count,
-      ] else {
-      continue
-    }
-    let path = if key == "showcase" && count is Integer(1) {
-      "\{year}/\{place}"
-    } else {
-      "\{year}/\{place}/\{key}"
-    }
+  for event in @app.events_in(index) {
+    let path = event.path
     let name = path.replace_all(old="/", new="-")
     // The name becomes a file's, and two events can't share one.
     guard name
@@ -51,17 +31,13 @@ fn listed(index : @db.Db) -> Map[String, Listed] raise {
       fail("\{path} and \{other} would have the same database, \{name}")
     }
     names[name] = path
-    let or = (value : @db.Value, usual) => {
-      match value {
-        Text(text) if text != "" => text
-        _ => usual
-      }
-    }
     events[path] = {
       name,
-      owner,
-      locale: or(locale, "en_US").replace_all(old="-", new="_"),
-      logo: or(logo, "arthur-murray-logo.gif"),
+      owner: event.place.name,
+      locale: event.place.locale
+      .unwrap_or("en_US")
+      .replace_all(old="-", new="_"),
+      logo: event.place.logo.unwrap_or("arthur-murray-logo.gif"),
     }
   }
   events

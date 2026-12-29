@@ -1,0 +1,75 @@
+<%! studios_map(site : Site, maps : Array[(String, Array[Dot])], rows : Array[Array[Place?]]) %>
+<div class="mx-auto" data-controller="mapper">
+
+<div data-controller="info-box">
+  <div class="info-button">&#x24D8;</div>
+  <ul class="info-box space-y-2">
+  <li>When you see an &#x24D8; in the top left corner of the page, you
+can click on it to see helpful hints.</li>
+  <li>Click on it again to dismiss the hints.</li>
+  <li>Skim the <a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="<%= DOCS %>">Documentation</a> pages.
+  A <a href="<%= DOCS %>">docs</a> link appears at the bottom of the main page for each event.</li>
+  <li>Try the <a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="https://smooth.fly.dev/showcase/demo/">Demo</a>.
+  Any data entered there will normally be reset after about an hour of inactivity.</li>
+  <li>Click a city below to get started.  Access to an individual event will require a
+    <a class="underline" href="<%= DOCS %>ops/Passwords">password</a> and permission from the event owner.</li>
+  </ul>
+</div>
+
+<h1 class="mt-8 text-center font-bold text-4xl mb-8">Showcase Sites</h1>
+
+<div class="flex w-full">
+<div class="flex-auto">
+<div style="width: 100%;">
+<div style="height: 60vw; max-height: 500px; position: relative;">
+<% for map in maps { %>
+<% let us = map.0 == "us" %>
+<svg version="1.1" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="overflow: hidden; position: absolute; top: 0; left: 0; display: <%= if us { "block" } else { "none" } %>" viewBox="<%= if us { "50 -30 900 530" } else { "50 0 600 500" } %>" preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink">
+<%= @web.Html::raw(site.maps.get(map.0).unwrap_or("")) %>
+<% for dot in map.1 { %>
+<a xlink:title="<%= dot.place.name %>" href="<%= "\{site.root}/studios/\{dot.place.key}" %>">
+  <circle cx="<%= dot.x %>" cy="<%= dot.y %>" r="8" fill="#000080" stroke="#ffffff" style="cursor: pointer;" stroke-width="1"/>
+</a>
+<% } %>
+</svg>
+<% } %>
+</div>
+
+<div class="mt-4">
+<a rel="prev" class="cursor-pointer float-left ml-2 text-2xl">&#x2190;</a>
+<a rel="next" class="cursor-pointer float-right mr-16 text-2xl">&#x2192;</a>
+</div>
+</div>
+</div>
+
+<div class="flex-none">
+<div class="flex flex-col justify-end">
+  <a class="btn-green" href="https://smooth.fly.dev/showcase/demo/">Demo</a>
+  <a class="btn-green my-2" href="<%= DOCS %>">Documentation</a>
+</div>
+</div>
+</div>
+
+<div id="studios-list" class="w-full">
+<ul class="grid gap-4 grid-cols-4">
+<% for row in rows { %>
+<% for place in row { %>
+<% if place is Some(place) { %>
+  <li class="w-full">
+    <span class="text-slate-500"><a class="cursor-pointer" href="<%= site.studio_events_path(place.key) %>"><%= place.name %></a></span>
+  </li>
+<% } else { %>
+  <li class="w-full">&nbsp;</li>
+<% } %>
+<% } %>
+<% } %>
+</ul>
+</div>
+
+<p class="mt-4">Click on the <span class="text-emerald-600">&#x24D8;</span> in the top
+    left corner of this page to see helpful hints.</p>
+
+<%= see_also() %>
+
+<a class="btn-blue" href="<%= site.root %>/events/">Index</a>
+</div>

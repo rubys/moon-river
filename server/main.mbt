@@ -51,7 +51,13 @@ async fn one_event(login~ : Bool, volume : String) -> @app.Site {
     }
   }
   let db = @native.open(file)
-  site(name, db, auth)
+  let index = match auth {
+    Some(auth) => Some(auth.index)
+    None if @fs.exists("\{volume}/index.sqlite3") =>
+      Some(@native.open("\{volume}/index.sqlite3"))
+    None => None
+  }
+  { ..site(name, db, auth), index, }
 }
 
 ///|
@@ -67,20 +73,34 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
   } else {
     Folder(from)
   }
-  // Until an event is opened there's no database. The index stands in, as it has none of an event's tables.
   source.fetch_index(volume)
   let index = @native.open("\{volume}/index.sqlite3")
   let auth : @app.Auth? = if login { Some({ owner: "", index, }) } else { None }
-  let common = site("", index, auth)
+  let common = site("index", index, auth)
   Events::new(
     {
       ..common,
+      index: Some(index),
+      maps: maps(),
       head: "\{common.head}\n<style>body::after { content: 'A trial, on a copy: what is changed here will be lost.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
     },
     source,
     index,
     volume,
   )
+}
+
+///|
+/// What bin/assets took from showcase. Without them there are only the dots.
+async fn maps() -> Map[String, String] {
+  let maps : Map[String, String] = Map([])
+  for name in ["us", "eu", "au", "jp"] {
+    let file = "public/maps/\{name}.svg"
+    if @fs.exists(file) {
+      maps[name] = @fs.read_file(file).text()
+    }
+  }
+  maps
 }
 
 ///|
@@ -132,6 +152,9 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
     auth,
     started: @env.now().to_string(),
     offline: false,
+    index: None,
+    maps: {},
+    campfire: env("CAMPFIRE_INVITE_URL"),
   }
 }
 
@@ -157,6 +180,12 @@ fn static_file(assets : String, path : String) -> (String, String)? {
     "text/css"
   } else if rest.has_suffix(".png") {
     "image/png"
+  } else if rest.has_suffix(".gif") {
+    "image/gif"
+  } else if rest.has_suffix(".jpg") {
+    "image/jpeg"
+  } else if rest.has_suffix(".webp") {
+    "image/webp"
   } else if rest.has_suffix(".svg") {
     "image/svg+xml"
   } else if rest.has_suffix(".wasm") {
@@ -455,28 +484,25 @@ async fn main {
             ..write_string(text)
             .end_response()
           }
-          if path == "\{assets}/up" {
-            plain(200, "ok")
-            return
-          }
-          guard events.path_of(path) is Some(at) else {
-            plain(404, "There's no such event.")
-            return
-          }
-          let event = events.enter(at) catch {
-            e if @async.is_being_cancelled() => raise e
-            Missing(name) => {
-              say("\{name} is in the index, but there's no database")
-              plain(404, "This event's database isn't there.")
-              return
+          if events.path_of(path) is Some(at) {
+            let event = events.enter(at) catch {
+              e if @async.is_being_cancelled() => raise e
+              Missing(name) => {
+                say("\{name} is in the index, but there's no database")
+                plain(404, "This event's database isn't there.")
+                return
+              }
+              e => {
+                say("\{at} not opened: \{e}")
+                plain(503, "This event can't be opened now.")
+                return
+              }
             }
-            e => {
-              say("\{at} not opened: \{e}")
-              plain(503, "This event can't be opened now.")
-              return
-            }
+            (event.site, () => event.done())
+          } else {
+            // The pages about all of them.
+            (events.common, () => ())
           }
-          (event.site, () => event.done())
         }
       }
       defer done()

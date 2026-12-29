@@ -32,6 +32,8 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
     _ => parts
   }
   match (meth, parts) {
+    // The event's front page.
+    ("GET", [""]) => Owners(None, trust=25)
     (
       "GET",
       ["up"]
@@ -116,6 +118,9 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
 ///|
 /// Whether a path can be seen without signing in, so the server knows not to ask.
 pub fn Site::is_public(self : Site, path : String) -> Bool {
+  if self.is_index() {
+    return true
+  }
   match path.strip_prefix(self.root) {
     Some("/up" | "/public/counter" | "/event/counter" | "/public/tables") =>
       true

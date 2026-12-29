@@ -62,7 +62,7 @@ events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. Each is c
 first asked for. **What's saved stays in the copy**: nothing goes back. `EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
 
 ```sh
-EVENTS_FROM=~/git/showcase/db bin/moon-river --no-login     # then http://127.0.0.1:3000/2025/boston/studios
+EVENTS_FROM=~/git/showcase/db bin/moon-river --no-login     # then http://127.0.0.1:3000/
 ```
 
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
@@ -106,6 +106,8 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
 | `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
 | `node test/offline.mjs DATABASE` | a judge's browser with the network gone, silent, losing answers, or asking for a password (`BROWSER=webkit` for Safari's engine) |
+| `bin/compare-index` | the map, all the events, and those of each year and studio, against Rails, and that studios are on the maps where showcase drew them |
+| `node test/index.mjs DATABASE` | from the map to a studio, an event and its front page in Chromium, and the keys between them |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 

@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
   "moonbitlang/core/string",
   "rubys/moon_river/db",
   "rubys/moon_river/placing",

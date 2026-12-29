@@ -1,0 +1,6 @@
+<%! around_links(around : Around) %>
+<span data-controller="event-navigation">
+  <a rel="up" href="<%= around.up %>"></a>
+  <% if around.before is Some(before) { %><a rel="prev" href="<%= before %>"></a><% } %>
+  <% if around.after is Some(after) { %><a rel="next" href="<%= after %>"></a><% } %>
+</span>
