@@ -383,5 +383,6 @@ One program served all 547 events in the index, each from a copy made when it wa
   sample). Showcase does it too, so comparing the two says nothing.
 - Going by line number, as Rails does for ages and levels, is right until a line is added. Then everyone's level is wrong, and nothing says so.
 - Every live event was needed: the only one with gaps in how its levels are numbered isn't in the sample, nor are the two where Rails refuses partnerless entries.
-- Some comparisons, and once a browser test, failed only because macOS had no address left for a connection (`EADDRNOTAVAIL`), though few were open. `bin/compare` now waits and tries again. For a browser test, look for that before
-  looking for a mistake, and don't run other comparisons beside it.
+- Some comparisons failed only because macOS had no address left for a connection (`EADDRNOTAVAIL`), though few were open. `bin/compare` now waits and tries again.
+- **An explanation that fits isn't the cause until it's traced.** A test of recordings failed at the same time, and was put down to that too. Then it failed on Linux. It waited for what was so already, so it hardly checked
+  that recording again replaces the first, and sometimes looked at the wrong moment. Wait for something that only the step itself makes true.

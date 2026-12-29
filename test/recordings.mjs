@@ -36,7 +36,8 @@ const p = await context.newPage(); p.setDefaultTimeout(8000);
 const errors = [], asked = []; p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => { asked.push(d.message()); d.accept(); });
 p.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("/events/console")) errors.push(`${r.status()} ${r.url()}`); });
 const shot = async name => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
-const until = async (what, get, want) => { for (let i = 0; i < 40 && String(await get()) !== String(want); i++) await p.waitForTimeout(100); is(what, String(await get()), String(want)); };
+const until = async (what, get, want) => { let got = String(await get()); for (let i = 0; i < 40 && got !== String(want); i++) { await p.waitForTimeout(100); got = String(await get()); } is(what, got, String(want)); };
+let uploads = 0; p.on("requestfinished", r => { if (r.url().endsWith("/upload")) uploads++; });
 const clips = () => p.locator(".clip").count(), saved = () => p.locator(".clip[data-path]:not([data-unsaved])").count();
 const record = async (ms = 700) => { await p.click(".record:not([disabled])"); await p.waitForTimeout(ms); await p.click(".stop"); };
 const menu = () => p.$$eval("#subject-select option", all => all.map(o => o.value).join());
@@ -47,7 +48,8 @@ await p.goto(`${url}/people/9000`); await p.click("text=Record comments"); await
 await p.waitForSelector(".record:not([disabled])"); is("couples in heat 1", await menu(), "9001,9002");
 await until("the page has its styles", () => p.evaluate(() => getComputedStyle(document.querySelector(".record")).backgroundColor), "rgb(0, 136, 204)");
 await record(); await until("saved", saved, 1); is("for the first couple", kept(), "9001"); await shot("recording");
-await record(); await until("again, in its place", async () => `${await clips()} ${await saved()} ${kept()} ${files()}`, "1 1 9001 1");
+await record(); // (All but the count of uploads is so before it's sent, too.)
+await until("again, in its place", async () => `${uploads} ${await clips()} ${await saved()} ${kept()} ${files()}`, "2 1 1 9001 1");
 await p.selectOption("#subject-select", "9002"); await record(); await until("and for the second", kept, "9001,9002");
 
 // On to the next heat, and on again without pressing Stop.
