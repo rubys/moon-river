@@ -58,8 +58,10 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 `RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
 `RAILS_STORAGE`, `RAILS_PROXY_HOST`, `BUCKET_NAME`, `AWS_*`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
 With `EVENTS_FROM`, it serves every event in an index instead of one, as a trial (`server/events.mbt`). That's a folder with `index.sqlite3` and the
-events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. Each is copied to `RAILS_DB_VOLUME` (a new temporary folder, unless it's set) when it's
-first asked for. **What's saved stays in the copy**: nothing goes back. `EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
+events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. **A folder's events are used where they are, and changed**, so it should be one that can be
+refreshed from elsewhere, with the server stopped: it would go on using the files it has open. With `RAILS_DB_VOLUME`, each is copied there when it's first asked for, and the
+folder is only read. Events from the cloud are always copied, to a new temporary folder unless `RAILS_DB_VOLUME` is set, and nothing goes back.
+`EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
 
 ```sh
 EVENTS_FROM=~/git/showcase/db bin/moon-river --no-login     # then http://127.0.0.1:3000/

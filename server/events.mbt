@@ -1,6 +1,6 @@
 // Many events from one program: each request is for the event its path names, and sees only that event's
-// database. The index says which events there are. Databases are copied here from a folder, or from the cloud,
-// when they're first asked for, and what's saved goes into the copy and nowhere else.
+// database. The index says which events there are. A folder's databases are used where they are, or copied to another
+// folder when they're first asked for; those in the cloud are always copied. What's saved goes no further than that.
 
 ///|
 /// An event the index lists, with what showcase's configuration would have for it.
@@ -129,11 +129,6 @@ async fn Source::fetch(self : Source, name : String, volume : String) -> Unit {
 /// Copies the index, from which everything else is known.
 async fn Source::fetch_index(self : Source, volume : String) -> Unit {
   @fs.mkdir(volume, recursive=true, allow_exist=true)
-  if self is Folder(folder) && @fs.realpath(folder) == @fs.realpath(volume) {
-    fail(
-      "RAILS_DB_VOLUME is where the events come from: it has to be another folder, for copies",
-    )
-  }
   self.fetch("index", volume)
 }
 
@@ -145,14 +140,17 @@ async fn Events::new(
   index : @db.Db,
   volume : String,
 ) -> Events {
-  let passwords = index
-    .query("SELECT password FROM users WHERE password IS NOT NULL", [])
-    .filter_map(row => if row is [Text(line)] { Some(line) } else { None })
-  @fs.write_file(
-    "\{volume}/htpasswd",
-    @utf8.encode(passwords.join("\n") + "\n"),
-    permission=0o600,
-  )
+  // A folder that's used as it is has its own.
+  if !@fs.exists("\{volume}/htpasswd") {
+    let passwords = index
+      .query("SELECT password FROM users WHERE password IS NOT NULL", [])
+      .filter_map(row => if row is [Text(line)] { Some(line) } else { None })
+    @fs.write_file(
+      "\{volume}/htpasswd",
+      @utf8.encode(passwords.join("\n") + "\n"),
+      permission=0o600,
+    )
+  }
   {
     common,
     listed: listed(index),

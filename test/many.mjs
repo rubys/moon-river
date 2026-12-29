@@ -154,8 +154,16 @@ if (!real) {
   is("an event that isn't in the cloud", await status(prefix + "/2028/beta/studios"), 404);
   is("the cloud was only read", asked.filter(a => !a.startsWith("GET")).length, 0);
   await far.stop(); cloud.close();
-  let refused = ""; try { await start(port, [], { EVENTS_FROM: from, RAILS_DB_VOLUME: from }); } catch (e) { refused = e.message; }
-  is("won't use the originals as its copies", refused.includes("another folder"), true);
+  // Without a place for copies, a folder is used as it is.
+  const place = run + "/place"; mkdirSync(place); for (const file of readdirSync(from)) copyFileSync(`${from}/${file}`, `${place}/${file}`);
+  writeFileSync(place + "/htpasswd", execFileSync("htpasswd", ["-nbB", "ann", "there"]));
+  const there = hash(place + "/htpasswd"), files = readdirSync(place).join(), here = await start(port, [], { EVENTS_FROM: place });
+  is("the folder's own passwords count", `${await status(at(alpha) + "/", as("ann:a"))} ${await status(at(alpha) + "/", as("ann:there"))}`, "401 200");
+  await status(at(alpha) + "/event/start_heat", as("ann:there", { ...form, body: "heat=70" }));
+  is("what's saved is in the folder", sql(`${place}/${alpha.name}.sqlite3`, "SELECT current_heat FROM events"), "70");
+  is("nothing was copied, or added to it", `${/fetched/.test(here.said)} ${readdirSync(place).join() === files}`, "false true");
+  is("nor its passwords changed", hash(place + "/htpasswd") === there, true);
+  await here.stop();
 }
 is("the originals are as they were", originals() === before, true);
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

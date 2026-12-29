@@ -82,7 +82,7 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
       ..common,
       index: Some(index),
       maps: maps(),
-      head: "\{common.head}\n<style>body::after { content: 'A trial, on a copy: what is changed here will be lost.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
+      head: "\{common.head}\n<style>body::after { content: 'A trial: what is changed here is only kept until the events are next refreshed.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
     },
     source,
     index,
@@ -424,10 +424,11 @@ async fn main {
   let login = !args.contains("--no-login")
   let (sites, volume) = match env("EVENTS_FROM") {
     Some(from) => {
-      // Copies are kept only where they're asked to be.
       let volume = match env("RAILS_DB_VOLUME") {
         Some(volume) => volume
-        None => @fs.tmpdir(prefix="moon-river-events-")
+        None if from == "cloud" => @fs.tmpdir(prefix="moon-river-events-")
+        // No copies: what's there is used, and changed.
+        None => from
       }
       (Many(many_events(login~, from, volume)), volume)
     }
@@ -449,7 +450,7 @@ async fn main {
       say("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
     Many(events) =>
       say(
-        "\{events.listed.length()} events on http://127.0.0.1:\{port}\{assets}/, copied to \{volume}",
+        "\{events.listed.length()} events on http://127.0.0.1:\{port}\{assets}/, in \{volume}",
       )
   }
   // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.
