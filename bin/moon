@@ -3,5 +3,5 @@
 # installed in your home directory and every checkout uses the version in .moon-version.
 root=$(cd "$(dirname "$0")/.." && pwd)
 home="$root/.toolchain/home"
-[ -x "$home/.moon/bin/moon" ] || { echo "no toolchain: see README.md, Set up" >&2; exit 1; }
+[ -x "$home/.moon/bin/moon" ] || { echo "no toolchain: see docs/DEVELOPING.md, Set up" >&2; exit 1; }
 HOME="$home" MOON_HOME="$home/.moon" PATH="$home/.moon/bin:$PATH" exec "$home/.moon/bin/moon" "$@"

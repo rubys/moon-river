@@ -3,6 +3,7 @@
 #   bin/test            all of them, side by side
 # The full comparison, for the end of an area: bin/compare studios -- $(bin/sample --all)
 cd "$(dirname "$0")/.."
+. bin/env
 bin/build >/dev/null 2>&1 && bin/build-offline >/dev/null 2>&1 || { bin/build; bin/build-offline; exit 1; }
 logs=$(mktemp -d)
 event=$(bin/sample | while read -r d; do [ "$(sqlite3 -readonly "$d" "SELECT count(*) > 3 FROM studios WHERE name = trim(name)" 2>/dev/null)" = 1 ] && echo "$d" && break; done)
@@ -42,9 +43,9 @@ check offline node test/offline.mjs "$couples" &
   check live node test/live.mjs "$couples"; } &
 wait
 failed=0
-for name in native javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-recordings browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live offline; do
+for name in native proofs javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-recordings browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live offline; do
   code=$(cat "$logs/$name.exit")
-  if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed|as they were' "$logs/$name" | tail -1)"
+  if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed|as they were|goals proved' "$logs/$name" | tail -1)"
   else failed=1; echo "FAIL  $name ($logs/$name)"; tail -15 "$logs/$name"; fi
 done
 exit $failed

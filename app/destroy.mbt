@@ -115,7 +115,7 @@ fn destroy(db : @db.Db, table : String, ids : Array[Int64]) -> Bool raise {
       ) >
       0
   }
-  // Its uploaded file's row goes too. The file itself stays: see README.md, Differences.
+  // Its uploaded file's row goes too. The file itself stays: see docs/SHOWCASE.md, Differences.
   let attached = match table {
     "recordings" => Some("Recording")
     "solos" => Some("Solo")

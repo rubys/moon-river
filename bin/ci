@@ -4,6 +4,7 @@
 #   bin/ci showcase   every area against showcase, who may see what, and the browser tests
 # Build first: bin/build && bin/build-offline. bin/test does more, with real events.
 cd "$(dirname "$0")/.."
+. bin/env
 logs=$(mktemp -d); failed=0
 check() {
   name=$1; shift; from=$SECONDS

@@ -350,7 +350,7 @@ async fn main {
   let args = @env.args()
   if args.contains("--help") {
     println(
-      "moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See README.md.",
+      "moon-river [--no-login]: serves the event in RAILS_APP_DB on 127.0.0.1:PORT. See docs/DEVELOPING.md.",
     )
     return
   }

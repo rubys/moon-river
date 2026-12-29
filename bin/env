@@ -1,0 +1,7 @@
+# What the checks need to know, from what's in .toolchain/, unless it's set already: `. bin/env`
+# See docs/DEVELOPING.md, Set up.
+_t=$(cd "$(dirname "${BASH_SOURCE:-$0}")/.." && pwd)/.toolchain
+[ -n "$TYPST" ] || [ ! -x "$_t/bin/typst" ] || export TYPST="$_t/bin/typst"
+[ -n "$PLAYWRIGHT_BROWSERS_PATH" ] || [ ! -d "$_t/browsers" ] || export PLAYWRIGHT_BROWSERS_PATH="$_t/browsers"
+[ -n "$SHOWCASE" ] || [ ! -d "$_t/showcase" ] || export SHOWCASE="$_t/showcase"
+unset _t

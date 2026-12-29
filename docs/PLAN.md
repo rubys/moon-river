@@ -1,0 +1,45 @@
+# Plan
+
+**Goal:** replace showcase with one MoonBit program that can be trusted. Stopping early with clear lessons would also be a useful result.
+
+**Phases 1 to 5 are done**: one event can be put together, danced, judged and printed without Rails. What each showed is in [LESSONS.md](LESSONS.md).
+
+## Next
+
+6. **The index**: locations, users, events and hosts. It includes moving events between hosts, and every host knowing where each event is.
+   - First, a model in Quint of moving an event: nothing saved may be lost, and no event may be open for changes in two places.
+   - Then the pages, compared with showcase where it has them. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
+   - Also what's left of an event: its other settings, some JSON pages, emailing invoices, waking the print server.
+7. **Checks of its own**, as comparing with showcase will say less once pages change:
+
+   | Part | Method |
+   |---|---|
+   | Placements, rankings, money totals | `moon prove` where practical, properties for the rest. Rules 5 to 8 are proved; 9 to 11 aren't |
+   | Scheduling, table seating | properties |
+   | Offline scoring | properties, and a Quint model |
+   | Moving events between hosts | a Quint model, before the code |
+   | Forms, access rules, database changes | unit tests |
+   | Pages | a few browser tests of the main tasks |
+
+   Each rule is a plain sentence that a person who runs events can check. Every test must be seen to fail. Keep showcase's answers for the sample, outside git, before it goes.
+8. **Changes to the pages**, only after 7.
+9. **Switching over**: a real event with showcase ready to take over, then new events, then the older ones, then the schema and its migrations. Then showcase, Rails and Navigator go. The first event can come before 7 and 8 are finished.
+
+## Decided
+
+- New features only here. showcase gets a table of hosts (written and pushed, though the live index hasn't been migrated yet), a one-way handover of events with a way back, and fixes that a live event needs.
+- An event is on one host, named in the index: a region of Fly.io, a server, or Cloudflare. Moving it is an edit that's then applied. New events go to a default host, probably Cloudflare in time.
+- In the end every host knows where every event is, serves its own, and sends the rest on.
+- Servers are deployed to with Kamal, Cloudflare with `wrangler`. For Kamal, this needs a Dockerfile (with Typst and `htpasswd`), a clean stop when it's told to, and a switchover that's been tried.
+- PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.
+
+## Undecided
+
+- A licence, and whether this repository becomes public.
+- Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is a prototype of the second.
+
+## Risks
+
+- MoonBit is young: versions are pinned, and SQLite, HTTP and templates are behind interfaces of our own.
+- `moon prove` is experimental, and takes numbers to be unlimited, so a proof doesn't rule out overflow.
+- It has never been used at an event, or with many people at once.

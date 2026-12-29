@@ -1,0 +1,159 @@
+# Developing Moon River
+
+It's written in [MoonBit](https://www.moonbitlang.com/). One set of code is compiled to a native server, one process per event, on a SQLite database per event,
+and to JavaScript, so that a judge's browser can go on scoring without a network.
+
+- [Set up](#set-up)
+- [Checking](#checking)
+- [Proofs](#proofs)
+- [Layout](#layout)
+- [Scoring without a network](#scoring-without-a-network)
+
+## Set up
+
+The pages' stylesheets and scripts still come from [showcase](SHOWCASE.md), and the checks compare with it, so both need a checkout
+of it, in `~/git/showcase` or wherever `SHOWCASE` says. Needs Ruby with showcase's gems, Node, Apache's `htpasswd` (macOS has it) and the `sqlite3` command.
+
+1. MoonBit, in this folder and not your home directory: install the version in `.moon-version` with
+   `HOME="$PWD/.toolchain/home"` set, so that `.toolchain/home/.moon/bin/moon` exists. `bin/moon` runs it.
+   Then `bin/moon update`, for the list of packages. (`.moon-version` is moon's own; the one to ask the installer
+   for is the compiler's, `1.0.0-rc3+59b6157b9`.)
+2. `npm --prefix test install`, then `npx --prefix test playwright install chromium`.
+   To try Safari's engine as well: `npx --prefix test playwright install webkit`.
+3. Typst: put it in your path, or in `.toolchain/bin/typst`.
+4. showcase's stylesheets and scripts: `bin/assets DATABASE`, and again when they change there.
+
+```sh
+bin/build && bin/build-offline
+bin/invent /tmp/events
+RAILS_DB_VOLUME=/tmp/events RAILS_APP_DB=2027-invented bin/moon-river --no-login
+```
+
+then open http://127.0.0.1:3000/studios. That's a made-up event. **The server changes the database it's given**, so with a real event, give it a copy.
+
+`. bin/env` sets `TYPST`, `PLAYWRIGHT_BROWSERS_PATH` and `SHOWCASE` to what's in `.toolchain/`, if it's there: a `bin/typst`, `browsers/` and
+`showcase/`. `bin/test` and `bin/ci` do that themselves.
+
+### The showcase to compare with
+
+showcase has since been given a table that says where each event runs, and an event without that table is skipped as having an old schema. So compare with
+the commit that CI does, `SHOWCASE_REF` in `.github/workflows/ci.yml`, in a checkout of its own:
+
+```sh
+git clone ~/git/showcase .toolchain/showcase
+git -C .toolchain/showcase checkout --detach c9f8e970
+cp ~/git/showcase/db/{index.sqlite3,deployed-showcases.yml} .toolchain/showcase/db/
+(cd .toolchain/showcase && bundle install && npm ci && bin/rails tailwindcss:build)
+```
+
+Its index is a copy of the real one, with people's names in it. It's ignored by git, as everything in `.toolchain/` is.
+
+### Running it
+
+It runs on Linux (x86-64) as well, built there in the same way, and needs only the C library and `htpasswd`
+(Ubuntu's `apache2-utils`). Without Ruby there, copy `app/views_gen.mbt`, `head.html` and `public/` to it, and
+instead of `bin/build` run what that does after `bin/templates`.
+
+The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
+`RAILS_APP_OWNER`, `RAILS_APP_SCOPE`, `RAILS_RELATIVE_URL_ROOT`, `RAILS_LOCALE`, `RAILS_CABLE_PATH`,
+`RAILS_STORAGE`, `RAILS_PROXY_HOST`, `BUCKET_NAME`, `AWS_*`, `TURBO_CABLE_BROADCAST_URL`, `SHOWCASE_LOGO`, `PAPERSIZE`, `PORT`, and `FLY_*`.
+`TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
+127.0.0.1 only, and asks for a password unless it's given `--no-login`.
+
+PDFs are made by [Typst](https://typst.app), 0.15 or later. A path ending in `.typst` answers with a template
+and its data, for showcase's print server (`smooth-pdf`), which Navigator sends `.pdf` to. Without one in front,
+this server runs Typst itself. There's no web page behind a PDF as there is in showcase, so the print
+server can't fall back to Chrome. The templates in `typst/` are showcase's `app/typst`; `bin/compare print` fails if
+they, the fonts or the pictures differ.
+
+## Checking
+
+For every push, GitHub runs `bin/ci alone` (formatting, unit and property tests, proofs) and `bin/ci showcase` (every area against showcase, who may see what, and the browser tests). Both run here too. They use
+two events that `bin/invent` makes up, so no real event is needed, or ever sent. What they can't tell is how odd real events are: before anything goes live, run what follows on those.
+
+`bin/test` builds, then runs all of these but the last and the two on other machines, side by side. It takes several minutes.
+
+| Check | What it says |
+|---|---|
+| `bin/moon test` | the framework, prices as Rails reads them, and the offline sync's properties, natively and in JavaScript |
+| `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
+| `MOON_RIVER_HOST=rubix2 MOON_RIVER=bin/remote bin/compare ...` | the same, with this app on another machine, such as one with Linux |
+| `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app as a Cloudflare Durable Object, in Cloudflare's runtime on this machine. A prototype: the judges' offline download says 11 for Rails' 11.0 |
+| `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
+| `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
+| `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |
+| `node test/entries.mjs DATABASE` | entering a couple in Chromium, changing it, scratching and restoring it |
+| `bin/unchanged entries -- $(bin/sample)` | that saving any entry's form as it's given changes nothing. Rails isn't asked: it's what a form should do |
+| `node test/formations.mjs DATABASE` | formations in Chromium: adding and taking off dancers, and a studio's own |
+| `node test/dances.mjs DATABASE` | dances in Chromium: the form, dragging them into order, and arranging them |
+| `node test/categories.mjs DATABASE` | the agenda in Chromium: a category's form, dragging heats with it, splitting it, the settings, and locking |
+| `node test/heats.mjs DATABASE` | the agenda's heats in Chromium: dragging heats and couples, typing a number, undo, scheduling late ones, cleaning up, the form for a heat, and limits |
+| `node test/tables.mjs DATABASE` | tables in Chromium: seating everybody, dragging tables and people, renumbering, a locked table, an option's tables, and searching the public list |
+| `node test/billables.mjs DATABASE` | prices in Chromium: packages, options and their questions, dragging, who has what, and discounts by age |
+| `node test/payments.mjs DATABASE` | payments in Chromium: adding, changing and removing one |
+| `node test/multis.mjs DATABASE` | multi-dances in Chromium: numbering the dances, and splitting a competition |
+| `node test/songs.mjs DATABASE` | the DJ's list and a dance's songs in Chromium, with a stand-in for the cloud that checks signatures and loses connections |
+| `node test/solos.mjs DATABASE` | solos in Chromium: a song sent, kept and played, dragging, and the order |
+| `node test/judging.mjs DATABASE` | a judge scoring in Chromium, and what's saved |
+| `node test/live.mjs DATABASE` | live updates, through the real Navigator (built from `~/git/navigator`, which needs Go) |
+| `bin/compare --browser heat -- $(bin/sample)` | the same pages and scores from the JavaScript build, as a judge's browser answers and sends them, against Rails |
+| `node test/offline.mjs DATABASE` | a judge's browser with the network gone, silent, losing answers, or asking for a password (`BROWSER=webkit` for Safari's engine) |
+| `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
+
+For the browser tests, `DATABASE` can be the first event that `bin/invent DIR` makes, which suits them all, or a real one: `bin/test` shows how to choose.
+
+`bin/sample` picks the smallest live event with each feature that matters, an old schema, and two at
+random by date. **Before porting an area, add its features there**, and what to ask in `bin/areas/`.
+Everything works on copies. No event data is committed.
+
+A comparison that skipped events says so: read how many databases were compared, and how many were "old schema", not only that they match.
+
+## Proofs
+
+`bin/prove` checks, for any marks whatever, what `placing/` promises about who is ahead in a dance (rules 5 to 8 of the skating system). It takes about 10 seconds. The promises are in
+`placing/placing.mbtp`, in terms that can be read beside the rulebook:
+
+- A couple with a place or better from most judges is ahead of any without.
+- Two couples can't each be ahead of the other, and the order has no circles.
+- Couples who are level are ahead of, and behind, the same couples.
+- A couple that no judge put behind another isn't placed behind it, so a better mark never hurts.
+- The code does exactly what the rules say.
+
+Not proved: turning that order into places, places overall (rules 9 to 11), and that numbers don't overflow, as proofs treat them as unlimited. Tests cover the first two. The proof also trusts MoonBit's
+translation, Why3 and the two solvers.
+
+It needs Why3 1.7.2, which has to be that version: `brew install opam z3`, `opam init --bare --no-setup`, `opam switch create moonprove ocaml-base-compiler.5.2.1`,
+`opam install --switch=moonprove why3.1.7.2`. It also needs `cvc5` (1.5.0, from its GitHub releases) in `.toolchain/provers/`. Z3 5.5.0 can ignore its own time limit and hang, so `bin/prove` ends it after a minute.
+
+## Layout
+
+- `web/`: the framework. Requests, forms, uploads, escaped HTML, cookies. Knows nothing of showcase.
+- `db/`: SQLite as a trait, transactions, prices in cents.
+- `rows/`: a type for each table, written by `bin/rows` from showcase's `db/schema.rb`, and how to find,
+  insert and update them.
+- `app/`: the program itself. `routes.mbt` is every route, `access.mbt` who may use them, `views/` the
+  templates (`bin/templates` compiles them), `lower.mbt` a table made by `bin/oracle`.
+- `scoring/`: a judge's scores, and the sync between their browser and the server.
+- `native/`, `server/`: SQLite's C library, HTTP, logins, files. `offline/`: SQLite's WebAssembly, the
+  service worker, and the script that shows how it's going.
+- `placing/`: who is ahead in a dance, proved (see Proofs).
+- `seating/`: who sits where, given the people, the pairs of studios and the tables that are locked. It knows nothing of the database.
+- `xlsx/`: spreadsheets, without a library: plain tables, uncompressed.
+- `cloud/`: signed addresses for files in the cloud, and a ZIP that's written as it's sent.
+- `props/`: the sync's properties, run natively and in JavaScript.
+
+Templates are ERB with MoonBit inside. Text is escaped unless its type is `Html`, and a template can't
+run a query: it only shows what it's given.
+
+## Scoring without a network
+
+The judging pages aren't written twice: `app/` is compiled to JavaScript as well, and a service worker answers with it, from a copy of the tables that judging reads.
+A judge starts at `/scores/ID/heats`, and **Stop**, on the heat list, puts the browser back as it was, unless something hasn't been sent. What they've done is sent after each page and score, and every 15 seconds while there's something to send.
+
+- To try it on a real device, `bin/try DATABASE` serves a copy of an event with a password of its own, for an https
+  proxy to stand in front of.
+- The site must be `https` (or `localhost`): browsers allow this nowhere else.
+- The download and the upload are showcase's (`/offline/ID/data` and `/changes`), so Rails can check both.
+- Callbacks, starting a heat and everything else still need the network.
+- A final opened without a network uses the callbacks this browser last had from the other judges.
+- If a judge scores the same couple on two devices, the last to send is kept.

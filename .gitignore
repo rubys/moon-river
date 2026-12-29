@@ -5,7 +5,7 @@ node_modules/
 bin/moon-river
 # Written by bin/templates from app/views/*.html
 app/views_gen.mbt
-# From showcase or npm: see README.md, Set up
+# From showcase or npm: see docs/DEVELOPING.md, Set up
 public/
 head.html
 # Event data never belongs here
@@ -13,6 +13,8 @@ head.html
 *.sqlite3-wal
 *.sqlite3-shm
 storage/
+# This machine's settings for Claude Code
+.claude/settings.local.json
 # bin/try: a copy of an event, and its password
 .try/
 # Built by bin/build-object

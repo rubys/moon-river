@@ -1,10 +1,10 @@
 #!/bin/sh
-# Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See README.md, Proofs.
+# Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See docs/DEVELOPING.md, Proofs.
 root=$(cd "$(dirname "$0")/.." && pwd)
 why3=${WHY3_BIN:-$HOME/.opam/moonprove/bin}
 provers=$root/.toolchain/provers
-[ -x "$why3/why3" ] || { echo "no Why3 1.7.2: see README.md, Proofs" >&2; exit 1; }
-[ -x "$provers/cvc5" ] || { echo "no cvc5 in .toolchain/provers: see README.md, Proofs" >&2; exit 1; }
+[ -x "$why3/why3" ] || { echo "no Why3 1.7.2: see docs/DEVELOPING.md, Proofs" >&2; exit 1; }
+[ -x "$provers/cvc5" ] || { echo "no cvc5 in .toolchain/provers: see docs/DEVELOPING.md, Proofs" >&2; exit 1; }
 z3=$(command -v z3) || { echo "no z3" >&2; exit 1; }
 # Z3 can ignore its own time limit and never end, so it's run by a script that ends it.
 printf '#!/bin/sh\nexec perl -e '\''alarm 60; exec @ARGV'\'' %s "$@"\n' "$z3" >"$provers/z3"
