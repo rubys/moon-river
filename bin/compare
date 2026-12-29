@@ -93,7 +93,8 @@ work = Dir.mktmpdir('run-', out)
 # What the server reads from where it's started: for what's printed.
 %w[typst public].each { |dir| File.symlink(File.join(here, dir), File.join(work, dir)) }
 %w[rails mine].each { |side| FileUtils.mkdir_p(File.join(work, side)) }
-FileUtils.cp(File.join(SHOWCASE, 'db/index.sqlite3'), File.join(work, 'rails'))
+# Both know of the other events, which an empty one can be copied from.
+%w[rails mine].each { |side| FileUtils.cp(File.join(SHOWCASE, 'db/index.sqlite3'), File.join(work, side)) }
 runs = databases.reject { |d| File.basename(d) == 'index.sqlite3' }.map do |original|
   name = File.basename(original, '.sqlite3')
   rails, mine = %w[rails mine].map { |side| File.join(work, side, "#{name}.sqlite3") }
