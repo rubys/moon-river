@@ -2,12 +2,45 @@
 # Checks the proofs in a package (placing/ unless given): `bin/prove [PACKAGE]`. See README.md, Proofs.
 root=$(cd "$(dirname "$0")/.." && pwd)
 why3=${WHY3_BIN:-$HOME/.opam/moonprove/bin}
+provers=$root/.toolchain/provers
 [ -x "$why3/why3" ] || { echo "no Why3 1.7.2: see README.md, Proofs" >&2; exit 1; }
-[ -x "$root/.toolchain/provers/cvc5" ] || { echo "no cvc5 in .toolchain/provers: see README.md, Proofs" >&2; exit 1; }
+[ -x "$provers/cvc5" ] || { echo "no cvc5 in .toolchain/provers: see README.md, Proofs" >&2; exit 1; }
+z3=$(command -v z3) || { echo "no z3" >&2; exit 1; }
 # Z3 can ignore its own time limit and never end, so it's run by a script that ends it.
-if [ ! -x "$root/.toolchain/provers/z3" ]; then
-  z3=$(command -v z3) || { echo "no z3" >&2; exit 1; }
-  printf '#!/bin/sh\nexec perl -e '\''alarm 12; exec @ARGV'\'' %s "$@"\n' "$z3" >"$root/.toolchain/provers/z3"
-  chmod +x "$root/.toolchain/provers/z3"
-fi
-cd "$root" && PATH="$root/.toolchain/provers:$why3:$PATH" exec bin/moon prove "${1:-placing}"
+printf '#!/bin/sh\nexec perl -e '\''alarm 60; exec @ARGV'\'' %s "$@"\n' "$z3" >"$provers/z3"
+chmod +x "$provers/z3"
+z3_version=$("$z3" --version | sed 's/^Z3 version \([0-9.]*\).*/\1/')
+cvc5_version=$("$provers/cvc5" --version | sed -n '1s/^This is cvc5 version //;1s/^cvc5 //;1s/ .*//p')
+# What moon writes for itself gives a goal two seconds, which a slow machine needs more than. Whatever's proved here is no less proved.
+cat >"$provers/why3.conf" <<CONF
+[main]
+magic = 14
+datadir = "$root/.toolchain/home/.moon/share/why3"
+libdir = "$root/.toolchain/home/.moon/lib/why3"
+memlimit = 2000
+running_provers_max = $(getconf _NPROCESSORS_ONLN)
+timelimit = 30.000000
+
+[partial_prover]
+name = "CVC5"
+path = "$provers/cvc5"
+version = "$cvc5_version"
+
+[partial_prover]
+name = "Z3"
+path = "$provers/z3"
+version = "$z3_version"
+
+[strategy]
+code = "start:
+c Z3,$z3_version 1 2000 | CVC5,$cvc5_version 1 2000
+t compute_specified start
+t split_vc start
+c Z3,$z3_version 5 2000 | CVC5,$cvc5_version 5 2000
+c Z3,$z3_version 30 4000 | CVC5,$cvc5_version 30 4000
+"
+desc = "Automatic@ run@ of@ provers@ and@ most@ useful@ transformations"
+name = "MoonBit_Auto"
+shortcut = "4"
+CONF
+cd "$root" && PATH="$provers:$why3:$PATH" exec bin/moon prove --why3-config "$provers/why3.conf" "${1:-placing}"

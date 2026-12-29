@@ -121,7 +121,7 @@ Not proved: turning that order into places, places overall (rules 9 to 11), and 
 translation, Why3 and the two solvers.
 
 It needs Why3 1.7.2, which has to be that version: `brew install opam z3`, `opam init --bare --no-setup`, `opam switch create moonprove ocaml-base-compiler.5.2.1`,
-`opam install --switch=moonprove why3.1.7.2`. It also needs `cvc5` (1.5.0, from its GitHub releases) in `.toolchain/provers/`. Z3 5.5.0 can ignore its own time limit and hang, so `bin/prove` ends it after 12 seconds.
+`opam install --switch=moonprove why3.1.7.2`. It also needs `cvc5` (1.5.0, from its GitHub releases) in `.toolchain/provers/`. Z3 5.5.0 can ignore its own time limit and hang, so `bin/prove` ends it after a minute.
 
 ## Layout
 

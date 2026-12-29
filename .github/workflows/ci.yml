@@ -102,6 +102,11 @@ jobs:
           ruby-version: '4.0'
           bundler-cache: true
           working-directory: showcase
+      # Some of what runs is a copy of showcase elsewhere, or a script of this repository's.
+      - name: Its gems, from anywhere
+        run: |
+          bundle config set --global path "$SHOWCASE/vendor/bundle"
+          echo "GEM_PATH=$(cd "$SHOWCASE" && bundle exec gem env gemdir):$(gem env gemdir)" >>"$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
           node-version: 26
