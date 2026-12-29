@@ -197,6 +197,8 @@ check = lambda do |run|
   listener = Thread.new do
     while (c = sink.accept)
       length = nil
+      # Something else on this machine may be looking for a server of its own here, and says nothing.
+      (c.close; next) if c.eof?
       while (l = c.gets) && l != "\r\n"
         length = $1.to_i if l =~ /\Acontent-length: *(\d+)/i
       end

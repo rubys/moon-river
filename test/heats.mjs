@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node heats.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`UPDATE events SET locked = 0, date = '2026-12-04', heat_length = 60, solo_length = 90, heat_range_cat = 0, heat_range_level = 9, current_heat = NULL, max_heat_size = 9, ballrooms = 1, backnums = 1, track_ages = 1, assign_judges = 0, column_order = 1;
   UPDATE dances SET open_category_id = NULL, closed_category_id = NULL, solo_category_id = NULL, multi_category_id = NULL, pro_open_category_id = NULL, pro_closed_category_id = NULL, pro_solo_category_id = NULL, pro_multi_category_id = NULL;
   DELETE FROM formations; DELETE FROM solos; DELETE FROM scores; DELETE FROM heats; DELETE FROM entries; DELETE FROM cat_extensions; DELETE FROM categories; DELETE FROM multis; DELETE FROM multi_levels;

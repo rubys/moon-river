@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node categories.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`UPDATE events SET locked = 0, date = '2026-12-04 - 2026-12-06', heat_length = 60, solo_length = 90, agenda_based_entries = 1, heat_range_cat = 0, include_closed = 1, include_open = 1, current_heat = NULL, max_heat_size = 9, dance_limit = 9;
   UPDATE dances SET open_category_id = NULL, closed_category_id = NULL, solo_category_id = NULL, multi_category_id = NULL, pro_open_category_id = NULL, pro_closed_category_id = NULL, pro_solo_category_id = NULL, pro_multi_category_id = NULL;
   UPDATE solos SET category_override_id = NULL; UPDATE dances SET heat_length = NULL; DELETE FROM cat_extensions; DELETE FROM categories; UPDATE heats SET number = 0;

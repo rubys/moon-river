@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node entries.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 // A studio with an instructor who leads, one who does either, and two students; and a competition in two parts.
 sql(`UPDATE events SET agenda_based_entries = 0, include_open = 1, include_closed = 1, dance_limit = NULL, solo_level_id = NULL, track_ages = 1, locked = 0;
   UPDATE dances SET "limit" = NULL;

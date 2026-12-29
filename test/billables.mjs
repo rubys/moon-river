@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node billables.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`UPDATE events SET locked = 0, track_ages = 1, include_open = 1, heat_cost = 30, solo_cost = 40, multi_cost = 50, proam_studio_invoice = 'A';
   DELETE FROM package_includes; DELETE FROM person_options; DELETE FROM age_costs; DELETE FROM answers; DELETE FROM questions; UPDATE people SET package_id = NULL, table_id = NULL; DELETE FROM tables; UPDATE studios SET default_student_package_id = NULL, default_professional_package_id = NULL, default_guest_package_id = NULL; DELETE FROM billables;
   INSERT INTO billables (id, type, name, price, "order", couples, created_at, updated_at) VALUES (1, 'Student', 'Full & <Best>', 200, 1, 0, 0, 0), (2, 'Student', 'Friday', 100.5, 2, 0, 0, 0), (3, 'Option', 'Dinner', 30, 3, 0, 0, 0), (4, 'Option', 'Show', 20, 4, 0, 0, 0), (5, 'Option', 'Lunch', 10, 5, 0, 0, 0);

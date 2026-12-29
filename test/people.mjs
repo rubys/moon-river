@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node people.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 // A package with an option, which has a question; and an option with one of its own.
 sql(`INSERT INTO billables (id, type, name, price, "order", created_at, updated_at) VALUES (9001, 'Student', 'Plain', 1, 9001, 0, 0), (9002, 'Student', 'With dinner', 2, 9002, 0, 0),
   (9003, 'Option', 'Dinner', 3, 9003, 0, 0), (9004, 'Option', 'Lunch', 3, 9004, 0, 0);

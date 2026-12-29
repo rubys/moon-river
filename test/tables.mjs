@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node tables.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`PRAGMA foreign_keys = OFF; DELETE FROM person_options; DELETE FROM tables; UPDATE people SET table_id = NULL; UPDATE events SET table_size = 3; DELETE FROM package_includes; DELETE FROM billables WHERE type = 'Option'; DELETE FROM studio_pairs;
   DELETE FROM people WHERE id > 40;
   INSERT INTO studios (id, name, created_at, updated_at) VALUES (9001, 'Test Alpha', 0, 0), (9002, 'Test & Beta', 0, 0);

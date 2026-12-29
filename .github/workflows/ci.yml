@@ -18,7 +18,8 @@ env:
   MOONBIT: 1.0.0-rc3+59b6157b9
   CVC5: 1.5.0
   CVC5_SHA256: 1627d6a1debbb64d1f7ae3659233d8e14e1ac53db22c1f4e5663da8972ddd6a6
-  TYPST: 0.15.1
+  # (Not TYPST, which names the program.)
+  TYPST_VERSION: 0.15.1
   TYPST_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
   # What Moon River is compared with. Move it on when a fix there has been ported.
   SHOWCASE_REF: c9f8e970070b2bcb8af4a6afd520bdab7b716849
@@ -132,7 +133,7 @@ jobs:
       - name: Typst, htpasswd and sqlite3
         run: |
           sudo apt-get update -q && sudo apt-get install -yq apache2-utils sqlite3 poppler-utils
-          curl -fsSLo "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$TYPST/typst-x86_64-unknown-linux-musl.tar.xz"
+          curl -fsSLo "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$TYPST_VERSION/typst-x86_64-unknown-linux-musl.tar.xz"
           echo "$TYPST_SHA256  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c
           sudo tar -xJf "$RUNNER_TEMP/typst.tar.xz" --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
       - name: Browser

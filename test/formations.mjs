@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, [database, shots] = process.argv.slice(2);
 if (!database) { console.log("usage: node formations.mjs DATABASE [SCREENSHOT_DIR]"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-"); copyFileSync(database, run + "/event.sqlite3");
-const sql = query => execFileSync("sqlite3", [run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
+const sql = query => execFileSync("sqlite3", ["-cmd", ".timeout 5000", run + "/event.sqlite3", query], { encoding: "utf8" }).trim();
 sql(`DELETE FROM formations; DELETE FROM solos; DELETE FROM heats WHERE category = 'Solo'; DELETE FROM people WHERE id = 0; DELETE FROM levels WHERE id = 0; DELETE FROM ages WHERE id = 0;
   UPDATE events SET agenda_based_entries = 0, solo_level_id = NULL, track_ages = 1, locked = 0; UPDATE categories SET routines = 0;
   INSERT INTO studios (id, name, tables, created_at, updated_at) VALUES (9001, 'Test Studio', 0, 0, 0);
