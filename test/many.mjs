@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 const repo = new URL("..", import.meta.url).pathname, real = process.argv[2] === "--from", given = process.argv[real ? 3 : 2];
 if (!given) { console.log("usage: node many.mjs DATABASE | --from DIR"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-many-"), port = 5230, prefix = "/showcase";
@@ -138,6 +138,23 @@ if (!real) {
   is("and back", await around(events[3]), `up ${prefix}/studios/alpha, prev ${at(alpha)}/`);
   is("the program is up", await status(prefix + "/up"), 200);
   await many.stop();
+
+  // Reached from outside, by this machine's own address on its network.
+  const outside = Object.values(networkInterfaces()).flat().find(a => a.family === "IPv4" && !a.internal)?.address;
+  const reach = (host, who, more = {}) => fetch(`http://${host}:${port}${at(alpha)}/people`, { headers: { Authorization: "Basic " + Buffer.from(who).toString("base64"), ...more }, signal: AbortSignal.timeout(5000) }).then(r => r.status, e => e.cause?.code || e.name);
+  is("this machine is on a network, to try it from", !!outside, true);
+  const signed = { EVENTS_FROM: from, RAILS_DB_VOLUME: run + "/signed" }, near = await start(port, [], signed);
+  is("without LISTEN, it can't be reached from there", await reach(outside, "ann:a"), "ECONNREFUSED"); await near.stop();
+  const open = await start(port, [], { ...signed, LISTEN: "0.0.0.0" });
+  is("with it, Alpha's staff can see Alpha", await reach(outside, "ann:a"), 200);
+  is("Beta's can't, though no proxy says who they are", await reach(outside, "bob:b"), 403);
+  is("nor by saying that they're on this machine", await reach(outside, "bob:b", { "X-Forwarded-For": "127.0.0.1" }), 403);
+  is("nor anyone with a wrong password", await reach(outside, "ann:b"), 401);
+  is("those who are on it can, as in showcase", await reach("127.0.0.1", "bob:b"), 200);
+  is("but not through a proxy on it", await reach("127.0.0.1", "bob:b", { "X-Forwarded-For": "192.0.2.1" }), 403);
+  await open.stop();
+  is("it won't be open to all without passwords", await start(port, ["--no-login"], { ...signed, LISTEN: "0.0.0.0" }).then(() => "started", e => /--no-login is only for this machine/.test(e.message)), true);
+  is("but may be on this machine", await start(port, ["--no-login"], { ...signed, LISTEN: "127.0.0.1" }).then(async s => { const got = await reach("127.0.0.1", "x:y"); await s.stop(); return got; }), 200);
 
   // From a stand-in for the cloud. It only gives; whatever else it's asked is noted.
   const asked = []; let broken = true;

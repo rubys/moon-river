@@ -244,15 +244,27 @@ async fn read_body(body : &@io.Reader, length : String?) -> Bytes? {
 }
 
 ///|
-/// Whether the request came from this machine, and not through a proxy on it.
-fn from_here(headers : Map[String, String]) -> Bool {
-  match headers.get("x-forwarded-for") {
+/// Whether an address is this machine's own, for itself.
+fn is_loopback(addr : @socket.Addr) -> Bool {
+  if addr.is_ipv6() {
+    addr.to_string().has_prefix("[::1]:")
+  } else {
+    addr.ip() >> 24 == 127
+  }
+}
+
+///|
+/// Whether the request came from this machine, and not through a proxy on it. A proxy says who it's for. Anyone who
+/// gets here without one says nothing, or what they like, so where the connection is from counts as well.
+fn from_here(from : @socket.Addr, headers : Map[String, String]) -> Bool {
+  is_loopback(from) &&
+  (match headers.get("x-forwarded-for") {
     None => true
     Some(chain) =>
       chain
       .split(",")
       .all(a => @web.strip(a.to_owned()) is ("127.0.0.1" | "::1"))
-  }
+  })
 }
 
 ///|
@@ -437,11 +449,12 @@ async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
 async fn run(
   server : @http.Server,
   background : @async.TaskGroup[Unit],
-  f : async (@http.Request, &@io.Reader, @http.ServerConnection) -> Unit,
+  f : async (@socket.Addr, @http.Request, &@io.Reader, @http.ServerConnection) -> Unit,
 ) -> Unit {
   let mut full = false
   for ;; {
-    let (conn, _) = server.accept() catch {
+    // (The connection's own `client_addr` is the address that's listened on, not the client's.)
+    let (conn, from) = server.accept() catch {
       e if @async.is_being_cancelled() => raise e
       e => {
         if !full {
@@ -457,7 +470,7 @@ async fn run(
     background.spawn_bg(allow_failure=true, () => {
       defer conn.close()
       for ;; {
-        f(conn.read_request(), conn, conn)
+        f(from, conn.read_request(), conn, conn)
       }
     })
   }
@@ -481,11 +494,24 @@ async fn main {
   let args = @env.args()
   if args.contains("--help") {
     println(
-      "moon-river [--no-login]: serves the event in RAILS_APP_DB, or all those in EVENTS_FROM, on 127.0.0.1:PORT. See docs/DEVELOPING.md.",
+      "moon-river [--no-login]: serves the event in RAILS_APP_DB, or all those in EVENTS_FROM, on LISTEN:PORT (127.0.0.1:3000). See docs/DEVELOPING.md.",
     )
     return
   }
   let login = !args.contains("--no-login")
+  let port = env("PORT").unwrap_or("3000")
+  let listen = env("LISTEN").unwrap_or("127.0.0.1")
+  let address = @socket.Addr::parse("\{listen}:\{port}") catch {
+    _ =>
+      fail(
+        "LISTEN is \{listen}, and PORT \{port}: it has to be an address, such as 0.0.0.0, or [::] for IPv6",
+      )
+  }
+  if !login && !is_loopback(address) {
+    fail(
+      "--no-login is only for this machine, and LISTEN is \{listen}: anyone could change the events",
+    )
+  }
   let (sites, volume) = match env("EVENTS_FROM") {
     Some(from) => {
       let volume = match env("RAILS_DB_VOLUME") {
@@ -503,18 +529,14 @@ async fn main {
   }
   let assets = env("RAILS_RELATIVE_URL_ROOT").unwrap_or("")
   let logins = Logins::new("\{volume}/htpasswd")
-  let port = env("PORT").unwrap_or("3000")
   let broadcast_url = env("TURBO_CABLE_BROADCAST_URL")
-  let server = @http.Server(
-    @socket.Addr::parse("127.0.0.1:\{port}"),
-    reuse_addr=true,
-  )
+  let server = @http.Server(address, reuse_addr=true)
   match sites {
     One(site) =>
-      say("\{site.name} on http://127.0.0.1:\{port}\{site.root}/studios")
+      say("\{site.name} on http://\{listen}:\{port}\{site.root}/studios")
     Many(events) =>
       say(
-        "\{events.listed.length()} events on http://127.0.0.1:\{port}\{assets}/, in \{volume}",
+        "\{events.listed.length()} events on http://\{listen}:\{port}\{assets}/, in \{volume}",
       )
   }
   // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.
@@ -527,7 +549,7 @@ async fn main {
   // Navigator holds the pages' WebSockets if it's in front. If not, they're held here.
   let live = if broadcast_url is None { Some(Live::new()) } else { None }
   @async.with_task_group() <| background => {
-    run(server, background) <| ((request, body, conn) => {
+    run(server, background) <| ((from, request, body, conn) => {
       let path = @web.cut(request.path, "?").0
       if request.meth is Get &&
         static_file(assets, path) is Some((file, kind)) &&
@@ -609,7 +631,9 @@ async fn main {
       for name, value in request.headers {
         headers[name.to_string().to_lower()] = value
       }
-      let answer = answer(site, sites, logins, request, path, headers, body)
+      let answer = answer(
+        from, site, sites, logins, request, path, headers, body,
+      )
       if live is Some(live) {
         // Before anything waits, so that of two heats started at once the one saved last is told last.
         for b in answer.broadcasts {
@@ -708,6 +732,7 @@ async fn main {
 
 ///|
 async fn answer(
+  from : @socket.Addr,
   site : @app.Site,
   sites : Sites,
   logins : Logins,
@@ -758,7 +783,7 @@ async fn answer(
     @web.BadRequest(what) =>
       return plain(@web.Response::text("Bad request: \{what}", status=400))
   }
-  let access : @app.Access = { user, here: from_here(headers), }
+  let access : @app.Access = { user, here: from_here(from, headers), }
   // The one request that reads two events.
   if request.meth == "POST" &&
     path.has_suffix("/event/clone") &&

@@ -411,3 +411,8 @@ One program served all 547 events in the index, each from a copy made when it wa
 - **A limit that's never been reached is untested.** With more connections than files it may open, the server ended, and every event with it, from the library's own loop. It had nothing to do with WebSockets, but they'd have found it on the day. It now waits.
 - 600 connections at one instant were refused now and then. A plain server in another language did the same: this Mac lets 128 wait. The pages try again, each after a time of its own.
 - In that test, with everything on one Mac, a heat reached all 150 pages of its event within 11 ms while scores were being saved, and the server used about 21 MB. Phones on a real network weren't tried, nor was a proxy in front.
+
+## Listening to more than this machine (December 2026)
+
+- Whoever's on this machine may see everything, as in showcase. Going by the proxy's header alone was enough only because nothing else could connect. **What's safe because of where it runs has to be looked at again when that changes.**
+- The library's `client_addr` gives the server's own address. The test that someone outside is refused passed with it, since then everyone was refused. The one that someone here is let in didn't. Test both.

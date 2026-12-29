@@ -75,7 +75,8 @@ to send them (`server/live.mbt`). Every open page is a connection, so the limit 
 The pages' scripts for this are in `live/`, and take the place of showcase's when `bin/assets` is run. `LIVE_PING` is the time between pings, in milliseconds.
 
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
-127.0.0.1 only, and asks for a password unless it's given `--no-login`.
+127.0.0.1 unless `LISTEN` is another address, such as `0.0.0.0` for a proxy on another machine, and asks for a password unless it's given `--no-login`, which it
+refuses on any other address. Someone who's signed in on this machine itself may see everything, as in showcase. That goes by where the connection is from, and by `X-Forwarded-For` if there is one.
 
 PDFs are made by [Typst](https://typst.app), 0.15 or later. A path ending in `.typst` answers with a template
 and its data, for showcase's print server (`smooth-pdf`), which Navigator sends `.pdf` to. Without one in front,
