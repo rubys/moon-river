@@ -266,11 +266,6 @@ fn Site::copy_settings(self : Site, from : @db.Db) -> Unit raise {
   guard from.query("SELECT \{list} FROM events LIMIT 1", []) is [row, ..] else {
     return
   }
-  // Nothing's changed if they're the same already.
-  if self.db.query("SELECT \{list} FROM events LIMIT 1", []) is [here, ..] &&
-    here == row {
-    return
-  }
   self.db.exec(
     "UPDATE events SET \{both.map(c => "\"\{c}\" = ?").join(", ")}, updated_at = ?",
     [..row, Text((self.db.now)())],
