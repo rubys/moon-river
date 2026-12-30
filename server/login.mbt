@@ -42,6 +42,16 @@ async fn Logins::check(self : Logins, header : String) -> String? {
   if self.known.get(header) is Some(name) {
     return Some(name)
   }
+  // It's given this one's line only. It refuses everyone if there's a line in the file that isn't a name and a password.
+  let lines = @utf8.decode_lossy(@fs.read_file(self.file).binary())
+  guard lines.split("\n").find_first(line => line.has_prefix("\{name}:"))
+    is Some(line) else {
+    return None
+  }
+  let dir = @fs.tmpdir(prefix="moon-river-")
+  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  let file = "\{dir}/htpasswd"
+  @fs.write_file(file, @utf8.encode("\{line}\n"), permission=0o600)
   // The password goes to its input, not its arguments, which others on the machine could see.
   let (input, writer) = @process.write_to_process()
   let code = @async.with_timeout(5000, () => {
@@ -54,12 +64,16 @@ async fn Logins::check(self : Logins, header : String) -> String? {
       })
       @process.collect_output_merged(
         "htpasswd",
-        ["-v", "-i", self.file, name],
+        ["-v", "-i", file, name],
         stdin=input,
       ).0
     })
   })
   if code != 0 {
+    // 3 is for a wrong password. Anything else is something wrong here.
+    if code != 3 {
+      note("ERROR", "htpasswd couldn't check a password: it ended with \{code}")
+    }
     return None
   }
   if self.known.length() > 1000 {

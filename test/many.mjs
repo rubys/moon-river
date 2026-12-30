@@ -46,7 +46,7 @@ if (real) {
   const line = (name, password) => execFileSync("htpasswd", ["-nbB", name, password], { encoding: "utf8" }).trim();
   sql(from + "/index.sqlite3", `CREATE TABLE users (id integer, userid varchar, password varchar, sites varchar); CREATE TABLE locations (id integer, key varchar, name varchar, logo varchar, locale varchar, user_id integer, sisters varchar, trust_level integer, latitude float, longitude float);
     CREATE TABLE showcases (id integer, year integer, key varchar, name varchar, location_id integer, "order" integer, date varchar);
-    INSERT INTO users VALUES (1, 'ann', '${line("ann", "a")}', 'Alpha'), (2, 'bob', '${line("bob", "b")}', 'Beta'), (3, 'nobody', NULL, 'Beta');
+    INSERT INTO users VALUES (1, 'ann', '${line("ann", "a")}', 'Alpha'), (4, 'cut short', 'not a name and password', 'Beta'), (2, 'bob', '${line("bob", "b")}', 'Beta'), (3, 'nobody', NULL, 'Beta');
     INSERT INTO locations VALUES (1, 'alpha', 'Alpha', NULL, 'en-US', NULL, NULL, 0, 40, -80), (2, 'beta', 'Beta', '', NULL, NULL, NULL, 0, NULL, NULL);
     INSERT INTO showcases VALUES (1, 2027, 'showcase', 'Showcase', 1, 1, NULL), (2, 2027, 'spring', 'Spring', 2, 2, '2027-04-02'), (3, 2027, 'fall', 'Fall', 2, 3, NULL), (4, 2028, 'showcase-ball', 'Ball', 1, 4, NULL), (5, 2028, 'showcase', 'Not there', 2, 5, NULL);`);
   for (const [i, e] of events.entries()) {

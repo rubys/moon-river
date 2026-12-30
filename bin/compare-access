@@ -68,6 +68,8 @@ people.each_with_index do |(user, (sites, owns, sisters)), i|
   run.(index, "DELETE FROM locations WHERE name = #{quote.(owns)}; INSERT INTO locations (id, key, name, user_id, sisters, created_at, updated_at) VALUES (#{id}, 'test-#{user}', #{quote.(owns)}, #{id}, #{sisters ? quote.(sisters) : 'NULL'}, 0, 0)") if owns
   system('htpasswd', *(i.zero? ? ['-c'] : []), i.even? ? '-bm' : '-bs', File.join(work, 'htpasswd'), "test-#{user}", 'right', out: File::NULL, err: File::NULL, exception: true)
 end
+# A line that isn't a name and a password, as a real file has: Apache's htpasswd finds nobody after it.
+File.join(work, 'htpasswd').then { |file| first, *others = File.readlines(file); File.write(file, [first, "not one\n", *others].join) }
 judge = run.(db, "SELECT id FROM people WHERE type = 'Judge' ORDER BY id LIMIT 1").dig(0, 0)
 heat = run.(db, 'SELECT min(cast(number AS integer)) FROM heats WHERE number > 0 AND number = cast(number AS integer)').dig(0, 0)
 ranked = run.(db, "SELECT min(id) FROM heats WHERE number = #{heat}").dig(0, 0) if heat
@@ -159,7 +161,14 @@ levels.each do |level|
       different += 1
       puts "trust #{level}: #{meth} #{path} as #{user}: Rails #{rails_says}, here #{mine}"
     end
-    # What Rails in development can't be asked.
+    # What Rails in development can't be asked. What's open to anyone, by its controllers' `skip_before_action :authenticate_user`:
+    open = %w[/public/heats /public/tables /public/counter /event/counter /public/recordings/student/made-up]
+    routes.select { |meth, _| meth == 'GET' }.each do |_, path|
+      got = ask.('GET', path)
+      next if open.include?(path) ? got != 401 : got == 401
+      different += 1
+      puts "trust #{level}: GET #{path} without a password: #{got}"
+    end
     { 'a wrong password' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'after a right one' => [200, ask.('GET', '/studios', 'test-all')],
       'then a wrong one again' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'no password' => [401, ask.('GET', '/studios')],
       'someone unknown' => [401, ask.('GET', '/studios', 'nobody-here')], 'an option for a name' => [401, ask.('GET', '/studios', '-c')],

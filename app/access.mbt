@@ -122,8 +122,13 @@ pub fn Site::is_public(self : Site, path : String) -> Bool {
     return true
   }
   match path.strip_prefix(self.root) {
-    Some("/up" | "/public/counter" | "/event/counter" | "/public/tables") =>
-      true
+    Some(
+      "/up"
+      | "/public/counter"
+      | "/event/counter"
+      | "/public/tables"
+      | "/public/heats",
+    ) => true
     Some(rest) =>
       rest.has_prefix("/public/counter-art/") ||
       rest.has_prefix("/public/recordings/student/") ||

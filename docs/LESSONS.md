@@ -439,3 +439,11 @@ One program served all 547 events in the index, each from a copy made when it wa
 - Running them slowed down (`taskpolicy -b` on a Mac) brought one back at once, with the same numbers. It counted what the browser had been told of, which comes late, and not what the network refused.
 - The other, stopping work without a network, didn't come back in 9 slowed runs. **Reading the page's script gave a cause that could be tried on purpose:** its line of status was written again with each report from the worker, so a link being clicked was replaced under the pointer, and the click lost. That was so for judges too. It fits what GitHub showed, but wasn't seen to be it, so the test now says where the page was.
 - Two guesses before that were wrong, and trying each showed it.
+
+## The first deploy (December 2026)
+
+- Nobody could sign in. One user in the index had something else where the name and hashed password go, and Apache's `htpasswd`, which checks passwords, then refuses everyone who gives the right one. Showcase's library
+  passes over such a line. **The tests' password files were all well made. The real one was only ever used by Navigator,** as trials here were run with `--no-login`.
+- A wrong password got the right answer all along, so refusing people proved nothing. Checking a sign-in from outside takes one that works.
+- The public heat list asked for a password. The check of who may see what had asked for that page, but always as someone. It now asks for every page as nobody too.
+- The log said that the password was wrong. It's now an error of its own if `htpasswd` fails for any other reason.
