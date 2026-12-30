@@ -416,3 +416,9 @@ One program served all 547 events in the index, each from a copy made when it wa
 
 - Whoever's on this machine may see everything, as in showcase. Going by the proxy's header alone was enough only because nothing else could connect. **What's safe because of where it runs has to be looked at again when that changes.**
 - The library's `client_addr` gives the server's own address. The test that someone outside is refused passed with it, since then everyone was refused. The one that someone here is let in didn't. Test both.
+
+## A log (December 2026)
+
+- Of 17,612 lines that showcase logged in 55 minutes, 78% were queries, and 817 were requests, which is where one looks. The rest repeated those, or were a Rails starting.
+- Testing what a log leaves out takes a list of made-up secrets, sent every way there is, and a search of all of it.
+- Showcase's script reports its own failures to report: 1,656 times in under a second, without a network. That was known, and worked around in the judges' pages only. **A cause that's found in one place should be looked for in the others.**

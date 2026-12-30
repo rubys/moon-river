@@ -1,7 +1,7 @@
 # Moon River and showcase
 
 [showcase](https://github.com/rubys/showcase) is a Rails app that has run ballroom competitions for years. Moon River is a port of it, meant to replace it.
-Until then, both can serve the same event from the same SQLite database, behind the same proxy (Navigator), which sends each address to one or the other.
+Until then both run, as separate apps, and each event is in one or the other: they use the same SQLite database, so an event can be moved to this one, and back. It mustn't be open for changes in both.
 
 - **New features are added here only.** showcase gets what a live event needs, and what it takes to hand events over.
 - **showcase still has the schema and its migrations.** Until it's retired, changes only add to the schema, so that it can open any event.
@@ -15,7 +15,7 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | Studios: list, page, new, edit, pair, unpair, remove | ported, compared with Rails |
 | People: the lists, a person's page, the form with its packages, options, tables and questions, removing or scratching, back numbers, and a judge's settings | ported, compared with Rails and tried in a browser |
 | Entries, solos, formations, multi-dances, dances, and categories with the agenda | ported, compared with Rails and tried in a browser |
-| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, the form for a heat, and who's over the limits | ported, compared with Rails and tried in a browser. The lists to print, not yet |
+| Heats: making them (Redo), the agenda by heat, moving, renumbering, undoing, scratching, scheduling late ones, the form for a heat, and who's over the limits | ported, compared with Rails and tried in a browser |
 | Prices: packages, options and their questions, the event's own prices, discounts by age, and who has what | ported, compared with Rails and tried in a browser |
 | Tables, the event's and each option's: seating everybody, arranging and renumbering, one table's form, moving people, the lists by table and by studio, the public list and its QR code | ported, compared with Rails and tried in a browser |
 | Payments: what each person has paid | ported, compared with Rails and tried in a browser |
@@ -31,8 +31,8 @@ Until then, both can serve the same event from the same SQLite database, behind 
 | The Publish page, its QR code, the heats that anyone may see, and what people answered to questions | ported, compared with Rails for every live event and tried in a browser |
 | Judges: who's there, and sharing couples out among them | ported, compared with Rails for every live event |
 | Judges' recordings, and the page where a student hears them | ported, compared with Rails for every live event and tried in a browser with a made-up microphone |
-| The rest of people's pages: JSON | not yet: Navigator should send these to Rails |
-| The rest of a studio's pages: solos, and JSON | not yet: Navigator should send these to Rails |
+| A studio's solos | ported, compared with Rails |
+| JSON of people, studios, solos and such; emailing an invoice; the list of heats without scores | not ported: nothing in showcase leads to them |
 | An event's front page | ported, compared with Rails and tried in a browser |
 | Summary, and every tab of Settings; the lists of ages, levels and dances; resetting heats and scores | ported, compared with Rails for every live event and tried in a browser |
 | The editor of feedback buttons that Advanced links to | ported, compared with Rails and tried in a browser |
@@ -67,6 +67,12 @@ The same pages are live as in showcase, and the messages are the same. How they 
 - Pages are told that scores changed once a second at most, always including the last change. With Navigator, it's for each one.
 - If several heats are started at once, the one that's saved is the one that's shown last.
 - A page is only told about its own event. Navigator lets anyone ask for any event's. Neither asks who it is: there's only the heat that's on, which anyone may see, and when scores changed.
+
+### The log
+
+- A line for each request and one for what goes wrong, by the names that Navigator and Rails use. Rails writes several for each request, and every query with the values in it.
+- Passwords, tokens and the links to students' recordings are left out of addresses.
+- What goes wrong in a browser is told once: showcase's page reports that a report couldn't be sent, over and over while there's no network. A promise that fails says why; showcase's says `{}`.
 
 ### The front page, and the index
 

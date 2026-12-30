@@ -21,7 +21,7 @@ setTimeout(() => { console.log("FAIL took more than 90 s"); process.exit(1); }, 
 process.on("exit", () => { servers.forEach(s => s.kill()); });
 const start = async (port, args, env) => {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_)/.test(k)));
-  const s = spawn(repo + "bin/moon-river", args, { cwd: repo, env: { ...clean, RAILS_RELATIVE_URL_ROOT: prefix, PORT: port, ...env } });
+  const s = spawn(repo + "bin/moon-river", args, { cwd: repo, env: { ...clean, RAILS_RELATIVE_URL_ROOT: prefix, PORT: port, LOG: "problems", ...env } });
   s.said = ""; s.stdout.on("data", d => s.said += d); s.stderr.on("data", d => s.said += d); servers.add(s);
   s.stop = () => new Promise(done => { servers.delete(s); s.on("exit", done); s.kill(); });
   for (let i = 0; !/ on http/.test(s.said); i++) {
@@ -73,9 +73,9 @@ const banner = /\n?<style>body::after.*?<\/style>/s;
   await each(asks, 24, async a => { a.got = await ask(port, `${prefix}/${a.e.path}${a.page}`); });
   console.log(`     ${asks.length} pages in ${Date.now() - began} ms; ${execFileSync("ps", ["-o", "rss=", "-p", many.pid], { encoding: "utf8" }).trim()} KB of memory`);
   is("no page is without the notice that it's a trial", asks.filter(a => a.got.status === 200 && a.got.body.includes("<head") && !banner.test(a.got.body)).length, 0);
-  is("each database was fetched once", (many.said.match(/^fetched 20/gm) || []).length, events.length);
+  is("each database was fetched once", (many.said.match(/"message":"fetched 20/g) || []).length, events.length);
   is("and events with a page that worked", new Set(asks.filter(a => a.got.status === 200).map(a => a.e.path)).size, events.length);
-  if (many.said.replace(/^(fetched|\d+ events on).*\n/gm, "")) console.log(many.said.replace(/^(fetched|\d+ events on).*\n/gm, "").split("\n").slice(0, 10).join("\n"));
+  if (many.said.replace(/^.*"message":"(fetched|\d+ events on).*\n/gm, "")) console.log(many.said.replace(/^.*"message":"(fetched|\d+ events on).*\n/gm, "").split("\n").slice(0, 10).join("\n"));
   await many.stop();
   // The same from a program for each.
   mkdirSync(run + "/one"); copyFileSync(from + "/index.sqlite3", run + "/one/index.sqlite3"); let next = port + 1; const ports = Array.from({ length: 8 }, () => next++), different = [], statuses = {};
@@ -102,7 +102,7 @@ if (!real) {
   const as = (who, more = {}) => ({ ...more, headers: { "X-Forwarded-For": "192.0.2.1", ...(who && { Authorization: "Basic " + Buffer.from(who).toString("base64") }), ...more.headers } });
   const status = async (path, options) => (await ask(port, path, options)).status;
   is("twenty at once for one event", (await Promise.all(Array.from({ length: 20 }, () => status(at(alpha) + "/public/counter")))).every(s => s === 200), true);
-  is("fetch it once", (many.said.match(/^fetched 2027-alpha:/gm) || []).length, 1);
+  is("fetch it once", (many.said.match(/"message":"fetched 2027-alpha:/g) || []).length, 1);
   is("without a name", await status(at(alpha) + "/people"), 401);
   is("with a wrong password", await status(at(alpha) + "/people", as("ann:b")), 401);
   is("Alpha's staff at Alpha", await status(at(alpha) + "/people", as("ann:a")), 200);

@@ -32,7 +32,9 @@
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. For Kamal, this needs a Dockerfile (with Typst and `htpasswd`), a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.
-- Live updates come from Moon River itself once Navigator goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
+- Moon River runs without Navigator. While both run, showcase (with Navigator) and Moon River are separate apps on Fly.io, and each event is in one of them. Navigator, in front of showcase, may hand one event's requests to the other app (`fly-replay`), so that addresses people have go on working: to be tried.
+- So these are for Moon River to do before a real event: copying what's saved somewhere safe, stopping cleanly, and headers that let browsers keep scripts and pictures.
+- Live updates come from Moon River itself. The way to have Navigator send them stays until showcase goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
 
 ## Undecided
 

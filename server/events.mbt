@@ -24,7 +24,7 @@ fn listed(index : @db.Db) -> Map[String, Listed] raise {
     guard name
       .iter()
       .all(c => c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-' | '_')) else {
-      println("\{path} left out: its name can't be a file's")
+      note("WARN", "\{path} left out: its name can't be a file's")
       continue
     }
     if names.get(name) is Some(other) {
@@ -220,7 +220,7 @@ async fn Events::enter(self : Events, path : String) -> Opened {
 async fn Events::open_event(self : Events, path : String) -> Opened {
   let event = self.listed[path]
   self.from.fetch(event.name, self.volume)
-  let db = @native.open("\{self.volume}/\{event.name}.sqlite3")
+  let db = open_database("\{self.volume}/\{event.name}.sqlite3")
   errdefer db.sql.close()
   if db.count("SELECT count(*) FROM events", []) == 0 {
     fail("\{event.name} has no event in it")
@@ -265,16 +265,4 @@ fn Events::close_some(self : Events) -> Unit {
     self.open.remove(path)
     event.site.db.sql.close()
   }
-}
-
-///|
-/// Held while a line is printed: two at once would end the program, and every event with it.
-let saying : @async.Mutex = @async.Mutex()
-
-///|
-/// Prints a line now. `println` keeps what goes to a pipe, such as a log, until there's a lot of it.
-async fn say(line : String) -> Unit {
-  saying.acquire()
-  defer saying.release()
-  @stdio.stdout.write("\{line}\n")
 }

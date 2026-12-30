@@ -25,11 +25,11 @@ pub fn Site::handle(
     Invalid(why) => plain(422, why)
     @web.BadRequest(what) => plain(400, "Bad request: \{what}")
     @db.SqlError(why) => {
-      println("\{request.meth} \{request.path}: \{why}")
+      (self.report)(why)
       plain(500, "Something went wrong")
     }
     e => {
-      println("\{request.meth} \{request.path}: \{e}")
+      (self.report)("\{e}")
       plain(500, "Something went wrong")
     }
   } noraise {

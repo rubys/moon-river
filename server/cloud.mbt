@@ -45,7 +45,7 @@ async fn upload(site : @app.Site, sign : (String, String) -> String) -> Unit {
     defer client.close()
     let response = client..write_reader(f).end_request()
     if response.code != 200 {
-      println("\{file.key} not sent to the cloud: \{response.code}")
+      note("ERROR", "\{file.key} not sent to the cloud: \{response.code}")
       return
     }
     site.sent(file)
@@ -158,7 +158,7 @@ async fn send_zip(
   head : Bool,
   files : Array[(String, @web.Source)],
   headers : Map[@http.CaseInsensitiveString, String],
-) -> Unit {
+) -> (Int32, Int64) {
   let found = @async.all(
     files.map(file => {
       () => {
@@ -169,7 +169,7 @@ async fn send_zip(
         ) catch {
           e if @async.is_being_cancelled() => raise e
           e => {
-            println("\{file.0} can't be reached: \{e}")
+            note("ERROR", "\{file.0} can't be reached: \{e}")
             None
           }
         }
@@ -198,12 +198,12 @@ async fn send_zip(
       "Content-Type": "text/plain; charset=utf-8",
     })
     .write_string("This is more than fits in a ZIP file.")
-    return
+    return (413, 0)
   }
   headers["Content-Length"] = length.to_string()
   conn.send_response(200, "", extra_headers=headers)
   if head {
-    return
+    return (200, 0)
   }
   let zip = @cloud.Zip::new()
   for file in ready {
@@ -231,6 +231,7 @@ async fn send_zip(
     conn.write(zip.close())
   }
   conn.write(zip.end())
+  (200, length)
 }
 
 ///|

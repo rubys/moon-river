@@ -5,6 +5,7 @@
 # Build first: bin/build && bin/build-offline. bin/test does more, with real events.
 cd "$(dirname "$0")/.."
 . bin/env
+export LOG=problems
 logs=$(mktemp -d); failed=0; events=
 # What it wrote goes, but for the logs of a check that failed.
 trap '[ -z "$events" ] || rm -rf "$events"; [ -f "$logs/failed" ] || rm -rf "$logs"' EXIT
@@ -31,7 +32,7 @@ showcase)
     check access bin/compare-access "$one"
     check index bin/compare-index
     check unchanged bin/unchanged --workers 2 entries heats solos formations dancers multis dances categories parts billables prices ages payments tables description options judging heat-settings advanced lists feedback-names feedback-abbrs -- $all; } &
-  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline many index settings standings feedbacks docs sockets; do
+  { for test in studios people certificates publish entries solos songs recordings formations multis dances categories billables tables heats payments judging live offline many index settings standings feedbacks docs sockets log; do
       check "browser-$test" node "test/$test.mjs" "$one"
     done
     check browser-live-alone node test/live.mjs "$one" --alone

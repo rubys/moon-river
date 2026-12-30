@@ -74,6 +74,9 @@ Live updates come from this server, at `cable` under each event's address, unles
 to send them (`server/live.mbt`). Every open page is a connection, so the limit on open files (`ulimit -n`) has to be more than the pages there may be. Past it, new ones wait.
 The pages' scripts for this are in `live/`, and take the place of showcase's when `bin/assets` is run. `LIVE_PING` is the time between pings, in milliseconds.
 
+The log goes to standard output, a line of JSON each (`server/log.mbt`): every request but for scripts and pictures that were found, what goes wrong here or in a browser, and anything that takes over a second.
+A request's lines have the same `request_id`. `LOG=problems` leaves out the requests, and `LOG=sql` adds every query, without its values.
+
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 unless `LISTEN` is another address, such as `0.0.0.0` for a proxy on another machine, and asks for a password unless it's given `--no-login`, which it
 refuses on any other address. Someone who's signed in on this machine itself may see everything, as in showcase. That goes by where the connection is from, and by `X-Forwarded-For` if there is one.
@@ -123,6 +126,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/standings.mjs DATABASE` | the pages of scores that Summary links to: ties, pro heats, links, how a final's places were worked out, and following the judges, in Chromium |
 | `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
 | `node test/docs.mjs DATABASE` | the documentation: every link in it and to it, without signing in, in Chromium |
+| `node test/log.mjs DATABASE` | what's logged, here and from browsers, what isn't, and that nobody has to be reading it |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 

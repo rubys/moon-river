@@ -23,7 +23,7 @@ const heats = sql(run + "/from/2027-alpha.sqlite3", "SELECT id FROM heats WHERE 
 const numbers = sql(run + "/from/2027-alpha.sqlite3", "SELECT DISTINCT number FROM heats WHERE number > 0 AND number = CAST(number AS integer) ORDER BY number LIMIT 30").split("\n").map(n => `${parseInt(n)}`);
 let server; const PING = 1500;
 const start = async (more = {}, limit) => {
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_|TURBO_)/.test(k))), EVENTS_FROM: run + "/from", RAILS_DB_VOLUME: copies, EVENTS_OPEN: 2, PORT: port, ...more };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_|TURBO_)/.test(k))), EVENTS_FROM: run + "/from", RAILS_DB_VOLUME: copies, EVENTS_OPEN: 2, PORT: port, LOG: "problems", ...more };
   server = limit ? spawn("sh", ["-c", `ulimit -n ${limit}; exec bin/moon-river`], { cwd: repo, env }) : spawn(repo + "bin/moon-river", ["--no-login"], { cwd: repo, env });
   server.said = ""; for (const s of [server.stdout, server.stderr]) s.on("data", d => server.said += d);
   for (let i = 0; !/ on http/.test(server.said); i++) { if (i > 300) throw new Error("didn't start: " + server.said); await sleep(10); }

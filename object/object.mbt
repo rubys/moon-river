@@ -144,6 +144,8 @@ pub fn handle(
     maps: {},
     campfire: None,
     started,
+    other: None,
+    report: why => println(why),
     offline: false,
   }
   let answer : @app.Answer = try {

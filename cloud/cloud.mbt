@@ -71,7 +71,7 @@ fn encoded(text : String, slash~ : Bool = true) -> String {
 
 ///|
 /// 20261228T093000Z
-fn moment(now : Int64) -> String {
+pub fn moment(now : Int64) -> String {
   let two = (n : Int64) => n.to_string().pad_start(2, '0')
   let time = now % 86400
   // The day, as years that begin in March: https://howardhinnant.github.io/date_algorithms.html

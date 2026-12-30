@@ -4,6 +4,7 @@
 # The full comparison, for the end of an area: bin/compare studios -- $(bin/sample --all)
 cd "$(dirname "$0")/.."
 . bin/env
+export LOG=problems
 bin/build >/dev/null 2>&1 && bin/build-offline >/dev/null 2>&1 || { bin/build; bin/build-offline; exit 1; }
 logs=$(mktemp -d)
 event=$(bin/sample | while read -r d; do [ "$(sqlite3 -readonly "$d" "SELECT count(*) > 3 FROM studios WHERE name = trim(name)" 2>/dev/null)" = 1 ] && echo "$d" && break; done)
@@ -42,6 +43,7 @@ check offline node test/offline.mjs "$couples" &
 { check judging node test/judging.mjs "$couples"
   check live node test/live.mjs "$couples"
   check live-alone node test/live.mjs "$couples" --alone
+  check log node test/log.mjs "$couples"
   check sockets node test/sockets.mjs "$couples"
   check many node test/many.mjs "$couples"
   check browser-index node test/index.mjs "$couples"
@@ -52,7 +54,7 @@ check offline node test/offline.mjs "$couples" &
   check index bin/compare-index; } &
 wait
 failed=0
-for name in native proofs javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-recordings browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live live-alone sockets offline many front setup clone standings skating feedbacks docs index browser-index browser-settings browser-standings browser-feedbacks browser-docs; do
+for name in native proofs javascript studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings unchanged heatlist heat scores callbacks offline-routes browser-pages browser-scores-0 browser-scores-1 access browser browser-people browser-certificates browser-publish browser-entries browser-solos browser-songs browser-recordings browser-formations browser-multis browser-dances browser-categories browser-billables browser-payments browser-tables browser-heats judging live live-alone sockets log offline many front setup clone standings skating feedbacks docs index browser-index browser-settings browser-standings browser-feedbacks browser-docs; do
   code=$(cat "$logs/$name.exit")
   if [ "$code" = 0 ]; then echo "ok    $name: $(grep -E 'Total tests|match;|compared with|passed|as they were|goals proved' "$logs/$name" | tail -1)"
   else failed=1; echo "FAIL  $name ($logs/$name)"; tail -15 "$logs/$name"; fi

@@ -43,18 +43,18 @@ async fn one_event(login~ : Bool, volume : String) -> @app.Site {
   } else {
     match env("RAILS_APP_OWNER") {
       Some(owner) =>
-        Some({ owner, index: @native.open("\{volume}/index.sqlite3"), })
+        Some({ owner, index: open_database("\{volume}/index.sqlite3"), })
       None =>
         fail(
           "RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)",
         )
     }
   }
-  let db = @native.open(file)
+  let db = open_database(file)
   let index = match auth {
     Some(auth) => Some(auth.index)
     None if @fs.exists("\{volume}/index.sqlite3") =>
-      Some(@native.open("\{volume}/index.sqlite3"))
+      Some(open_database("\{volume}/index.sqlite3"))
     None => None
   }
   { ..site(name, db, auth), index, }
@@ -74,7 +74,7 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
     Folder(from)
   }
   source.fetch_index(volume)
-  let index = @native.open("\{volume}/index.sqlite3")
+  let index = open_database("\{volume}/index.sqlite3")
   let auth : @app.Auth? = if login { Some({ owner: "", index, }) } else { None }
   let common = site("index", index, auth)
   Events::new(
@@ -157,6 +157,7 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
     new_key,
     auth,
     started: @env.now().to_string(),
+    report: why => note("ERROR", why),
     offline: false,
     index: None,
     other: None,
@@ -228,14 +229,18 @@ const MOST = 150_000_000
 
 ///|
 /// The request's body, or None if it's more than that. `length`: what it says it is.
-async fn read_body(body : &@io.Reader, length : String?) -> Bytes? {
+async fn read_body(
+  body : &@io.Reader,
+  length : String?,
+  most~ : Int32 = MOST,
+) -> Bytes? {
   let length = length.bind(@web.cast_int).unwrap_or(0)
-  if length > MOST.to_int64() {
+  if length > most.to_int64() {
     return None
   }
   let parts = Buffer(size_hint=@cmp.maximum(length, 0).to_int())
   while body.read_some() is Some(part) {
-    if parts.length() + part.length() > MOST {
+    if parts.length() + part.length() > most {
       return None
     }
     parts.write_bytesview(part)
@@ -280,7 +285,7 @@ async fn send(url : String, b : @app.Broadcast) -> Unit {
     )
   }) catch {
     e if @async.is_being_cancelled() => raise e
-    e => println("live update not sent: \{e}")
+    e => note("WARN", "live update not sent: \{e}")
   }
 }
 
@@ -299,7 +304,7 @@ fn method_name(m : @http.RequestMethod) -> String {
 
 ///|
 /// Writes the files that came with a request. As in Rails, what's in the database is saved by then.
-async fn keep(answer : @app.Answer) -> @app.Answer {
+async fn keep(asked : Asked, answer : @app.Answer) -> @app.Answer {
   for file in answer.response.keep {
     let (path, data) = file
     if path.rev_find("/") is Some(i) {
@@ -308,7 +313,7 @@ async fn keep(answer : @app.Answer) -> @app.Answer {
     @fs.write_file(path, data) catch {
       e if @async.is_being_cancelled() => raise e
       e => {
-        println("\{path} not written: \{e}")
+        asked.problem("\{path} not written: \{e}")
         return {
           ..answer,
           response: @web.Response::text(
@@ -330,7 +335,7 @@ async fn send_file(
   file : String,
   asked : String?,
   headers : Map[@http.CaseInsensitiveString, String],
-) -> Unit {
+) -> (Int32, Int64) {
   let f = @fs.open(file, mode=ReadOnly)
   defer f.close()
   let size = f.size()
@@ -339,7 +344,7 @@ async fn send_file(
     _ => {
       headers["Content-Range"] = "bytes */\{size}"
       conn.send_response(416, "", extra_headers=headers)
-      return
+      return (416, 0)
     }
   }
   guard part is Some((from, to)) else {
@@ -347,7 +352,7 @@ async fn send_file(
     if !head {
       conn.write_reader(f)
     }
-    return
+    return (200, if head { 0 } else { size })
   }
   headers["Content-Range"] = "bytes \{from}-\{to}/\{size}"
   conn.send_response(206, "", extra_headers=headers)
@@ -358,6 +363,7 @@ async fn send_file(
     conn.write(f.read_exactly_at(most, position=at))
     at += most.to_int64()
   }
+  (206, if head { 0 } else { to - from + 1 })
 }
 
 ///|
@@ -449,7 +455,7 @@ async fn pdf(response : @web.Response, tagged~ : Bool) -> Bytes {
 async fn run(
   server : @http.Server,
   background : @async.TaskGroup[Unit],
-  f : async (@socket.Addr, @http.Request, &@io.Reader, @http.ServerConnection) -> Unit,
+  f : async (Asked, &@io.Reader, @http.ServerConnection) -> Unit,
 ) -> Unit {
   let mut full = false
   for ;; {
@@ -458,7 +464,7 @@ async fn run(
       e if @async.is_being_cancelled() => raise e
       e => {
         if !full {
-          say("no more connections for now: \{e}")
+          note("WARN", "no more connections for now: \{e}")
         }
         full = true
         @async.sleep(100)
@@ -470,7 +476,19 @@ async fn run(
     background.spawn_bg(allow_failure=true, () => {
       defer conn.close()
       for ;; {
-        f(from, conn.read_request(), conn, conn)
+        let asked = Asked::new(from, conn.read_request())
+        f(asked, conn, conn) catch {
+          e if @async.is_being_cancelled() => raise e
+          e => {
+            // As nginx has it: they left before the answer was all there.
+            if !(e is Gone) {
+              asked.status = 499
+            }
+            asked.done()
+            raise e
+          }
+        }
+        asked.done()
       }
     })
   }
@@ -549,13 +567,17 @@ async fn main {
   // Navigator holds the pages' WebSockets if it's in front. If not, they're held here.
   let live = if broadcast_url is None { Some(Live::new()) } else { None }
   @async.with_task_group() <| background => {
-    run(server, background) <| ((from, request, body, conn) => {
+    background.spawn_bg(no_wait=true, () => log.run())
+    run(server, background) <| ((asked, body, conn) => {
+      let request = asked.request
       let path = @web.cut(request.path, "?").0
       if request.meth is Get &&
         static_file(assets, path) is Some((file, kind)) &&
         @fs.exists(file) {
         let f = @fs.open(file, mode=ReadOnly)
         defer f.close()
+        asked.quiet = true
+        asked.sent(200, f.size())
         conn
         ..send_response(200, "OK", extra_headers={ "Content-Type": kind })
         ..write_reader(f)
@@ -568,22 +590,61 @@ async fn main {
         for h in response.headers {
           out[h.0] = h.1
         }
-        conn.send_response(response.status, "", extra_headers=out)
-        if request.meth is Get {
-          conn.write_string(response.body)
+        let bytes = if request.meth is Get {
+          @utf8.encode(response.body)
+        } else {
+          b""
         }
+        asked.sent(response.status, bytes.length().to_int64())
+        conn.send_response(response.status, "", extra_headers=out)
+        conn.write(bytes)
         conn.end_response()
+        return
+      }
+      // What goes wrong in a browser. showcase's pages have the one address for it, wherever they are.
+      if request.meth is Post &&
+        (
+          path == "/showcase/events/console" ||
+          path == "\{assets}/events/console"
+        ) {
+        asked.quiet = true
+        let headers : Map[String, String] = Map([])
+        for name, value in request.headers {
+          headers[name.to_string().to_lower()] = value
+        }
+        let said = read_body(body, headers.get("content-length"), most=16_384)
+        let status = match said {
+          None => 413
+          Some(_) if (@web.Request::new("POST", path, headers, b"") catch {
+              _ => return
+            }).is_forged() => 403
+          Some(said) => {
+            asked.from_browser(@utf8.decode_lossy(said))
+            202
+          }
+        }
+        asked.sent(status, 0)
+        conn
+        ..send_response(status, "", extra_headers={
+          "Content-Type": "application/json",
+        })
+        ..write_string("{\"result\":\"OK\"}")
+        .end_response()
         return
       }
       if live is Some(live) && is_upgrade(request) {
         match sites {
           One(site) if path == site.cable.unwrap_or("\{site.root}/cable") => {
+            asked.event = site.name
+            asked.sent(101, 0)
             live.serve(request, conn, site.name, () => site.heat_now())
             raise Gone
           }
           Many(events) if events.path_of(path) is Some(at) &&
             path == "\{assets}/\{at}/cable" => {
             // The event needn't stay open for as long as its pages do.
+            asked.event = events.listed[at].name
+            asked.sent(101, 0)
             live.serve(request, conn, events.listed[at].name, () => {
               let event = events.enter(at)
               defer event.done()
@@ -598,6 +659,7 @@ async fn main {
         One(site) => (site, () => ())
         Many(events) => {
           let plain = (status, text) => {
+            asked.sent(status, 0)
             conn
             ..send_response(status, "", extra_headers={
               "Content-Type": "text/plain; charset=utf-8",
@@ -609,12 +671,14 @@ async fn main {
             let event = events.enter(at) catch {
               e if @async.is_being_cancelled() => raise e
               Missing(name) => {
-                say("\{name} is in the index, but there's no database")
+                asked.problem(
+                  "\{name} is in the index, but there's no database",
+                )
                 plain(404, "This event's database isn't there.")
                 return
               }
               e => {
-                say("\{at} not opened: \{e}")
+                asked.problem("\{at} not opened: \{e}")
                 plain(503, "This event can't be opened now.")
                 return
               }
@@ -627,12 +691,13 @@ async fn main {
         }
       }
       defer done()
+      asked.event = if site.is_index() { "" } else { site.name }
       let headers : Map[String, String] = Map([])
       for name, value in request.headers {
         headers[name.to_string().to_lower()] = value
       }
       let answer = answer(
-        from, site, sites, logins, request, path, headers, body,
+        asked, site, sites, logins, request, path, headers, body,
       )
       if live is Some(live) {
         // Before anything waits, so that of two heats started at once the one saved last is told last.
@@ -647,13 +712,14 @@ async fn main {
       } else {
         answer
       }
-      let answer = keep(answer)
+      let answer = keep(asked, answer)
       if !answer.response.print.is_empty() && !path.has_suffix(".typst") {
         let tagged = request.path.contains("tagged=true")
         try pdf(answer.response, tagged~) catch {
           e if @async.is_being_cancelled() => raise e
           Unprintable(why) if answer.response.instead != "" => {
-            println("\{path} not printed: \{why}")
+            asked.problem("not printed: \{why}")
+            asked.sent(422, 0)
             conn
             ..send_response(422, "", extra_headers={
               "Content-Type": "text/html; charset=utf-8",
@@ -662,7 +728,8 @@ async fn main {
             .end_response()
           }
           e => {
-            println("\{path} not printed: \{e}")
+            asked.problem("not printed: \{e}")
+            asked.sent(500, 0)
             conn
             ..send_response(500, "", extra_headers={
               "Content-Type": "text/plain; charset=utf-8",
@@ -671,7 +738,8 @@ async fn main {
             .end_response()
           }
         } noraise {
-          bytes =>
+          bytes => {
+            asked.sent(200, bytes.length().to_int64())
             conn
             ..send_response(200, "", extra_headers={
               "Content-Type": "application/pdf",
@@ -679,11 +747,13 @@ async fn main {
             })
             ..write(bytes)
             .end_response()
+          }
         }
         return
       }
       if path.has_suffix(".xlsx") && answer.response.status == 200 {
         let bytes = @xlsx.write(sheets(@json.parse(answer.response.body)))
+        asked.sent(200, bytes.length().to_int64())
         conn
         ..send_response(200, "", extra_headers={
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -703,21 +773,38 @@ async fn main {
         out[h.0] = h.1
       }
       if !answer.response.zip.is_empty() {
-        send_zip(conn, request.meth is Head, answer.response.zip, out)
+        let (status, size) = send_zip(
+          conn,
+          request.meth is Head,
+          answer.response.zip,
+          out,
+        )
+        asked.sent(status, size)
       } else if answer.response.file is Some(file) {
-        send_file(conn, request.meth is Head, file, headers.get("range"), out)
+        let (status, size) = send_file(
+          conn,
+          request.meth is Head,
+          file,
+          headers.get("range"),
+          out,
+        )
+        asked.sent(status, size)
       } else {
-        conn.send_response(answer.response.status, "", extra_headers=out)
-        if !(request.meth is Head) {
-          conn.write_string(answer.response.body)
+        let bytes = if request.meth is Head {
+          b""
+        } else {
+          @utf8.encode(answer.response.body)
         }
+        asked.sent(answer.response.status, bytes.length().to_int64())
+        conn.send_response(answer.response.status, "", extra_headers=out)
+        conn.write(bytes)
       }
       conn.end_response()
       if sending is Some(sign) && !answer.response.keep.is_empty() {
         background.spawn_bg(allow_failure=true, () => {
           upload(site, sign) catch {
             e if @async.is_being_cancelled() => raise e
-            e => println("songs not sent to the cloud: \{e}")
+            e => note("ERROR", "songs not sent to the cloud: \{e}")
           }
         })
       }
@@ -732,7 +819,7 @@ async fn main {
 
 ///|
 async fn answer(
-  from : @socket.Addr,
+  asked : Asked,
   site : @app.Site,
   sites : Sites,
   logins : Logins,
@@ -751,7 +838,10 @@ async fn answer(
     match headers.get("authorization") {
       Some(h) =>
         match logins.check(h) {
-          Some(user) => Some(user)
+          Some(user) => {
+            asked.user = user
+            Some(user)
+          }
           None => return plain(@web.ask_to_sign_in())
         }
       None => return plain(@web.ask_to_sign_in())
@@ -783,7 +873,9 @@ async fn answer(
     @web.BadRequest(what) =>
       return plain(@web.Response::text("Bad request: \{what}", status=400))
   }
-  let access : @app.Access = { user, here: from_here(from, headers), }
+  let access : @app.Access = { user, here: from_here(asked.from, headers), }
+  let site = { ..site, report: why => asked.problem(why), }
+  log.asking = asked.id
   // The one request that reads two events.
   if request.meth == "POST" &&
     path.has_suffix("/event/clone") &&
@@ -814,14 +906,14 @@ async fn Sites::other(
       if !@fs.exists(file) {
         return (None, () => ())
       }
-      let db = @native.open(file)
+      let db = open_database(file)
       (Some(db), () => db.sql.close())
     }
     Many(events) => {
       let event = events.enter(path) catch {
         e if @async.is_being_cancelled() => raise e
         e => {
-          say("\{path} not opened: \{e}")
+          note("ERROR", "\{path} not opened: \{e}")
           return (None, () => ())
         }
       }

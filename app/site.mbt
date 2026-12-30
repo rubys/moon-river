@@ -41,6 +41,8 @@ pub(all) struct Site {
   campfire : String?
   /// When this program started, which tells its copies of the event from an earlier one's.
   started : String
+  /// Says that something went wrong which whoever asked is only told in part.
+  report : (String) -> Unit
   /// Whether this is a judge's own browser.
   offline : Bool
 }
