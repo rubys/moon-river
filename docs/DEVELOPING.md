@@ -62,6 +62,8 @@ events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. **A folde
 refreshed from elsewhere, with the server stopped: it would go on using the files it has open. With `RAILS_DB_VOLUME`, each is copied there when it's first asked for, and the
 folder is only read. Events from the cloud are always copied, to a new temporary folder unless `RAILS_DB_VOLUME` is set, and nothing goes back.
 `EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
+There's also a demo, at `/demo/`, that asks for no password. It starts from `public/demo.db`, which `bin/assets` makes, and again once nobody has asked for it for `DEMO_IDLE` milliseconds, an hour if that isn't set.
+Its copy is never among a folder's events.
 
 `RAILS_STORAGE` is the folder with songs and other files that were sent, as showcase keeps them. Without it they aren't found, unless there's a key to the
 cloud. Files that are added go into that folder, and stay there when the events are refreshed.

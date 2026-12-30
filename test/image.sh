@@ -23,6 +23,7 @@ is "lets them in" "$(code "${me[@]}" "$at/people")" 200
 is "says it's a trial" "$(grep -c 'never reaches the real event' "$work/out")" 1
 css=$(grep -o '/assets/[^"]*\.css' "$work/out" | head -1); is "has the stylesheet" "$(code "http://127.0.0.1:$port$css")" 200
 is "scoring without a network" "$(code "${me[@]}" "$at/offline/worker.js")$(code "${me[@]}" "$at/offline/sqlite3.wasm")" 200200
+is "has a demo, for anyone" "$(code -H 'X-Forwarded-For: 192.0.2.1' "http://127.0.0.1:$port/demo/")$(grep -c 'visible to everyone' "$work/out")" 2001
 is "saves" "$(code "${me[@]}" --data-urlencode 'studio[name]=Whirligig Hall' "$at/studios")$(curl -s "${me[@]}" "$at/studios" | grep -c 'Whirligig Hall' | sed 's/[1-9].*/ kept/')" "302 kept"
 is "makes a PDF" "$(code "${me[@]}" "$at/people/back-numbers.pdf") $(head -c 4 "$work/out")" "200 %PDF"
 is "live updates" "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "${me[@]}" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: actioncable-v1-json' "$at/cable")" 101

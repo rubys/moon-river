@@ -447,3 +447,4 @@ One program served all 547 events in the index, each from a copy made when it wa
 - A wrong password got the right answer all along, so refusing people proved nothing. Checking a sign-in from outside takes one that works.
 - The public heat list asked for a password. The check of who may see what had asked for that page, but always as someone. It now asks for every page as nobody too.
 - The log said that the password was wrong. It's now an error of its own if `htpasswd` fails for any other reason.
+- **Adding a demo led to a hole in showcase.** Asking which pages it left open, one after another, came to a password form that took no token for the first user without one. It had been read many times for porting, but not asked who could use it.

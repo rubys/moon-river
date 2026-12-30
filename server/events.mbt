@@ -54,6 +54,22 @@ priv struct Opened {
 }
 
 ///|
+/// What the demo starts from, which bin/assets makes as showcase does: dances and settings, and nobody in it.
+const DEMO = "public/demo.db"
+
+///|
+/// The demo, which anyone may change. It starts afresh when nobody has asked for it for a while.
+priv struct Demo {
+  /// Its copy, which is never among the events.
+  file : String
+  /// How long that is, in milliseconds.
+  idle : Int64
+  mut last : Int64
+  /// Whether to start afresh when it's next opened.
+  mut fresh : Bool
+}
+
+///|
 priv struct Events {
   /// What all the events have in common.
   common : @app.Site
@@ -68,6 +84,7 @@ priv struct Events {
   /// How many to keep open.
   most : Int32
   mut asked : Int64
+  demo : Demo?
 }
 
 ///|
@@ -151,15 +168,41 @@ async fn Events::new(
       permission=0o600,
     )
   }
+  let events = listed(index)
+  let demo : Demo? = if common.demo is Some(_) {
+    // An event's path has a year in it, so none can be here.
+    events["demo"] = {
+      name: "demo",
+      owner: "Demo",
+      locale: "en_US",
+      logo: "intertwingly.png",
+    }
+    // Beside the copies, or, if there are none, apart from what's the events' own.
+    let place = if from is Folder(folder) && folder == volume {
+      @fs.tmpdir(prefix="moon-river-demo-")
+    } else {
+      @fs.mkdir("\{volume}/demo", allow_exist=true)
+      "\{volume}/demo"
+    }
+    Some({
+      file: "\{place}/demo.sqlite3",
+      idle: env("DEMO_IDLE").bind(@web.cast_int).unwrap_or(3_600_000),
+      last: 0,
+      fresh: true,
+    })
+  } else {
+    None
+  }
   {
     common,
-    listed: listed(index),
+    listed: events,
     from,
     volume,
     open: Map([]),
     opening: Map([]),
     most: env("EVENTS_OPEN").bind(@web.cast_int).unwrap_or(100).to_int(),
     asked: 0,
+    demo,
   }
 }
 
@@ -171,7 +214,8 @@ fn Events::path_of(self : Events, path : String) -> String? {
     return None
   }
   let parts = rest.split("/").to_array()
-  for n in [2, 3] {
+  // (The demo has one part.)
+  for n in [1, 2, 3] {
     if parts.length() >= n {
       let scope = parts[:n].iter().map(p => p.to_owned()).collect().join("/")
       if self.listed.contains(scope) {
@@ -185,6 +229,22 @@ fn Events::path_of(self : Events, path : String) -> String? {
 ///|
 /// The event at `path`, opened if it wasn't. The caller says when it's done with it, by `done`.
 async fn Events::enter(self : Events, path : String) -> Opened {
+  if path == "demo" && self.demo is Some(demo) {
+    let now = @async.now()
+    // (Until it's been asked for there's nothing to discard.)
+    if now - demo.last > demo.idle &&
+      (match self.open.get(path) {
+        Some(event) => event.users == 0
+        None => true
+      }) {
+      if self.open.get(path) is Some(event) {
+        self.open.remove(path)
+        event.site.db.sql.close()
+      }
+      demo.fresh = true
+    }
+    demo.last = now
+  }
   let found = if self.open.get(path) is Some(event) {
     event
   } else {
@@ -219,6 +279,9 @@ async fn Events::enter(self : Events, path : String) -> Opened {
 ///|
 async fn Events::open_event(self : Events, path : String) -> Opened {
   let event = self.listed[path]
+  if path == "demo" && self.demo is Some(demo) {
+    return self.open_demo(demo, event)
+  }
   self.from.fetch(event.name, self.volume)
   let db = open_database("\{self.volume}/\{event.name}.sqlite3")
   errdefer db.sql.close()
@@ -238,6 +301,39 @@ async fn Events::open_event(self : Events, path : String) -> Opened {
     locale: event.locale,
     logo,
     auth: self.common.auth.map(auth => { ..auth, owner: event.owner, }),
+  }
+  { site, users: 0, last: 0, }
+}
+
+///|
+async fn Events::open_demo(
+  self : Events,
+  demo : Demo,
+  event : Listed,
+) -> Opened {
+  if demo.fresh {
+    let bytes = @fs.read_file(DEMO).binary()
+    @fs.write_file("\{demo.file}.part", bytes, permission=0o600)
+    @fs.rename("\{demo.file}.part", demo.file, replace=true)
+    demo.fresh = false
+    say("the demo starts afresh")
+  }
+  let site : @app.Site = {
+    ..self.common,
+    db: open_database(demo.file),
+    name: event.name,
+    root: "\{self.common.assets}/demo",
+    locale: event.locale,
+    logo: event.logo,
+    // It asks for no password, whether or not the events do.
+    auth: self.common.index.map(index => {
+      ({ owner: event.owner, index, } : @app.Auth)
+    }),
+    index: None,
+    campfire: None,
+    // Anyone could fill the disk, or have their files among those of the events.
+    storage: None,
+    cloud: None,
   }
   { site, users: 0, last: 0, }
 }

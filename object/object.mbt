@@ -142,6 +142,7 @@ pub fn handle(
     auth: None,
     index: None,
     maps: {},
+    demo: None,
     campfire: None,
     started,
     other: None,

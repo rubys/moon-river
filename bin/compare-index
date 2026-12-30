@@ -76,6 +76,7 @@ read = lambda do |html, dots|
   page = Nokogiri::HTML5(html, max_errors: 0)
   body = page.at('body')
   body.css('a').each do |a|
+    a['href'] = 'DEMO' if a['href'].to_s.end_with?('/demo/')
     a['href'] = 'DOCS' if a['href'].to_s.include?('/docs/')
     a.remove if %w[New\ Event Auth Admin Regions Map].include?(a.text.strip)
     a['href'] = '/' if a.at('img')

@@ -37,6 +37,8 @@ pub(all) struct Site {
   other : @db.Db?
   /// The maps for the index's pages, by name: what's inside each <svg>.
   maps : Map[String, String]
+  /// Where the demo is. None if there's none here, and then it's showcase's.
+  demo : String?
   /// CAMPFIRE_INVITE_URL: where those who run events can ask.
   campfire : String?
   /// When this program started, which tells its copies of the event from an earlier one's.

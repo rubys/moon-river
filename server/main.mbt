@@ -101,6 +101,11 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
       },
       index: Some(index),
       maps: maps(),
+      demo: if @fs.exists(DEMO) {
+        Some("\{common.assets}/demo/")
+      } else {
+        None
+      },
       head: "\{common.head}\n<style>body::after { content: '\{trial}'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
     },
     source,
@@ -175,6 +180,7 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
     index: None,
     other: None,
     maps: {},
+    demo: None,
     campfire: env("CAMPFIRE_INVITE_URL"),
   }
 }
@@ -570,7 +576,7 @@ async fn main {
       say("\{site.name} on http://\{listen}:\{port}\{site.root}/studios")
     Many(events) =>
       say(
-        "\{events.listed.length()} events on http://\{listen}:\{port}\{assets}/, in \{volume}",
+        "\{events.listed.length() - (if events.demo is Some(_) { 1 } else { 0 })} events on http://\{listen}:\{port}\{assets}/, in \{volume}",
       )
   }
   // As showcase does, only on Fly.io: elsewhere what's sent stays on the machine it was sent to.

@@ -9,7 +9,7 @@ can click on it to see helpful hints.</li>
   <li>Click on it again to dismiss the hints.</li>
   <li>Skim the <a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="<%= site.docs_path("") %>">Documentation</a> pages.
   A <a href="<%= site.docs_path("") %>">docs</a> link appears at the bottom of the main page for each event.</li>
-  <li>Try the <a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="https://smooth.fly.dev/showcase/demo/">Demo</a>.
+  <li>Try the <a class="x-2 rounded-lg py-1 px-2 text-white bg-green-600 font-medium" href="<%= site.demo_path() %>">Demo</a>.
   Any data entered there will normally be reset after about an hour of inactivity.</li>
   <li>Click a city below to get started.  Access to an individual event will require a
     <a class="underline" href="<%= site.docs_path("ops/Passwords") %>">password</a> and permission from the event owner.</li>
@@ -44,7 +44,7 @@ can click on it to see helpful hints.</li>
 
 <div class="flex-none">
 <div class="flex flex-col justify-end">
-  <a class="btn-green" href="https://smooth.fly.dev/showcase/demo/">Demo</a>
+  <a class="btn-green" href="<%= site.demo_path() %>">Demo</a>
   <a class="btn-green my-2" href="<%= site.docs_path("") %>">Documentation</a>
 </div>
 </div>

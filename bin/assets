@@ -46,6 +46,10 @@ end
 File.write("#{docs}-head.html", part.(ask.('/docs/index'), 'head').strip + "\n")
 RUBY
 RAILS_ENV=development bin/rails runner "$work/head.rb" "$work/head.html" >> "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
+# The demo's event, as showcase has it: what a new event starts with. (Not named as events are, as the image may have none.)
+RAILS_ENV=development RAILS_APP_DB=demo bin/rails db:prepare >> "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
+[ "$(sqlite3 "$work/db/demo.sqlite3" 'SELECT (SELECT count(*) FROM events) || (SELECT count(*) FROM people WHERE id > 0) || (SELECT count(*) FROM users)')" = 100 ] || { echo "the demo's event isn't an empty one"; exit 1; }
+sqlite3 "$work/db/demo.sqlite3" "VACUUM INTO '$work/demo.db'"
 for f in $(cat "$work/head.html" "$work/docs-head.html" | grep -o '/assets/[A-Za-z0-9@/._-]*' | sort -u); do
   [ -f "public$f" ] || { echo "head.html names public$f, which wasn't built"; exit 1; }
 done
@@ -68,4 +72,5 @@ if [ -d "$here/public/docs" ]; then mv "$here/public/docs" "$work/old-docs"; fi
 mv "$work/docs" "$here/public/docs"
 mv "$work/docs-head.html" "$here/public/docs-head.html"
 mv "$work/head.html" "$here/head.html"
+mv "$work/demo.db" "$here/public/demo.db"
 echo "built from showcase $(git -C "$showcase" log -1 --format='%h %s')"

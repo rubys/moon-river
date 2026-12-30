@@ -139,6 +139,27 @@ if (!real) {
   is("the program is up", await status(prefix + "/up"), 200);
   await many.stop();
 
+  // The demo: anyone may change it, and it starts afresh when nobody has asked for it for a while.
+  {
+    const demo = prefix + "/demo", files = readdirSync(from).join(), there = originals();
+    const s = await start(port, [], { EVENTS_FROM: from, RAILS_DB_VOLUME: run + "/demo", EVENTS_OPEN: 1, DEMO_IDLE: 1500, RAILS_STORAGE: run + "/songs" });
+    const page = async (path, more) => { const r = await ask(port, demo + path, as(null, more)); return { ...r, has: what => r.body.includes(what) }; };
+    const add = name => page("/studios", { ...form, body: new URLSearchParams({ "studio[name]": name }) }).then(r => r.status);
+    is("the map leads to the demo", [...(await ask(port, prefix + "/studios/", as())).body.matchAll(/href="([^"]*)">Demo</g)].map(m => m[1]).join(), `${demo}/,${demo}/`);
+    const front = await page("/"); is("which asks nobody for a name, and says what becomes of it", `${front.status} ${front.has("visible to everyone, and will be discarded")}`, "200 true");
+    is("a studio that's added", await add("Wobble Hall"), 302); is("is there for the next visitor", (await page("/studios")).has("Wobble Hall"), true);
+    await status(at(alpha) + "/public/counter"); await status(at(spring) + "/public/counter"); is("and after it was closed, for other events", (await page("/studios")).has("Wobble Hall"), true);
+    is("the events still ask", `${await status(at(alpha) + "/people", as())} ${await status(at(alpha) + "/studios", as(null, { ...form, body: "studio[name]=x" }))}`, "401 401");
+    is("no event can be started from there, or copied to it", await page("/event/clone").then(r => r.status !== 200 || !r.has("2027-alpha")), true);
+    const art = () => existsSync(run + "/songs") ? readdirSync(run + "/songs").length : 0, send = (where, who, id) => { const body = new FormData(); body.append("event[counter_art]", new Blob([new Uint8Array(99)], { type: "image/png" }), "x.png"); return ask(port, `${where}/event/${id}?tab=Advanced`, as(who, { method: "PATCH", body })); };
+    const sent = await send(demo, null, sql(repo + "public/demo.db", "SELECT id FROM events")); is("a file isn't kept, and it says so", `${sent.status} ${sent.body.includes("Files can't be kept here")} ${art()}`, "422 true 0");
+    is("as an event's is", `${(await send(at(alpha), "ann:a", sql(from + "/2027-alpha.sqlite3", "SELECT id FROM events"))).status} ${art() > 0}`, "302 true");
+    for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 500)); await page("/public/counter"); } is("it stays while it's in use", (await page("/studios")).has("Wobble Hall"), true);
+    await new Promise(r => setTimeout(r, 1800)); const after = await Promise.all(Array.from({ length: 10 }, () => page("/studios"))); is("and is discarded when it isn't", after.every(r => r.status === 200 && !r.has("Wobble Hall")), true);
+    is("once, though ten asked", (s.said.match(/the demo starts afresh/g) || []).length, 2); is("then it can be used again", `${await add("Wobble Hall")} ${(await page("/studios")).has("Wobble Hall")}`, "302 true");
+    is("nothing of it is among the events", `${existsSync(run + "/demo/demo.sqlite3")} ${readdirSync(from).join() === files} ${originals() === there}`, "false true true"); await s.stop();
+  }
+
   // Reached from outside, by this machine's own address on its network.
   const outside = Object.values(networkInterfaces()).flat().find(a => a.family === "IPv4" && !a.internal)?.address;
   const reach = (host, who, more = {}) => fetch(`http://${host}:${port}${at(alpha)}/people`, { headers: { Authorization: "Basic " + Buffer.from(who).toString("base64"), ...more }, signal: AbortSignal.timeout(5000) }).then(r => r.status, e => e.cause?.code || e.name);

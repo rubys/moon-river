@@ -102,6 +102,11 @@ pub fn Site::is_index(self : Site) -> Bool {
 }
 
 ///|
+fn Site::demo_path(self : Site) -> String {
+  self.demo.unwrap_or("https://smooth.fly.dev/showcase/demo/")
+}
+
+///|
 fn Site::studio_events_path(self : Site, key : String) -> String {
   "\{self.root}/studios/\{key}/"
 }
