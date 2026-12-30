@@ -1,12 +1,21 @@
-// One Durable Object for each event, holding its database. A prototype: no sign-in, files or WebSockets yet.
-import { handle } from './object.js';
+// The app on Cloudflare: a Worker in front, an object that knows which events there are and who may sign in to them, and
+// one object for each event, holding its database. docs/DEVELOPING.md, "On Cloudflare", says how it's used.
+import { DurableObject } from 'cloudflare:workers';
+import { handle, heat_now, is_public, sign_in } from './object.js';
 import head from './head.html';
+
+const TOLD = 'x-moon-event'; // What the Worker tells an event of a request. It's always the Worker's own.
 const tables = `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_cf%' ESCAPE '\\' ORDER BY rowid`;
-class Undo { constructor(answer) { this.answer = answer; } }
-export class Event {
+const plain = (status, text) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+/** An event: its database, and the pages that are open on it. */
+export class Event extends DurableObject {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql; this.started = String(Date.now());
-    if (env.IN_ORDER) globalThis.dealInOrder = true;
+    super(ctx, env);
+    this.sql = ctx.storage.sql; this.started = Date.now(); this.streams = new Map();
+    if (env.TESTING) globalThis.dealInOrder = true;
+    // Answered without waking this, so that a page can tell that it's still connected.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
     this.run = (sql, args) => {
       if (sql.startsWith('BEGIN')) return [];
       if (sql === 'COMMIT') { this.saved = true; return []; }
@@ -14,38 +23,247 @@ export class Event {
       try { const c = this.sql.exec(sql, ...args), out = c.raw().toArray(); this.read += c.rowsRead; this.wrote += c.rowsWritten; return out; } catch (e) { console.log(`SQL: ${e.message} | ${args.length} values | ${sql.slice(0, 200)}`); throw e; }
     };
   }
+
   async fetch(request) {
-    const url = new URL(request.url);
-    if (this.env.IN_ORDER && url.pathname === '/__load') return this.load(await request.json());
-    if (this.env.IN_ORDER && url.pathname === '/__dump') return Response.json(this.sql.exec(tables).raw().toArray().map(([t]) => [t, this.sql.exec(`SELECT * FROM "${t}"`).raw().toArray()]));
+    const url = new URL(request.url), told = decodeURIComponent(request.headers.get(TOLD));
+    if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return this.join(told);
     const body = new Uint8Array(await request.arrayBuffer());
-    const headers = JSON.stringify(Object.fromEntries(request.headers));
+    const headers = JSON.stringify(Object.fromEntries([...request.headers].filter(([name]) => name !== TOLD)));
+    // A PDF is made from what Typst needs for it, and a workbook from its rows: the app only has those.
+    const target = (request.method === 'GET' ? url.pathname.replace(/\.pdf$/, '.typst').replace(/\.xlsx$/, '.json') : url.pathname) + url.search;
     let answer;
     this.saved = this.undo = false; this.read = this.wrote = 0;
+    // Nothing waits from here until the pages have been told, so what's saved first is told first.
     try {
       this.ctx.storage.transactionSync(() => {
-        answer = JSON.parse(handle(this, this.env.NAME ?? 'event', this.env.LOCALE ?? 'en_US', this.env.HEAD ?? head, this.started, request.method, url.pathname + url.search, headers, body));
+        answer = JSON.parse(handle(this, told, this.env.HEAD ?? head, String(this.started), request.method, target, headers, body));
         if (this.undo) throw new Undo();
       });
     } catch (e) { if (!(e instanceof Undo)) throw e; }
-    if (answer.file) return new Response('Not found', { status: 404 });
+    for (const { stream, data } of answer.updates) this.tell(stream, data);
     if (this.env.UPDATES && answer.updates.length) this.ctx.waitUntil((async () => {
       for (const u of answer.updates) await fetch(this.env.UPDATES, { method: 'POST', body: JSON.stringify(u), headers: { 'Content-Type': 'application/json' } });
     })());
-    return new Response([204, 304].includes(answer.status) ? null : answer.body, { status: answer.status, headers: this.env.IN_ORDER ? [...answer.headers, ['X-Rows', `${this.read} read ${this.wrote} written`]] : answer.headers });
+    // (SQLite has to write a copy to a file for that one. bin/cloudflare makes one from the rows.)
+    if (answer.status === 500 && url.pathname.endsWith('/event.sqlite3')) return plain(501, "The database can't be downloaded from here yet.\n");
+    if (answer.print || (answer.status === 200 && url.pathname.endsWith('.xlsx'))) return plain(501, "PDFs and workbooks can't be made here yet.\n");
+    if (answer.file) {
+      const file = answer.file.startsWith('public/') && this.env.ASSETS ? await this.env.ASSETS.fetch(new URL(answer.file.slice(6), url)) : null;
+      return file?.ok ? new Response(file.body, { status: answer.status, headers: answer.headers }) : plain(404, 'Not found');
+    }
+    if (this.env.TESTING) answer.headers.push(['X-Rows', `${this.read} read ${this.wrote} written`]);
+    return new Response([204, 304].includes(answer.status) ? null : answer.body, { status: answer.status, headers: answer.headers });
   }
+
+  // Live updates: what server/live.mbt says, to the same script. This may sleep while pages are open, so what it knows
+  // of each is kept with its connection.
+
+  join(told) {
+    const { name, root, owner, locale, logo } = JSON.parse(told), [page, mine] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(mine);
+    mine.serializeAttachment({ event: { name, root, owner, locale, logo }, streams: [] });
+    return new Response(null, { status: 101, webSocket: page });
+  }
+
+  stream(name) {
+    // When it last changed is when this woke, if it hasn't since. A page that's older than that asks again.
+    if (!this.streams.has(name)) this.streams.set(name, { changed: this.started, told: 0, latest: '', waiting: false });
+    return this.streams.get(name);
+  }
+
+  webSocketMessage(ws, said) {
+    if (typeof said !== 'string' || said.length > 4096) return ws.close(1009, 'too long');
+    let message; try { message = JSON.parse(said); } catch { return; }
+    const { event, streams } = ws.deserializeAttachment(), stream = message?.stream, heats = `current-heat-${event.name}`;
+    if (![heats, `live-scores-${event.name}`].includes(stream)) return;
+    if (message.type === 'unsubscribe') ws.serializeAttachment({ event, streams: streams.filter(s => s !== stream) });
+    if (message.type !== 'subscribe') return;
+    ws.serializeAttachment({ event, streams: [...new Set([...streams, stream])] });
+    ws.send(JSON.stringify({ type: 'subscribed', stream, age: Date.now() - this.stream(stream).changed }));
+    if (stream !== heats) return;
+    const now = heat_now(this, JSON.stringify({ ...event, open: false, owned: [], trust: 0 }));
+    if (now) ws.send(JSON.stringify({ type: 'message', stream, data: JSON.parse(now).data, now: true }));
+  }
+
+  webSocketClose(ws) { try { ws.close(); } catch { /* It's closed. */ } }
+
+  webSocketError() { }
+
+  tell(name, data) {
+    const stream = this.stream(name), now = Date.now();
+    stream.changed = now; stream.latest = data;
+    if (stream.waiting) return;
+    // Each telling that scores have changed has every page of scores ask for them: one a second is enough.
+    const wait = name.startsWith('live-scores-') ? stream.told + 1000 - now : 0;
+    if (wait <= 0) return this.send(name, stream);
+    stream.waiting = true;
+    setTimeout(() => { stream.waiting = false; this.send(name, stream); }, wait);
+  }
+
+  send(name, stream) {
+    stream.told = Date.now();
+    const message = JSON.stringify({ type: 'message', stream: name, data: stream.latest });
+    for (const ws of this.ctx.getWebSockets()) {
+      if (!ws.deserializeAttachment()?.streams.includes(name)) continue;
+      try { ws.send(message); } catch { /* It left. */ }
+    }
+  }
+
+  // What only bin/cloudflare asks for.
+
   load({ schema, rows }) {
+    if (this.sql.exec(tables).toArray().length) return { error: 'this event is here already: erase it first' };
+    let written = 0;
+    const run = (sql, ...args) => { const c = this.sql.exec(sql, ...args); c.toArray(); written += c.rowsWritten; };
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('PRAGMA defer_foreign_keys = ON');
-      for (const s of schema.filter(s => /^CREATE TABLE/i.test(s))) this.sql.exec(s);
-      for (const [t, list] of rows) { if (t === 'sqlite_sequence') this.sql.exec('DELETE FROM sqlite_sequence'); for (const r of list) this.sql.exec(`INSERT INTO "${t}" VALUES (${r.map(() => '?').join()})`, ...r); }
-      for (const s of schema.filter(s => !/^CREATE TABLE/i.test(s))) this.sql.exec(s);
+      run('PRAGMA defer_foreign_keys = ON');
+      for (const s of schema.filter(s => /^CREATE TABLE/i.test(s))) run(s);
+      for (const [table, list] of rows) {
+        // Its columns have no type to make a whole number of what's always given as a floating one.
+        const sequence = table === 'sqlite_sequence';
+        if (sequence) run('DELETE FROM sqlite_sequence');
+        for (const r of list) run(sequence ? 'INSERT INTO sqlite_sequence VALUES (?, CAST(? AS INTEGER))' : `INSERT INTO "${table}" VALUES (${r.map(() => '?').join()})`, ...r);
+      }
+      for (const s of schema.filter(s => !/^CREATE TABLE/i.test(s))) run(s);
     });
-    return new Response('ok');
+    return { written, bytes: this.sql.databaseSize };
+  }
+
+  dump() {
+    const names = this.sql.exec(tables).raw().toArray();
+    if (!names.length) return null;
+    const all = table => this.sql.exec(`SELECT * FROM "${table}"`).raw().toArray();
+    const others = this.sql.exec("SELECT sql FROM sqlite_master WHERE type <> 'table' AND sql IS NOT NULL ORDER BY rowid").raw().toArray();
+    const rows = names.map(([name]) => [name, all(name)]);
+    if (names.some(([, sql]) => /AUTOINCREMENT/i.test(sql))) rows.push(['sqlite_sequence', all('sqlite_sequence')]);
+    return { schema: [...names.map(([, sql]) => sql), ...others.map(([sql]) => sql)], rows };
+  }
+
+  async erase() {
+    const had = this.sql.exec(tables).toArray().length > 0;
+    for (const ws of this.ctx.getWebSockets()) ws.close(1001, 'this event is gone');
+    this.streams.clear();
+    await this.ctx.storage.deleteAll();
+    return had;
   }
 }
+class Undo extends Error { }
+
+/** Which events are here, and those who may be let in to each: they came with it, and go with it. */
+export class Index extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.known = new Map(); this.make(); }
+
+  make() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS events (name TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, locale TEXT NOT NULL, logo TEXT NOT NULL, open INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS event_users (event TEXT NOT NULL, id INTEGER, userid TEXT, password TEXT, sites TEXT);
+      CREATE TABLE IF NOT EXISTS event_locations (event TEXT NOT NULL, name TEXT, sisters TEXT, user_id INTEGER, trust_level INTEGER)`);
+  }
+
+  events() { return this.sql.exec('SELECT name, path FROM events ORDER BY path').toArray(); }
+
+  /** Why an event can't be added, if it can't. */
+  refuses({ name, path }) {
+    const other = this.sql.exec('SELECT name FROM events WHERE name = ? OR path = ?', name, path).toArray()[0];
+    return other ? `${other.name} is here already: erase it first` : null;
+  }
+
+  add({ name, path, owner, locale, logo }, people) {
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)', name, path, owner, locale, logo, people ? 0 : 1);
+      for (const u of people?.users ?? []) this.sql.exec('INSERT INTO event_users VALUES (?, ?, ?, ?, ?)', name, ...u);
+      for (const l of people?.locations ?? []) this.sql.exec('INSERT INTO event_locations VALUES (?, ?, ?, ?, ?)', name, ...l);
+    });
+    this.known.clear();
+  }
+
+  remove(name) {
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM events WHERE name = ?', name);
+      this.sql.exec('DELETE FROM event_users WHERE event = ?', name);
+      this.sql.exec('DELETE FROM event_locations WHERE event = ?', name);
+    });
+    this.known.clear();
+  }
+
+  /** The event that a path is in, and what it needs to know of whoever is asking. null if there's no such event. */
+  find(path, authorization, joining) {
+    let found;
+    for (const e of this.sql.exec('SELECT * FROM events').toArray()) {
+      e.root = e.path && `/${e.path}`;
+      if ((path === e.root || path.startsWith(`${e.root}/`)) && !(found?.root.length > e.root.length)) found = e;
+    }
+    if (!found) return null;
+    const { name, root, owner, locale, logo } = found, open = found.open === 1 && !!this.env.TESTING;
+    const event = { name, root, owner, locale, logo, open, owned: [], trust: 0 };
+    if (open || is_public(root, path) || (joining && path === `${root}/cable`)) return { event };
+    const who = authorization && this.check(name, owner, authorization);
+    return who ? { event: { ...event, ...who } } : { refused: true };
+  }
+
+  check(name, owner, authorization) {
+    const key = `${name} ${authorization}`;
+    if (this.known.has(key)) return this.known.get(key);
+    // The rules ask the index for `users` and `locations`. Here, those are the ones that came with this event.
+    const mine = `WITH users AS (SELECT * FROM event_users WHERE event = '${name}'), locations AS (SELECT * FROM event_locations WHERE event = '${name}') `;
+    const said = sign_in({ run: (sql, args) => this.sql.exec(mine + sql, ...args).raw().toArray() }, owner, authorization);
+    if (!said) return null;
+    if (this.known.size > 1000) this.known.clear();
+    const who = JSON.parse(said);
+    this.known.set(key, who);
+    return who;
+  }
+}
+
+const digest = text => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+
+/** What bin/cloudflare asks for: only with the key, and never if there's no key here. */
+async function manage(request, env, path) {
+  const given = request.headers.get('authorization') ?? '';
+  if (!env.ADMIN_KEY || !crypto.subtle.timingSafeEqual(await digest(given), await digest(`Bearer ${env.ADMIN_KEY}`))) return plain(404, 'Not found');
+  const index = env.INDEX.get(env.INDEX.idFromName('index')), name = path.match(/^\/_moon\/events\/([A-Za-z0-9_-]+)$/)?.[1];
+  if (path === '/_moon/events' && request.method === 'GET') return Response.json(await index.events());
+  if (!name) return plain(404, 'Not found');
+  const event = env.EVENT.get(env.EVENT.idFromName(name));
+  switch (request.method) {
+    case 'PUT': {
+      const { event: about, people, schema, rows } = await request.json();
+      if (!people && !env.TESTING) return plain(422, 'this says nothing of who may sign in');
+      const why = about.name !== name ? 'the names differ' : await index.refuses(about);
+      if (why) return plain(409, why);
+      const loaded = await event.load({ schema, rows });
+      if (loaded.error) return plain(409, loaded.error);
+      // It can't be asked for until all of it is there.
+      await index.add(about, people);
+      return Response.json(loaded);
+    }
+    case 'GET': { const all = await event.dump(); return all ? Response.json(all) : plain(404, 'there is no such event here'); }
+    // It can't be asked for from here on, whatever else goes wrong.
+    case 'DELETE': await index.remove(name); return Response.json({ erased: await event.erase() });
+  }
+  return plain(405, 'Not that');
+}
+
 export default {
-  fetch(request, env) {
-    return env.EVENT.get(env.EVENT.idFromName(env.NAME ?? 'event')).fetch(request);
+  async fetch(request, env) {
+    const url = new URL(request.url), path = url.pathname;
+    if (path.startsWith('/_moon/')) return manage(request, env, path);
+    // What goes wrong in a browser. showcase's pages have the one address for it, wherever they are.
+    if (request.method === 'POST' && path === '/showcase/events/console') {
+      if (!['same-origin', 'none'].includes(request.headers.get('sec-fetch-site'))) return plain(403, 'Forbidden');
+      console.log(`browser: ${(await request.text()).slice(0, 4000)}`);
+      return Response.json({ result: 'OK' }, { status: 202 });
+    }
+    const joining = request.method === 'GET' && request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+    const found = await env.INDEX.get(env.INDEX.idFromName('index')).find(path, request.headers.get('authorization'), joining);
+    if (!found) return plain(404, 'Not found');
+    // An event isn't woken by those who can't come in.
+    if (found.refused) return new Response('Please sign in.\n', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'WWW-Authenticate': 'Basic realm="Application"' } });
+    if (joining && path !== `${found.event.root}/cable`) return plain(404, 'Not found');
+    const headers = new Headers(request.headers);
+    headers.set(TOLD, encodeURIComponent(JSON.stringify(found.event)));
+    // Where the page is, which it's told for its WebSocket: not for whoever asks to say.
+    headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
+    headers.delete('x-forwarded-host');
+    return env.EVENT.get(env.EVENT.idFromName(found.event.name)).fetch(new Request(request, { headers }));
   }
 };

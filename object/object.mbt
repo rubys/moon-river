@@ -105,26 +105,33 @@ extern "js" fn order(n : Int32) -> FixedArray[Int32] =
   #|}
 
 ///|
-/// A request, answered as JSON: status, headers, body, and the live updates to send.
-#export_name("handle")
-pub fn handle(
-  db : JsDb,
-  name : String,
-  locale : String,
-  head : String,
-  started : String,
-  meth : String,
-  target : String,
-  headers : String,
-  body : Bytes,
-) -> String {
-  let site : @app.Site = {
+/// Which event it is, where it's served, and what's known of whoever is asking, as the shell gives them. What isn't
+/// known is left out: null wouldn't do.
+#derive(FromJson)
+priv struct Told {
+  name : String
+  root : String
+  owner : String
+  locale : String
+  logo : String
+  /// Who signed in, if anyone did.
+  user : String?
+  sites : String?
+  owned : Array[String]
+  trust : Int32
+  /// Whether anyone may do anything, which only the comparisons with Rails are ever told.
+  open : Bool
+}
+
+///|
+fn site(db : JsDb, told : Told, head : String, started : String) -> @app.Site {
+  {
     db: { sql: Object::{ db, }, now: iso_now, },
-    name,
-    root: "",
+    name: told.name,
+    root: told.root,
     assets: "",
-    locale,
-    logo: "intertwingly.png",
+    locale: told.locale,
+    logo: told.logo,
     head,
     papersize: None,
     cable: None,
@@ -139,7 +146,18 @@ pub fn handle(
       Array::makei(n, i => places[i])
     },
     new_key: () => "",
-    auth: None,
+    auth: if told.open {
+      None
+    } else {
+      Some({
+        owner: told.owner,
+        known: Told({
+          sites: told.sites,
+          owned: told.owned,
+          trust: told.trust.to_int64(),
+        }),
+      })
+    },
     index: None,
     maps: {},
     demo: None,
@@ -149,12 +167,33 @@ pub fn handle(
     report: why => println(why),
     offline: false,
   }
+}
+
+///|
+fn update(b : @app.Broadcast) -> Json {
+  { "stream": b.stream, "data": b.markup() }
+}
+
+///|
+/// A request, answered as JSON: status, headers, body, and the live updates to send.
+#export_name("handle")
+pub fn handle(
+  db : JsDb,
+  told : String,
+  head : String,
+  started : String,
+  meth : String,
+  target : String,
+  headers : String,
+  body : Bytes,
+) -> String {
   let answer : @app.Answer = try {
+    let told : Told = @json.from_json(@json.parse(told))
     let headers : Map[String, String] = @json.from_json(@json.parse(headers))
-    site.handle(@web.Request::new(meth, target, headers, body), {
-      user: None,
-      here: true,
-    })
+    site(db, told, head, started).handle(
+      @web.Request::new(meth, target, headers, body),
+      { user: told.user, here: told.open, },
+    )
   } catch {
     e =>
       {
@@ -170,18 +209,63 @@ pub fn handle(
       }),
     ),
     "body": answer.response.body,
-    // The shell has no files to send, or to make PDFs with, yet.
-    "file": if answer.response.print.is_empty() {
-      answer.response.file.unwrap_or("")
-    } else {
-      "typst"
-    },
-    "updates": Json::array(
-      answer.broadcasts.map(b => {
-        let update : Json = { "stream": b.stream, "data": b.markup() }
-        update
-      }),
-    ),
+    // The shell can send those in public/. It has nothing to make PDFs with, yet.
+    "file": answer.response.file.unwrap_or(""),
+    "print": !answer.response.print.is_empty(),
+    "updates": Json::array(answer.broadcasts.map(update)),
   }
   out.stringify()
+}
+
+///|
+/// The heat that's on now, for a page that has just joined.
+#export_name("heat_now")
+pub fn heat_now(db : JsDb, told : String) -> String {
+  try {
+    let told : Told = @json.from_json(@json.parse(told))
+    update(site(db, told, "", "").heat_now()).stringify()
+  } catch {
+    _ => ""
+  }
+}
+
+///|
+/// Whether a path can be seen without signing in, so that the event needn't be woken to refuse it.
+#export_name("is_public")
+pub fn is_public(root : String, path : String) -> Bool {
+  @app.is_public(root, path)
+}
+
+///|
+/// Checks an Authorization header against the people who came with an event: `db` has those, as the index does. What
+/// the event needs to know of whoever it is, as JSON, or "" if it's nobody.
+#export_name("sign_in")
+pub fn sign_in(db : JsDb, owner : String, header : String) -> String {
+  try {
+    guard @web.basic(header) is Some((name, password)) && name != "" else {
+      return ""
+    }
+    let index : @db.Db = { sql: Object::{ db, }, now: iso_now, }
+    guard index
+      .query("SELECT password FROM users WHERE userid = ?", [Text(name)])
+      .iter()
+      .any(row => row is [Text(line)] && @web.opens(line, name, password)) else {
+      return ""
+    }
+    let known = @app.Asker::of(index, name, owner)
+    let out : Map[String, Json] = {
+      "user": Json::string(name),
+      "owned": Json::array(known.owned.map(s => Json::string(s))),
+      "trust": Json::number(known.trust.to_double()),
+    }
+    if known.sites is Some(sites) {
+      out["sites"] = Json::string(sites)
+    }
+    Json::object(out).stringify()
+  } catch {
+    e => {
+      println("sign in: \{e}")
+      ""
+    }
+  }
 }

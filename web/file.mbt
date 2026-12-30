@@ -4,12 +4,14 @@ let md5_turns : Array[Int32] = [
 ]
 
 ///|
+let md5_table : Array[UInt32] = Array::makei(64, i => {
+  let x = @math.sin((i + 1).to_double()).abs() * 4294967296.0
+  x.to_uint64().to_uint()
+})
+
+///|
 /// MD5, which Active Storage keeps for each file and checks when it reads one.
 pub fn md5(data : Bytes) -> Bytes {
-  let table = Array::makei(64, i => {
-    let x = @math.sin((i + 1).to_double()).abs() * 4294967296.0
-    x.to_uint64().to_uint()
-  })
   let n = data.length()
   // A 1, zeros, and the length in bits, to a whole number of blocks.
   let total = (n + 8) / 64 * 64 + 64
@@ -51,7 +53,7 @@ pub fn md5(data : Bytes) -> Bytes {
       } else {
         (c ^ (b | d.lnot()), 7 * i % 16)
       }
-      let sum = a + f + table[i] + words[g]
+      let sum = a + f + md5_table[i] + words[g]
       let turn = md5_turns[i / 16 * 4 + i % 4]
       a = d
       d = c

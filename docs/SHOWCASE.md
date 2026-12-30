@@ -67,6 +67,7 @@ The same pages are live as in showcase, and the messages are the same. How they 
 - Pages are told that scores changed once a second at most, always including the last change. With Navigator, it's for each one.
 - If several heats are started at once, the one that's saved is the one that's shown last.
 - A page is only told about its own event. Navigator lets anyone ask for any event's. Neither asks who it is: there's only the heat that's on, which anyone may see, and when scores changed.
+- A page that has heard nothing for 45 s asks whether it's still connected. On Cloudflare the event may be asleep, and is only woken when there's something to do.
 
 ### The log
 

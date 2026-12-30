@@ -57,11 +57,30 @@ pub(all) enum Region {
 }
 
 ///|
-/// Who may see what in this event, read from the index database.
+/// Who may see what in this event.
 pub(all) struct Auth {
   /// RAILS_APP_OWNER: the studio putting on the event.
   owner : String
-  index : @db.Db
+  known : Known
+}
+
+///|
+/// Where what's known of whoever is asking comes from.
+pub(all) enum Known {
+  Index(@db.Db)
+  /// The index is somewhere else, and this is what it said of the one who's asking.
+  Told(Asker)
+}
+
+///|
+/// What an event needs to know of someone.
+pub(all) struct Asker {
+  /// What they're listed for: studios, or "index" for all of them.
+  sites : String?
+  /// The studios they own, with their sister studios.
+  owned : Array[String]
+  /// How far the event's own studio trusts studio owners.
+  trust : Int64
 }
 
 ///|

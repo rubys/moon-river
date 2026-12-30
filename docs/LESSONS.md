@@ -448,3 +448,11 @@ One program served all 547 events in the index, each from a copy made when it wa
 - The public heat list asked for a password. The check of who may see what had asked for that page, but always as someone. It now asks for every page as nobody too.
 - The log said that the password was wrong. It's now an error of its own if `htpasswd` fails for any other reason.
 - **Adding a demo led to a hole in showcase.** Asking which pages it left open, one after another, came to a password form that took no token for the first user without one. It had been read many times for porting, but not asked who could use it.
+
+## Getting an event to Cloudflare and back (December 2026)
+
+- **Loading an event reads it back and compares every value, and that found something at once.** Cloudflare takes every number as a floating one. Columns with a type make whole numbers of them again, but those of `sqlite_sequence` have none, and had 32.0 for 32. Comparing with Rails never looked at that table.
+- Rails' answers about who may see what, 11,025 of them, could be asked of the Worker as well, with real passwords. All agree but for downloading the database, which it says it can't do.
+- Nine faults were put in on purpose. The checks found eight. The ninth let a page ask for another event's updates, which it doesn't get anyway, as each event has its own object.
+- An object that's asleep can't send the ping that told pages they were connected, so now they ask, and the runtime answers for it.
+- Building the indexes is most of what loading an event costs: the largest one's 22,370 rows count as 97,686 written.

@@ -327,7 +327,7 @@ async fn Events::open_demo(
     logo: event.logo,
     // It asks for no password, whether or not the events do.
     auth: self.common.index.map(index => {
-      ({ owner: event.owner, index, } : @app.Auth)
+      ({ owner: event.owner, known: Index(index), } : @app.Auth)
     }),
     index: None,
     campfire: None,

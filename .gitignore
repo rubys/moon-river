@@ -19,7 +19,11 @@ storage/
 .claude/settings.local.json
 # bin/try: a copy of an event, and its password
 .try/
+# Where bin/cloudflare looks, and its key
+.cloudflare/
 # Built by bin/build-object
 object/object.js
 object/head.html
 object/worker.js
+object/assets/
+object/.wrangler/

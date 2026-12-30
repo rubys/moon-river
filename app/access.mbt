@@ -118,10 +118,13 @@ fn Site::rule(self : Site, meth : String, parts : Array[String]) -> Rule raise {
 ///|
 /// Whether a path can be seen without signing in, so the server knows not to ask.
 pub fn Site::is_public(self : Site, path : String) -> Bool {
-  if self.is_index() {
-    return true
-  }
-  match path.strip_prefix(self.root) {
+  self.is_index() || is_public(self.root, path)
+}
+
+///|
+/// The same, for an event that's served under `root`.
+pub fn is_public(root : String, path : String) -> Bool {
+  match path.strip_prefix(root) {
     Some(
       "/up"
       | "/public/counter"
@@ -147,21 +150,18 @@ priv suberror Forbidden {
 }
 
 ///|
-/// Whether the user is listed for this event, or for all of them.
-fn Auth::lists(self : Auth, user : String) -> Bool raise {
-  match
-    self.index.value("SELECT sites FROM users WHERE userid = ?", [Text(user)]) {
-    Text(sites) => sites.split(",").any(s => s == self.owner || s == "index")
-    _ => false
+fn sites(index : @db.Db, user : String) -> String? raise {
+  match index.value("SELECT sites FROM users WHERE userid = ?", [Text(user)]) {
+    Text(sites) => Some(sites)
+    _ => None
   }
 }
 
 ///|
-/// The studios the user owns, with their sister studios.
-fn Auth::owned(self : Auth, user : String) -> Array[String] raise {
+fn owned(index : @db.Db, user : String) -> Array[String] raise {
   let owned = []
   for
-    r in self.index.query(
+    r in index.query(
       "SELECT name, sisters FROM users INNER JOIN locations ON locations.user_id = users.id WHERE users.userid = ?",
       [Text(user)],
     ) {
@@ -175,11 +175,47 @@ fn Auth::owned(self : Auth, user : String) -> Array[String] raise {
 }
 
 ///|
+fn trust(index : @db.Db, owner : String) -> Int64 raise {
+  index.count("SELECT trust_level FROM locations WHERE name = ?", [Text(owner)])
+}
+
+///|
+/// Everything an event of `owner`'s needs to know of a user, for one that can't ask the index itself.
+pub fn Asker::of(index : @db.Db, user : String, owner : String) -> Asker raise {
+  {
+    sites: sites(index, user),
+    owned: owned(index, user),
+    trust: trust(index, owner),
+  }
+}
+
+///|
+/// Whether the user is listed for this event, or for all of them.
+fn Auth::lists(self : Auth, user : String) -> Bool raise {
+  let sites = match self.known {
+    Index(index) => sites(index, user)
+    Told(asker) => asker.sites
+  }
+  sites is Some(sites) &&
+  sites.split(",").any(s => s == self.owner || s == "index")
+}
+
+///|
+/// The studios the user owns, with their sister studios.
+fn Auth::owned(self : Auth, user : String) -> Array[String] raise {
+  match self.known {
+    Index(index) => owned(index, user)
+    Told(asker) => asker.owned
+  }
+}
+
+///|
 /// How far the event trusts studio owners.
 fn Auth::trust(self : Auth) -> Int64 raise {
-  self.index.count("SELECT trust_level FROM locations WHERE name = ?", [
-    Text(self.owner),
-  ])
+  match self.known {
+    Index(index) => trust(index, self.owner)
+    Told(asker) => asker.trust
+  }
 }
 
 ///|

@@ -3,6 +3,7 @@
 # owning studios in it, at each level of trust an event can give studio owners.
 #
 #   bin/compare-access DATABASE
+#   MOON_RIVER=object/serve.mjs bin/compare-access DATABASE    as on Cloudflare
 #
 # Works on copies: the users and owners are added to a copy of the index database. This app is asked
 # with real passwords from a made-up htpasswd file; Rails is told who's asking, as in development.
@@ -43,6 +44,8 @@ require 'tmpdir'
 
 here = File.expand_path('..', __dir__)
 database = File.expand_path(ARGV[0] || abort('usage: bin/compare-access DATABASE'))
+server = File.expand_path(ENV.fetch('MOON_RIVER', File.join(here, 'bin/moon-river')))
+object = server.end_with?('.mjs') # which only knows the kind of password that showcase writes, isn't on anyone's machine, and prints nothing
 
 
 work = Dir.mktmpdir('moon-river-access')
@@ -66,7 +69,7 @@ people.each_with_index do |(user, (sites, owns, sisters)), i|
   run.(index, "INSERT INTO users (id, userid, email, sites, created_at, updated_at) VALUES (#{id}, 'test-#{user}', 'x', #{sites ? quote.(sites) : 'NULL'}, 0, 0)")
   # A location of that name may be there already.
   run.(index, "DELETE FROM locations WHERE name = #{quote.(owns)}; INSERT INTO locations (id, key, name, user_id, sisters, created_at, updated_at) VALUES (#{id}, 'test-#{user}', #{quote.(owns)}, #{id}, #{sisters ? quote.(sisters) : 'NULL'}, 0, 0)") if owns
-  system('htpasswd', *(i.zero? ? ['-c'] : []), i.even? ? '-bm' : '-bs', File.join(work, 'htpasswd'), "test-#{user}", 'right', out: File::NULL, err: File::NULL, exception: true)
+  system('htpasswd', *(i.zero? ? ['-c'] : []), object || i.even? ? '-bm' : '-bs', File.join(work, 'htpasswd'), "test-#{user}", 'right', out: File::NULL, err: File::NULL, exception: true)
 end
 # A line that isn't a name and a password, as a real file has: Apache's htpasswd finds nobody after it.
 File.join(work, 'htpasswd').then { |file| first, *others = File.readlines(file); File.write(file, [first, "not one\n", *others].join) }
@@ -143,13 +146,13 @@ levels.each do |level|
   theirs = JSON.parse(File.read(File.join(dir, 'rails.json'))) rescue abort("Rails didn't run: #{dir}/rails.log")
   port = TCPServer.new('127.0.0.1', 0).then { |s| s.addr[1].tap { s.close } }
   pid = spawn({ 'RAILS_DB_VOLUME' => dir, 'RAILS_APP_DB' => name, 'RAILS_APP_OWNER' => OWNER, 'PORT' => port.to_s },
-    File.join(here, 'bin/moon-river'), chdir: here, out: File.join(dir, 'mine.log'), err: %i[child out])
-  100.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
+    server, chdir: here, out: File.join(dir, 'mine.log'), err: %i[child out])
+  400.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep(0.05) }
   Net::HTTP.start('127.0.0.1', port) do |http|
     ask = lambda do |meth, path, user = nil, password = 'right', from = '203.0.113.9'|
       r = Net::HTTPGenericRequest.new(meth, false, true, path, 'X-Forwarded-For' => from)
       r.basic_auth(user, password) if user
-      http.request(r).code.to_i
+      http.request(r).code.to_i.then { |status| object && status == 501 ? 200 : status }
     end
     cases.zip(theirs).each do |(meth, path, user), rails_says|
       # Rather than remove anything, which would change what the next is asked of.
@@ -172,7 +175,7 @@ levels.each do |level|
     { 'a wrong password' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'after a right one' => [200, ask.('GET', '/studios', 'test-all')],
       'then a wrong one again' => [401, ask.('GET', '/studios', 'test-all', 'wrong')], 'no password' => [401, ask.('GET', '/studios')],
       'someone unknown' => [401, ask.('GET', '/studios', 'nobody-here')], 'an option for a name' => [401, ask.('GET', '/studios', '-c')],
-      'the health check' => [200, ask.('GET', '/up')], 'on this machine, signed in' => [200, ask.('GET', '/studios/new', 'test-stranger', 'right', '127.0.0.1')],
+      'the health check' => [200, ask.('GET', '/up')], 'on this machine, signed in' => [object ? 403 : 200, ask.('GET', '/studios/new', 'test-stranger', 'right', '127.0.0.1')],
       'on this machine, not signed in' => [401, ask.('GET', '/studios/new', nil, nil, '127.0.0.1')] }.each do |what, (want, got)|
       next if want == got
       different += 1

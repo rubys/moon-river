@@ -31,3 +31,5 @@ server/build_gen.mbt
 **/node_modules
 object/*.js
 object/head.html
+object/assets
+object/.wrangler

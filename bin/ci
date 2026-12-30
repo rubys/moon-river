@@ -34,6 +34,8 @@ showcase)
     for area in studios entries multis payments tables schedule reschedule heats scores callbacks; do
       check "object-$area" env MOON_RIVER=object/serve.mjs bin/compare --workers 2 --out "$logs/object" $area -- $all
     done
+    check object-access env MOON_RIVER=object/serve.mjs bin/compare-access "$one"
+    check cloudflare node test/cloudflare.mjs "$one"
     check access bin/compare-access "$one"
     check index bin/compare-index
     check unchanged bin/unchanged --workers 2 entries heats solos formations dancers multis dances categories parts billables prices ages payments tables description options judging heat-settings advanced lists feedback-names feedback-abbrs -- $all; } &

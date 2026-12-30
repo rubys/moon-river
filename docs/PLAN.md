@@ -38,7 +38,7 @@
 
 ## Undecided
 
-- Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is a prototype of the second.
+- Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is the second, to be tried with a real event that's over. The idea is that an event's object is only there while the event is: it's fetched from the cloud when it's first asked for, and saved there, checked and cleared once it's over. What people see before they sign in would be plain files.
 
 ## Risks
 

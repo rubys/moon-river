@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Events on Cloudflare: puts one there, brings a copy back, and takes it away. See docs/DEVELOPING.md, "On Cloudflare".
+//   bin/cloudflare key                          makes a key, in .cloudflare/key. The Worker needs the same one
+//   bin/cloudflare list
+//   bin/cloudflare load 2026/boston [DIR]       from DIR's databases (~/git/showcase/db), which are only read
+//   bin/cloudflare download 2026-boston FILE
+//   bin/cloudflare compare FILE FILE            how two databases differ
+//   bin/cloudflare erase 2026-boston FILE       if FILE is a copy of it as it is now
+// MOON_RIVER_URL says where it is, or .cloudflare/url.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { randomBytes } from 'node:crypto'; import { homedir, tmpdir } from 'node:os';
+import { about, differences, read, size, write } from '../object/event.mjs';
+const at = new URL('../.cloudflare/', import.meta.url).pathname, [command, ...args] = process.argv.slice(2);
+const kept = name => { if (!existsSync(at + name)) throw new Error(`there's no .cloudflare/${name}: see the top of bin/cloudflare`); return readFileSync(at + name, 'utf8').trim(); };
+async function ask(method, path, body) {
+  const url = process.env.MOON_RIVER_URL || kept('url');
+  const r = await fetch(`${url.replace(/\/$/, '')}/_moon/events${path}`, { method, redirect: 'error', headers: { Authorization: `Bearer ${process.env.MOON_RIVER_KEY || kept('key')}` }, body: body && JSON.stringify(body) });
+  if (r.ok) return r.json();
+  const said = (await r.text()).trim();
+  throw new Error(r.status === 404 && said === 'Not found' ? `${url} doesn't know this key` : `${r.status}: ${said.slice(0, 300)}`);
+}
+// A copy of what's there, in a file for as long as it's wanted.
+async function copied(name, then) {
+  const dir = mkdtempSync(tmpdir() + '/moon-river-');
+  try { const file = `${dir}/now.sqlite3`; write(await ask('GET', `/${name}`), file); return await then(file); } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const need = n => { if (args.length < n) throw new Error('see the top of bin/cloudflare for what to give it'); };
+const commands = {
+  key() {
+    if (existsSync(at + 'key')) throw new Error('.cloudflare/key is there already');
+    mkdirSync(at, { recursive: true, mode: 0o700 }); writeFileSync(at + 'key', randomBytes(32).toString('hex'), { mode: 0o600 });
+    console.log('a new key is in .cloudflare/key. To give the Worker the same one:\n  wrangler secret put ADMIN_KEY --config object/wrangler.jsonc < .cloudflare/key');
+  },
+  async list() { for (const { name, path } of await ask('GET', '')) console.log(`${name}  /${path}/`); },
+  async load() {
+    need(1);
+    const [path, dir = homedir() + '/git/showcase/db'] = args, file = `${dir}/${path.replaceAll('/', '-')}.sqlite3`, { event, people } = about(`${dir}/index.sqlite3`, path, file), data = read(file);
+    const { written, bytes } = await ask('PUT', `/${event.name}`, { event, people, ...data });
+    console.log(`${event.name}: ${size(data)} rows, ${written} written with the indexes, ${bytes} bytes; ${people.users.length} people can sign in`);
+    const wrong = await copied(event.name, now => differences(file, now));
+    if (wrong.length) throw new Error(`it isn't as it was sent:\n${wrong.join('\n')}`);
+    console.log(`read back, and it's the same. It's at /${path}/`);
+  },
+  async download() {
+    need(2);
+    const data = await ask('GET', `/${args[0]}`), wrong = write(data, args[1]);
+    console.log(`${args[1]}: ${size(data)} rows`);
+    if (wrong.length) throw new Error(`but something's wrong in it:\n${wrong.join('\n')}`);
+  },
+  compare() { need(2); const lines = differences(...args); console.log(lines.length ? lines.join('\n') : 'the same'); process.exitCode = lines.length ? 1 : 0; },
+  async erase() {
+    need(2);
+    const wrong = await copied(args[0], now => differences(args[1], now));
+    if (wrong.length) throw new Error(`not erased, as ${args[1]} isn't what's there now:\n${wrong.join('\n')}`);
+    await ask('DELETE', `/${args[0]}`);
+    console.log(`${args[0]} is erased, with the names and passwords that came with it`);
+  }
+};
+try { if (!Object.hasOwn(commands, command)) throw new Error('usage: bin/cloudflare key|list|load|download|compare|erase'); await commands[command](); } catch (e) { console.error(e.message); process.exit(1); }

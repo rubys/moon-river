@@ -1,0 +1,12 @@
+// How the app is put on Cloudflare: see docs/DEVELOPING.md, "On Cloudflare". Built by bin/build-object.
+{
+  "name": "moon-river",
+  "main": "worker.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "assets", "binding": "ASSETS", "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "EVENT", "class_name": "Event" }, { "name": "INDEX", "class_name": "Index" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Event", "Index"] }],
+  "observability": { "enabled": true }
+}

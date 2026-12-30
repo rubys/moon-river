@@ -15,20 +15,9 @@ fn Logins::new(file : String) -> Logins {
 }
 
 ///|
-/// The name and password in an Authorization header.
-fn basic(header : String) -> (String, String)? {
-  guard header.strip_prefix("Basic ") is Some(coded) else { return None }
-  let text = @utf8.decode_lossy(@base64.decode_lossy(coded.to_owned()))
-  match @web.cut(text, ":") {
-    (name, Some(password)) => Some((@web.strip(name), password))
-    _ => None
-  }
-}
-
-///|
 /// The user an Authorization header is for, if its password is right.
 async fn Logins::check(self : Logins, header : String) -> String? {
-  guard basic(header) is Some((name, password)) &&
+  guard @web.basic(header) is Some((name, password)) &&
     name != "" &&
     !name.has_prefix("-") &&
     !password.contains("\n") else {

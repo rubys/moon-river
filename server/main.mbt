@@ -43,7 +43,7 @@ async fn one_event(login~ : Bool, volume : String) -> @app.Site {
   } else {
     match env("RAILS_APP_OWNER") {
       Some(owner) =>
-        Some({ owner, index: open_database("\{volume}/index.sqlite3"), })
+        Some({ owner, known: Index(open_database("\{volume}/index.sqlite3")), })
       None =>
         fail(
           "RAILS_APP_OWNER isn't set: who the event belongs to (or use --no-login)",
@@ -52,10 +52,10 @@ async fn one_event(login~ : Bool, volume : String) -> @app.Site {
   }
   let db = open_database(file)
   let index = match auth {
-    Some(auth) => Some(auth.index)
-    None if @fs.exists("\{volume}/index.sqlite3") =>
+    Some({ known: Index(index), .. }) => Some(index)
+    _ if @fs.exists("\{volume}/index.sqlite3") =>
       Some(open_database("\{volume}/index.sqlite3"))
-    None => None
+    _ => None
   }
   { ..site(name, db, auth), index, }
 }
@@ -82,7 +82,11 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
     e => raise e
   }
   let index = open_database("\{volume}/index.sqlite3")
-  let auth : @app.Auth? = if login { Some({ owner: "", index, }) } else { None }
+  let auth : @app.Auth? = if login {
+    Some({ owner: "", known: Index(index), })
+  } else {
+    None
+  }
   let common = site("index", index, auth)
   // Where they're copies, they go when the machine does.
   let trial = if from == volume {

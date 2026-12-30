@@ -105,6 +105,24 @@ test/image.sh moon-river                                      # with an event th
 **What's changed there is lost when the machine restarts, or is deployed to again**, and a banner on every page says so. It needs these secrets, with a key that can only read:
 `BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_ENDPOINT_URL_S3` and `AWS_REGION` if they aren't Tigris's. People sign in as they do at showcase.
 
+### On Cloudflare
+
+`bin/build-object` builds `object/worker.js`, and `object/assets`, which it's served with. `object/wrangler.jsonc` says how it's set up. There's a Worker in front, an object that knows which events are there and who may sign in to them, and an object for each event, with its database.
+An event isn't woken for someone who can't come in, or while pages are open on it and nothing changes. PDFs, workbooks, songs and recordings aren't there yet, and neither are the map and the studios' pages.
+
+It has the events that are put there, one at a time:
+
+```sh
+bin/cloudflare key                                            # once: makes .cloudflare/key, and says how the Worker is given it
+bin/cloudflare load 2026/boston                               # from ~/git/showcase/db, or another folder; it's read back and compared
+bin/cloudflare download 2026-boston FILE                      # a database that showcase can open
+bin/cloudflare compare FILE FILE
+bin/cloudflare erase 2026-boston FILE                         # if FILE is a copy of it as it is now
+```
+
+`MOON_RIVER_URL`, or a line in `.cloudflare/url`, says where it is. Without the key, or if the Worker has none, there's no such page.
+**The names and password hashes that go with an event are only those of people who could be let in to it** when it's loaded, and they're erased with it. Someone who's given leave later, or a studio that's added later, needs it erased and loaded again.
+
 ## Checking
 
 For every push, GitHub runs `bin/ci alone` (formatting, unit and property tests, proofs) and `bin/ci showcase` (every area against showcase, who may see what, and the browser tests). Both run here too. They use
@@ -117,7 +135,9 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `bin/moon test` | the framework, prices as Rails reads them, and the offline sync's properties, natively and in JavaScript |
 | `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
 | `MOON_RIVER_HOST=rubix2 MOON_RIVER=bin/remote bin/compare ...` | the same, with this app on another machine, such as one with Linux |
-| `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app as a Cloudflare Durable Object, in Cloudflare's runtime on this machine. A prototype: starting an event from another, documentation, downloading the database, printing and recordings aren't there, and the judges' offline download says 11 for Rails' 11.0. `bin/ci showcase` builds it and compares some areas |
+| `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app on Cloudflare, in its runtime on this machine. Starting an event from another, documentation, downloading the database, printing and recordings aren't there, and the judges' offline download says 11 for Rails' 11.0. `bin/ci showcase` builds it and compares some areas |
+| `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
+| `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |

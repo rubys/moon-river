@@ -10,7 +10,8 @@ const asking = () => { asked = performance.now(); };
 document.addEventListener("turbo:before-fetch-request", event => { if (event.target === document.documentElement) asking(); });
 document.addEventListener("turbo:submit-start", asking);
 
-const QUIET = 75_000; // The server says something every 30 s.
+const QUIET = 75_000; // The server says something every 30 s,
+const ASK = 45_000; // or, if it sleeps while nothing happens, as it does on Cloudflare, it answers when it's asked.
 
 export default class extends Controller {
   connect() {
@@ -33,6 +34,7 @@ export default class extends Controller {
 
   drop() {
     clearTimeout(this.timer);
+    clearTimeout(this.asker);
     const ws = this.ws;
     this.ws = null;
     ws?.close();
@@ -64,6 +66,8 @@ export default class extends Controller {
     this.last = Date.now();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.later(), wait);
+    clearTimeout(this.asker);
+    this.asker = setTimeout(() => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send('{"type":"ping"}'); }, ASK);
   }
 
   // Tries again, after longer each time, and not at the same moment as every other page.

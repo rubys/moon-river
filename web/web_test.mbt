@@ -192,3 +192,35 @@ test "parts of a file" {
   assert_eq(part(Some("bytes=0-1,4-5"), 10L), "whole")
   assert_eq(part(Some("lines=0-1"), 10L), "whole")
 }
+
+///|
+test "passwords as Apache's htpasswd writes them" {
+  // From `openssl passwd -apr1 -salt`.
+  for
+    known in [
+      ("right", "abcdefgh", "$apr1$abcdefgh$tPMe7lknrFZeX55XJF00t0"),
+      ("", "salt", "$apr1$salt$AnXM5PAEa9T4ruYbwPoUh/"),
+      (
+        "a longer one than sixteen, with é and ✓", "Zz./9", "$apr1$Zz./9$c3QH2.gNVOZgrzNs0ej1I0",
+      ),
+    ] {
+    let (password, salt, hash) = known
+    assert_eq(@web.apr1(password, salt), hash)
+    assert_true(@web.opens("Some One:\{hash}", "Some One", password))
+    assert_false(@web.opens("Some One:\{hash}", "Some One", password + "x"))
+    assert_false(@web.opens("Some One:\{hash}", "Some", password))
+  }
+  // Nobody gets in by a line that isn't a name and a password, or one that's another kind.
+  for
+    line in [
+      "secret", "one:", "one:secret", "one:$apr1$", "one:$apr1$salt", "one:$apr1$salt$",
+      "one:{SHA}x", "",
+    ] {
+    assert_false(@web.opens(line, "one", "secret"))
+    assert_false(@web.opens(line, "one", ""))
+    assert_false(@web.opens(line, "", ""))
+  }
+  assert_true(@web.basic("Basic b25lOmE6Yg==") is Some(("one", "a:b")))
+  assert_true(@web.basic("Bearer b25lOmE6Yg==") is None)
+  assert_true(@web.basic("Basic b25l") is None)
+}
