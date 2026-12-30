@@ -50,8 +50,8 @@ Its index is a copy of the real one, with people's names in it. It's ignored by 
 
 ### Running it
 
-It runs on Linux (x86-64) as well, built there in the same way, and needs only the C library and `htpasswd`
-(Ubuntu's `apache2-utils`). Without Ruby there, copy `app/views_gen.mbt`, `head.html` and `public/` to it, and
+It runs on Linux (x86-64) as well, built there in the same way, and needs only the C library, OpenSSL 3 (for WebSockets, and for the cloud)
+and `htpasswd` (Ubuntu's `apache2-utils`). Without Ruby there, copy `app/views_gen.mbt`, `head.html` and `public/` to it, and
 instead of `bin/build` run what that does after `bin/templates`.
 
 The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_DB_VOLUME`,
@@ -86,6 +86,20 @@ and its data, for showcase's print server (`smooth-pdf`), which Navigator sends 
 this server runs Typst itself. There's no web page behind a PDF as there is in showcase, so the print
 server can't fall back to Chrome. The templates in `typst/` are showcase's `app/typst`; `bin/compare print` fails if
 they, the fonts or the pictures differ.
+
+### An image, and a trial on Fly.io
+
+```sh
+bin/assets DATABASE && bin/build-offline                      # public/ and head.html, which the image takes from here
+docker build --platform linux/amd64 -t moon-river .
+test/image.sh moon-river                                      # with an event that's made up, or a DATABASE where showcase isn't
+```
+
+`.dockerignore` lists what may go in, and leaves out everything else, so that no event gets into an image. `test/image.sh` looks for some too.
+
+`fly.toml` is for a trial of every event, apart from showcase: one machine that stays on, without a volume. Events are fetched from showcase's bucket when they're first asked for.
+**What's changed there is lost when the machine restarts, or is deployed to again**, and a banner on every page says so. It needs these secrets, with a key that can only read:
+`BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_ENDPOINT_URL_S3` and `AWS_REGION` if they aren't Tigris's. People sign in as they do at showcase.
 
 ## Checking
 

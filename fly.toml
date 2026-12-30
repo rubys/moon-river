@@ -1,0 +1,29 @@
+# A trial of Moon River on Fly.io, beside showcase and apart from it. See docs/DEVELOPING.md, "An image, and a trial on Fly.io".
+# There's no volume: events are fetched when they're first asked for, and what's changed is lost when the machine stops.
+app = "moon-river"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  EVENTS_FROM = "cloud"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # It stays up, as stopping would lose what people have entered.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Every open page is a connection.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

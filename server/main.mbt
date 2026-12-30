@@ -73,10 +73,23 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
   } else {
     Folder(from)
   }
-  source.fetch_index(volume)
+  source.fetch_index(volume) catch {
+    Missing(_) if source is Cloud(_) =>
+      fail(
+        "there's no db/index.sqlite3 in the bucket that BUCKET_NAME says, \{env("BUCKET_NAME").unwrap_or("")}, or no such bucket",
+      )
+    Missing(_) => fail("there's no index.sqlite3 in EVENTS_FROM, \{from}")
+    e => raise e
+  }
   let index = open_database("\{volume}/index.sqlite3")
   let auth : @app.Auth? = if login { Some({ owner: "", index, }) } else { None }
   let common = site("index", index, auth)
+  // Where they're copies, they go when the machine does.
+  let trial = if from == volume {
+    "This is a trial. What you change here is only kept until the events are next refreshed."
+  } else {
+    "This is a trial. What you change here is lost when it restarts, and never reaches the real event."
+  }
   Events::new(
     {
       ..common,
@@ -88,7 +101,7 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
       },
       index: Some(index),
       maps: maps(),
-      head: "\{common.head}\n<style>body::after { content: 'A trial: what is changed here is only kept until the events are next refreshed.'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
+      head: "\{common.head}\n<style>body::after { content: '\{trial}'; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); padding: 0 1em; background: #b91c1c; color: white; font-size: 14px; pointer-events: none; z-index: 1000 }</style>",
     },
     source,
     index,

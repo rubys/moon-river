@@ -427,3 +427,9 @@ One program served all 547 events in the index, each from a copy made when it wa
 
 - What isn't built by the regular checks stops building: the prototype had, a day after it was last compared, as the app had two more fields. It's in `bin/ci` now.
 - Of the areas chosen for it, none noticed when failed saves weren't undone. One of the others, `multis`, did. **When only some checks are run, choose them by breaking something and seeing which notice.**
+
+## An image (December 2026)
+
+- It's 63 MB compressed, most of it Debian and Typst. Showcase's is 369 MB.
+- **Breaking the image on purpose explained something the documentation had wrong.** Without OpenSSL, live updates failed too, not only the cloud: the async library has it make the WebSocket's handshake, and loads it as it runs, so `ldd` doesn't list it.
+- A check that the files for HTTPS were there passed. One that asked for something over HTTPS showed that a wrong bucket was reported as `Missing.Missing`.

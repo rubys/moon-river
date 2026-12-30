@@ -30,7 +30,7 @@
 - New features only here. showcase gets a table of hosts (written and pushed, though the live index hasn't been migrated yet), a one-way handover of events with a way back, and fixes that a live event needs.
 - An event is on one host, named in the index: a region of Fly.io, a server, or Cloudflare. Moving it is an edit that's then applied. New events go to a default host, probably Cloudflare in time.
 - In the end every host knows where every event is, serves its own, and sends the rest on.
-- Servers are deployed to with Kamal, Cloudflare with `wrangler`. For Kamal, this needs a Dockerfile (with Typst and `htpasswd`), a clean stop when it's told to, and a switchover that's been tried.
+- Servers are deployed to with Kamal, Cloudflare with `wrangler`. There's a Dockerfile. Kamal also needs a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.
 - Moon River runs without Navigator. While both run, showcase (with Navigator) and Moon River are separate apps on Fly.io, and each event is in one of them. Navigator, in front of showcase, may hand one event's requests to the other app (`fly-replay`), so that addresses people have go on working: to be tried.
 - So these are for Moon River to do before a real event: copying what's saved somewhere safe, stopping cleanly, and headers that let browsers keep scripts and pictures.
