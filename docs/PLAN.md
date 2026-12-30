@@ -38,7 +38,6 @@
 
 ## Undecided
 
-- A licence, and whether this repository becomes public.
 - Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is a prototype of the second.
 
 ## Risks

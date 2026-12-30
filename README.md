@@ -49,7 +49,7 @@ A wrong place or a lost mark can't be put right on the day, so this is what most
 
 ## What's missing
 
-- Creating events, and the list of all events. Some of an event's own settings can't be changed here either.
+- Creating events, and managing who may sign in and where each event runs. There's a map and a list of events, and a new event can start from the settings of another.
 - Sending invoices by email.
 - A way to install it. For now it's built from source: see [Developing](docs/DEVELOPING.md#set-up).
 - A real event. It has been tried by hand on a Mac and an iPad.
@@ -61,3 +61,7 @@ A wrong place or a lost mark can't be put right on the day, so this is what most
 - [Developing Moon River](docs/DEVELOPING.md): building it, checking it, and how it's put together
 - [Moon River and showcase](docs/SHOWCASE.md): the program it replaces, how far along that is, and what differs
 - [Lessons](docs/LESSONS.md): what was learned on the way, good and bad
+
+## License
+
+[MIT](LICENSE), as showcase is.
