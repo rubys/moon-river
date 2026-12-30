@@ -61,8 +61,8 @@ await start();
   is("and what a promise failed with", /it never came/.test((await from("promiseRejection")).message), true);
   is("warnings, as such", `${(await from("warn")).severity} ${(await from("warn")).message}`, 'WARN browser warn: odd {"a":1}');
   is("but not everything it says", server.said.includes("nothing much"), false);
-  const before = tries; await p.route("**/events/console", r => r.abort()); await p.evaluate(() => { Promise.reject(new Error("offline")); }); await sleep(700);
-  is("one that can't be sent isn't told of in turn", tries - before, 1);
+  let refused = 0; await p.route("**/events/console", r => { refused++; return r.abort(); }); await p.evaluate(() => { Promise.reject(new Error("offline")); }); await sleep(700);
+  is("one that can't be sent isn't told of in turn", refused, 1); // (`tries` may only hear of earlier ones now)
   await p.unroute("**/events/console"); await p.evaluate(() => { for (let i = 0; i < 100; i++) console.error("again"); }); await sleep(500);
   is("a broken page doesn't go on for ever", tries <= 20, true); await browser.close();
   is("another site's page can't add to it", (await ask("/showcase/events/console", { method: "POST", headers: { "Sec-Fetch-Site": "cross-site" }, body: '{"type":"error","value":"from elsewhere"}' })).status, 403);

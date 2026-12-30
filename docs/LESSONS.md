@@ -433,3 +433,9 @@ One program served all 547 events in the index, each from a copy made when it wa
 - It's 63 MB compressed, most of it Debian and Typst. Showcase's is 369 MB.
 - **Breaking the image on purpose explained something the documentation had wrong.** Without OpenSSL, live updates failed too, not only the cloud: the async library has it make the WebSocket's handshake, and loads it as it runs, so `ldd` doesn't list it.
 - A check that the files for HTTPS were there passed. One that asked for something over HTTPS showed that a wrong bucket was reported as `Missing.Missing`.
+
+## Two browser tests that failed on GitHub only (December 2026)
+
+- Running them slowed down (`taskpolicy -b` on a Mac) brought one back at once, with the same numbers. It counted what the browser had been told of, which comes late, and not what the network refused.
+- The other, stopping work without a network, didn't come back in 9 slowed runs. **Reading the page's script gave a cause that could be tried on purpose:** its line of status was written again with each report from the worker, so a link being clicked was replaced under the pointer, and the click lost. That was so for judges too. It fits what GitHub showed, but wasn't seen to be it, so the test now says where the page was.
+- Two guesses before that were wrong, and trying each showed it.

@@ -96,6 +96,7 @@ const ranks = () => p.locator("tr[data-drag-id]").evaluateAll(rows => rows.map(r
 const dealt = (await ranks()).split(" ");
 await saved(() => p.dragAndDrop(`tr[data-drag-id="${dealt[3]}"]`, `tr[data-drag-id="${dealt[0]}"]`), "/update-rank");
 const ranked = [dealt[3], dealt[0], dealt[1], dealt[2]].join(" ");
+for (let i = 0; i < 50 && await ranks() !== ranked; i++) await sleep(100); // the page is redrawn after the answer
 is("a final is dealt and ranked", await ranks(), ranked);
 await open_("heatlist");
 await p.check("input[name=sort][value=level]"); await p.waitForTimeout(500);
@@ -141,7 +142,11 @@ await open_("heatlist"); is("signed in: back to the heats", await says("All sent
 
 sql(`UPDATE people SET name = 'Judge, Renamed' WHERE id = ${JUDGE}`); await sync(); await open_("heatlist");
 is("a change to the event arrives", (await p.innerText("h1")).trim(), "Renamed Judge");
-await p.click("#offline-status a"); await p.waitForSelector("[data-state=stopped]"); 
+// A report from the worker in the middle of a click mustn't take what's being clicked away.
+await p.hover("#offline-status a"); await p.mouse.down(); await sync(); await sleep(200); await p.mouse.up();
+is("a click counts, whatever arrives meanwhile", await p.waitForURL(/stop$/, { timeout: 3000 }).then(() => true, () => false), true);
+if (!/stop$/.test(p.url())) await p.click("#offline-status a");
+await p.waitForSelector("[data-state=stopped]").catch(async e => { console.log("still at", p.url(), await p.locator("#offline-status, #offline-says").allInnerTexts()); throw e; });
 await open_("heat/9001"); is("stopped: pages are the server's again", await p.locator("#offline-status").count(), 0);
 is("with everything there", await shown(), "32F-");
 is("its setup is fetched once", setups, 1);

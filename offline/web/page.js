@@ -10,8 +10,12 @@ const show = s => {
   const line = document.getElementById('offline-status');
   if (!line || !s || !('unsent' in s)) return;
   const say = (text, color, link) => {
-    line.textContent = text; line.style.color = color;
     line.dataset.unsent = s.unsent;
+    // Left alone if it's what's there: a link that's replaced while it's being clicked isn't followed.
+    const now = [text, ...link || []].join(' ');
+    if (line.dataset.says === now) return;
+    line.dataset.says = now;
+    line.textContent = text; line.style.color = color;
     if (link) { const a = Object.assign(document.createElement('a'), { href: link[1], textContent: link[0] }); a.style.textDecoration = 'underline'; a.dataset.turbo = 'false'; line.append(' ', a); }
   };
   const to = what => `${line.dataset.root}/offline/${location.pathname.match(/\/scores\/(\d+)\//)?.[1]}/${what}`;
