@@ -34,6 +34,7 @@
 - **An event isn't moved to a host until that host has been seen to send events home**, to the admin's machine, at the latest once the event has been quiet for a while.
 - **No event is moved, and nothing large is changed, while it's under way.**
 - What a new admin needs in the schema or in how showcase works goes into both apps until showcase is retired. Everything else is only done here.
+- An event can be made again from a copy and what was sent since. So this app is to keep, beside each event and not in the log, every change that was asked for, with what it was given that can't be worked out again (new rows' numbers, how judges were dealt), and send that home with the event. This comes before a real event.
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. There's a Dockerfile. Kamal also needs a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.

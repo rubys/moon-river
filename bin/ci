@@ -21,6 +21,7 @@ alone)
   check formatting formatted
   check native bin/moon test --target native --release
   check javascript env NODE_OPTIONS="--import $PWD/offline/web/preload.mjs" bin/moon test --target js --release offline
+  check from-log ruby test/from-log.rb
   check proofs bin/prove ;;
 showcase)
   events=$(mktemp -d); bin/invent "$events" >"$logs/events" || exit 1

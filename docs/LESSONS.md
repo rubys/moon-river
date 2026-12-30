@@ -472,3 +472,16 @@ Tried only with events, a cloud and a webhook that are made up, except that show
 - What MoonBit exports to JavaScript comes out as something else than text if it can raise.
 - The runtime for Cloudflare on this machine forgets alarms when it ends, and setting one for the same time again does nothing. Cloudflare says that it keeps them, but gives up after six failures, so an object that wakes sets its own again.
 - Not tried yet: whether the real cloud refuses a copy that isn't for the version it has, everywhere and at once. All of this rests on that.
+
+## A real day again, from a log (December 2026)
+
+One day of a real event was sent again to both apps, from the copy of that morning: 3,386 requests, 3,087 of them scores. (`bin/from-log`)
+
+- **Every row of every table was the same in both, and every answer but one**, a redirect after removing a heat, where Rails goes nowhere.
+- Against the event itself, as it was saved the next morning, 1,366 of the 1,371 scores that weren't changed after the log ends came back. **So a backup and a log give nearly everything back, and not everything.** Why not:
+  - Lines are lost when there are many at once. Dealing judges wrote thousands in three seconds, and about a thousand came. Four comments that were sent among many other lines were lost or cut.
+  - New rows were numbered one higher that day than they are here, so a comment went to a heat that isn't there. Nothing in the log says why. What's made again has to be given the number it had.
+  - Judges are dealt by chance, so doing it again deals others.
+- Making it again from the queries that Rails logs was tried first, and is worse: those are the lines that get lost. Requests write only a few each.
+- Showcase's own script for this, `bin/replay`, sets the last feedback button that was pressed, where the app turns each on or off. It wasn't the script's fault that nobody knew: nothing compared what it made with what had been there.
+- This app's log doesn't say what was sent, so none of this can be done for it yet.

@@ -1,0 +1,117 @@
+#!/usr/bin/env ruby
+# Reads what was sent to an event from showcase's logs, so that it can be done again:
+#
+#   bin/from-log EVENT LOG... > REQUESTS.json
+#   REPLAY=REQUESTS.json bin/compare replay -- EVENT.sqlite3      # as the event was before the first of them
+#
+# EVENT is as in the database's name, 2026-boston. Rails logs what each request sent, but for passwords and files. Queries are logged too, but thousands
+# in a few seconds don't all arrive, so what's done again is the requests. **What this writes is event data: keep it out of git.**
+require 'json'
+require 'strscan'
+require 'uri'
+
+# A Ruby value as `inspect` writes it. It's read and not run, as anyone can put anything in a log.
+module Written
+  ESCAPES = { 'n' => "\n", 't' => "\t", 'r' => "\r", 'e' => "\e", '0' => "\0", 'a' => "\a", 'b' => "\b", 'f' => "\f", 'v' => "\v" }.freeze
+
+  def self.read(text)
+    s = StringScanner.new(text)
+    value(s).tap { raise "more than a value: #{s.rest[0, 40]}" unless s.skip(/\s*/) && s.eos? }
+  end
+
+  def self.value(s)
+    s.skip(/\s*/)
+    if s.skip(/\[/) then list(s, /\]/) { value(s) }
+    elsif s.skip(/\{/)
+      list(s, /\}/) do
+        key = value(s)
+        s.skip(/\s*=>/) or raise "no => at #{s.rest[0, 40]}"
+        [key, value(s)]
+      end.to_h
+    elsif s.skip(/"/) then string(s)
+    elsif s.skip(/nil\b/) then nil
+    elsif s.skip(/true\b/) then true
+    elsif s.skip(/false\b/) then false
+    elsif s.scan(/-?\d+\.\d+(e[-+]?\d+)?/) then s.matched.to_f
+    elsif s.scan(/-?\d+/) then s.matched.to_i
+    else raise "can't be read: #{s.rest[0, 40]}"
+    end
+  end
+
+  def self.list(s, last)
+    found = []
+    until s.skip(/\s*/) && s.skip(last)
+      raise 'cut off' if s.eos?
+      found << yield
+      s.skip(/\s*,/)
+    end
+    found
+  end
+
+  def self.string(s)
+    text = +''
+    until s.skip(/"/)
+      text << if s.skip(/\\u\{(\h+)\}/) || s.skip(/\\u(\h{4})/) then s[1].hex.chr('UTF-8')
+              elsif s.skip(/\\(.)/m) then ESCAPES[s[1]] || s[1]
+              else s.scan(/[^"\\]+/) or raise 'cut off'
+              end
+    end
+    text
+  end
+end
+
+# As a form has them: a[b][]=c.
+def fields(name, value)
+  case value
+  when Hash then value.flat_map { |k, v| fields(name ? "#{name}[#{k}]" : k, v) }
+  when Array then value.flat_map { |v| fields("#{name}[]", v) }
+  else [[name, value.to_s]]
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  event, *logs = ARGV
+  abort 'usage: bin/from-log EVENT LOG... > REQUESTS.json' if logs.empty?
+  asked = {}
+  logs.each do |log|
+    File.foreach(log, encoding: 'UTF-8') do |line|
+      line = line.scrub
+      next unless line.include?(event)
+      # A line may have more than one message, and something else after them.
+      line.split(/(?=\{"@timestamp")/).each do |part|
+        next unless part.start_with?('{"@timestamp"') && part.match?(/Started |Processing by |Parameters: |Completed /)
+        said = [part.rstrip, part[/\A.*"\}/m], part[/\A.*?"request_id":"[^"]*"\}/m]].compact.lazy.filter_map { |t| JSON.parse(t) rescue nil }.first
+        next unless said && said['tenant'] == event && said['request_id']
+        request = asked[said['request_id']] ||= {}
+        case said['message']
+        when /Started (\w+) "([^"]+)"/ then request.update(at: said['@timestamp'], meth: $1, path: $2)
+        when /Processing by (\S+)#(\w+) as (\S+)/ then request.update(of: $1, action: $2, as: $3)
+        when /Parameters: (\{.*\})/m then request[:sent] = $1
+        when /Completed (\d+)/ then request[:status] = $1.to_i
+        end
+      end
+    end
+  end
+  changes = asked.values.select { |r| r[:meth] && !%w[GET HEAD OPTIONS].include?(r[:meth]) }.sort_by { |r| r[:at] }
+  left = Hash.new(0)
+  root = %r{\A(/showcase)?/#{event.sub('-', '/').sub(/-/, '/')}(?=/)}
+  requests = changes.filter_map do |r|
+    # What went wrong in a browser changes nothing.
+    why = r[:action] ? (r[:action] == 'console' ? 'reports from browsers' : nil) : "that the log doesn't say more of: #{r[:meth]} #{r[:path]}"
+    (left[why] += 1; next) if why
+    sent = Written.read(r[:sent] || '{}')
+    left['has something that the log leaves out'] += 1 if sent.except('authenticity_token').to_s.include?('[FILTERED]')
+    left['sent a file, which the log has only the name of'] += 1 if r[:sent].to_s.include?('UploadedFile')
+    sent = sent.except('authenticity_token', '_method', 'commit')
+    # (An id that's in the address is there already.)
+    sent.delete('id') if r[:path].split('/').include?(sent['id'].to_s)
+    script = r[:as] == '*/*' || r[:as] == 'JSON'
+    # Rails adds a copy of what a script sent, under the name of what it's for.
+    sent = sent.except(r[:of].sub(/Controller\z/, '').gsub(/(?<=[a-z])(?=[A-Z])/, '_').downcase.delete_suffix('s')) if script
+    { meth: r[:meth], path: r[:path].sub(root, ''), at: r[:at], status: r[:status], keep: true,
+      **(script ? { body: JSON.generate(sent), type: 'application/json', accept: '*/*' } : { body: URI.encode_www_form(fields(nil, sent)), type: 'application/x-www-form-urlencoded' }) }
+  end
+  left.each { |why, count| warn "#{count} #{why}" }
+  warn "#{requests.length} requests, #{requests.first&.fetch(:at)} to #{requests.last&.fetch(:at)}"
+  puts JSON.pretty_generate(requests)
+end

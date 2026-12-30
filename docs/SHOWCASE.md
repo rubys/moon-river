@@ -130,6 +130,7 @@ The same pages are live as in showcase, and the messages are the same. How they 
 - Redo that swaps a heat for availability and then swaps it back leaves it as it was. Rails says it was updated.
 - The form for a new heat, and a heat's own page, aren't here. Nothing links to them: heats are added in an entry's form.
 - A page to go back to after saving a heat has to be on this site.
+- After a heat is removed from the form in which it's edited, it goes back to the person. Rails sends the browser to an address that's empty.
 - Two students without an instructor (14 live events have some) are asked for one when their heat is saved. The form then has their partner as before. Rails adds a blank to that menu.
 - Dances can be dragged past one whose name isn't valid. Rails says it was moved, and it isn't. No live event has one.
 
