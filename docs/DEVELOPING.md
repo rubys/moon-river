@@ -60,7 +60,7 @@ The server reads the environment Navigator gives Rails: `RAILS_APP_DB`, `RAILS_D
 With `EVENTS_FROM`, it serves every event in an index instead of one, as a trial (`server/events.mbt`). That's a folder with `index.sqlite3` and the
 events, or `cloud` for the bucket that `BUCKET_NAME` and `AWS_*` name. **A folder's events are used where they are, and changed**, so it should be one that can be
 refreshed from elsewhere, with the server stopped: it would go on using the files it has open. With `RAILS_DB_VOLUME`, each is copied there when it's first asked for, and the
-folder is only read. Events from the cloud are always copied, to a new temporary folder unless `RAILS_DB_VOLUME` is set, and nothing goes back.
+folder is only read. Events from the cloud are always copied, to a new temporary folder unless `RAILS_DB_VOLUME` is set, and nothing goes back unless there's a `HOST` (see "Sending events home").
 `EVENTS_OPEN` is how many to keep open, 100 if it isn't set.
 There's also a demo, at `/demo/`, that asks for no password. It starts from `public/demo.db`, which `bin/assets` makes, and again once nobody has asked for it for `DEMO_IDLE` milliseconds, an hour if that isn't set.
 Its copy is never among a folder's events.
@@ -105,6 +105,21 @@ test/image.sh moon-river                                      # with an event th
 **What's changed there is lost when the machine restarts, or is deployed to again**, and a banner on every page says so. It needs these secrets, with a key that can only read:
 `BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_ENDPOINT_URL_S3` and `AWS_REGION` if they aren't Tigris's. People sign in as they do at showcase.
 
+### Sending events home
+
+With `HOST`, this server is the host of that name in the index's `hosts`, for `moon-river`, and **the events that the index has on it are sent back to the cloud when they change** (`server/home.mbt`). It needs `EVENTS_FROM=cloud`, a key that can write, and
+`RAILS_DB_VOLUME` on a disk that stays: what hasn't been sent when a machine ends is sent when it's back. Other events are as in a trial, and so are all of them without `HOST`. **The trial on Fly.io has none, and its key can't write.**
+
+| | |
+|---|---|
+| `SEND_AFTER` | how long after a change it's sent, 60000 ms if it isn't set |
+| `TELL_AFTER` | how long nothing has to change before the admin's machine is told, 900000 ms |
+| `RETRY_AFTER` | the first wait after a failure, 10000 ms. It doubles, up to 5 minutes |
+| `WEBHOOK` | the address that's asked for to have the admin's machine fetch what's new. Nothing is told if it isn't set |
+
+A copy only replaces the version that it came from. If someone else has changed the event in the cloud since, theirs stays, this one goes to `apart/`, and the log has an `ERROR`: a person has to choose.
+Told to stop, it sends everything first, for up to 25 seconds, so Fly.io's `kill_timeout` has to be 30 or so then.
+
 ### On Cloudflare
 
 `bin/build-object` builds `object/worker.js`, and `object/assets`, which it's served with. `object/wrangler.jsonc` says how it's set up. There's a Worker in front, an object that knows which events are there and who may sign in to them, and an object for each event, with its database.
@@ -115,10 +130,14 @@ It has the events that are put there, one at a time:
 ```sh
 bin/cloudflare key                                            # once: makes .cloudflare/key, and says how the Worker is given it
 bin/cloudflare load 2026/boston                               # from ~/git/showcase/db, or another folder; it's read back and compared
+bin/cloudflare list                                           # what's there, and whether it's home
+bin/cloudflare home 2026/boston                               # from now on it's sent home when it changes
 bin/cloudflare download 2026-boston FILE                      # a database that showcase can open
 bin/cloudflare compare FILE FILE
 bin/cloudflare erase 2026-boston FILE                         # if FILE is a copy of it as it is now
 ```
+
+An event there is only sent home after `home`, which refuses unless the index has it on a host of the kind `cloudflare`, and what's there is the same as what's in the cloud. The Worker then needs the secrets that a server does, and the settings above. It has none now.
 
 `MOON_RIVER_URL`, or a line in `.cloudflare/url`, says where it is. Without the key, or if the Worker has none, there's no such page.
 **The names and password hashes that go with an event are only those of people who could be let in to it** when it's loaded, and they're erased with it. Someone who's given leave later, or a studio that's added later, needs it erased and loaded again.
@@ -165,6 +184,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
 | `node test/docs.mjs DATABASE` | the documentation: every link in it and to it, without signing in, in Chromium |
 | `node test/log.mjs DATABASE` | what's logged, here and from browsers, what isn't, and that nobody has to be reading it |
+| `node test/home.mjs DATABASE`, `node test/cloudflare-home.mjs DATABASE` | sending events home, to a stand-in for the cloud and the admin's machine (`test/bucket.mjs`): what's sent and when, and that no change is lost and nobody else's replaced, with faults and ends in no order |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |
 

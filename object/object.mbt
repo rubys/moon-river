@@ -269,3 +269,65 @@ pub fn sign_in(db : JsDb, owner : String, header : String) -> String {
     }
   }
 }
+
+///|
+/// An address in the bucket that `cloud` says, as JSON, for a request that has these headers. "" if that can't be read.
+/// (What can raise comes out to JavaScript as something else than text.)
+#export_name("address")
+pub fn address(
+  cloud : String,
+  meth : String,
+  key : String,
+  now : Double,
+  headers : String,
+) -> String {
+  try {
+    let of : Map[String, String] = @json.from_json(@json.parse(cloud))
+    let part = (name : String) => of.get(name).unwrap_or("")
+    let cloud : @cloud.Cloud = {
+      endpoint: part("endpoint"),
+      bucket: part("bucket"),
+      region: part("region"),
+      id: part("id"),
+      secret: part("secret"),
+    }
+    cloud.address(
+      meth,
+      key,
+      now=now.to_int64(),
+      lasting=300,
+      headers=@json.from_json(@json.parse(headers)),
+    )
+  } catch {
+    _ => ""
+  }
+}
+
+///|
+/// When to say that an event was changed, given what was last said.
+#export_name("after")
+pub fn after(now : Double, before : String) -> String {
+  @cloud.after(now.to_int64(), before)
+}
+
+///|
+/// Where the entry goes that has a database copied on, and the entry, as JSON.
+#export_name("inventory")
+pub fn inventory(
+  name : String,
+  etag : String,
+  date : String,
+  changed : String,
+) -> String {
+  let (key, entry) = @cloud.inventory(
+    name,
+    etag,
+    if date == "" {
+      None
+    } else {
+      Some(date)
+    },
+    changed,
+  )
+  Json::array([Json::string(key), Json::string(entry)]).stringify()
+}

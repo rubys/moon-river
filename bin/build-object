@@ -5,7 +5,9 @@ cd "$(dirname "$0")/.."
 bin/templates
 bin/moon build --target js --release object
 cp _build/js/release/build/object/object.js head.html object/
-test/node_modules/.bin/esbuild object/shell.mjs --bundle --format=esm --minify --external:cloudflare:workers --loader:.html=text --outfile=object/worker.js --log-level=error
+# SQLite's own build makes the file that's sent home.
+cp test/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm object/
+test/node_modules/.bin/esbuild object/shell.mjs --bundle --format=esm --minify --external:cloudflare:workers --external:./sqlite3.wasm --loader:.html=text --outfile=object/worker.js --log-level=error
 # What the pages ask for, and nothing else that's in public/.
 rm -rf object/assets
 mkdir object/assets

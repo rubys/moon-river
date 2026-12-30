@@ -7,8 +7,10 @@
 ## Next
 
 6. **The index**: locations, users, events and hosts. It includes moving events between hosts, and every host knowing where each event is.
-   - First, a model in Quint of moving an event: nothing saved may be lost, and no event may be open for changes in two places.
-   - Then the pages, compared with showcase where it has them. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
+   - Sending events home, from a server and from Cloudflare: built, and tried only with events and a cloud that are made up. Next it's tried with the real cloud, as far as the admin's machine and back, with an event that doesn't matter.
+   - Then a model in Quint of moving an event, with the two rules below: nothing saved may be lost, and no event may be open for changes in two places. The admin's machine can change a copy too, and showcase's sync replaces what's in the cloud without looking.
+   - Then what moving needs in the schema and at showcase, in both apps.
+   - Then the admin's pages, designed again and not copied. The first is the calendar: how many events there were last weekend, how many there are next weekend, and which aren't home yet. Then events, hosts, studios and people. An event can be put on any host, with either app. What's still as in showcase is compared with it. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
    - Also what's left of an event: some JSON pages, emailing invoices, waking the print server.
 7. **Checks of its own**, as comparing with showcase will say less once pages change:
 
@@ -29,6 +31,9 @@
 
 - New features only here. showcase gets a table of hosts (written and pushed, though the live index hasn't been migrated yet), a one-way handover of events with a way back, and fixes that a live event needs.
 - An event is on one host, named in the index: a region of Fly.io, a server, or Cloudflare. Moving it is an edit that's then applied. New events go to a default host, probably Cloudflare in time.
+- **An event isn't moved to a host until that host has been seen to send events home**, to the admin's machine, at the latest once the event has been quiet for a while.
+- **No event is moved, and nothing large is changed, while it's under way.**
+- What a new admin needs in the schema or in how showcase works goes into both apps until showcase is retired. Everything else is only done here.
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. There's a Dockerfile. Kamal also needs a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.

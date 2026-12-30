@@ -3,12 +3,13 @@
 //   bin/cloudflare key                          makes a key, in .cloudflare/key. The Worker needs the same one
 //   bin/cloudflare list
 //   bin/cloudflare load 2026/boston [DIR]       from DIR's databases (~/git/showcase/db), which are only read
+//   bin/cloudflare home 2026/boston [DIR]       from now on it's sent home when it changes, if DIR's index says it's on Cloudflare
 //   bin/cloudflare download 2026-boston FILE
 //   bin/cloudflare compare FILE FILE            how two databases differ
 //   bin/cloudflare erase 2026-boston FILE       if FILE is a copy of it as it is now
 // MOON_RIVER_URL says where it is, or .cloudflare/url.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { randomBytes } from 'node:crypto'; import { homedir, tmpdir } from 'node:os';
-import { about, differences, read, size, write } from '../object/event.mjs';
+import { about, differences, hosted, read, size, write } from '../object/event.mjs';
 const at = new URL('../.cloudflare/', import.meta.url).pathname, [command, ...args] = process.argv.slice(2);
 const kept = name => { if (!existsSync(at + name)) throw new Error(`there's no .cloudflare/${name}: see the top of bin/cloudflare`); return readFileSync(at + name, 'utf8').trim(); };
 async function ask(method, path, body) {
@@ -30,7 +31,7 @@ const commands = {
     mkdirSync(at, { recursive: true, mode: 0o700 }); writeFileSync(at + 'key', randomBytes(32).toString('hex'), { mode: 0o600 });
     console.log('a new key is in .cloudflare/key. To give the Worker the same one:\n  wrangler secret put ADMIN_KEY --config object/wrangler.jsonc < .cloudflare/key');
   },
-  async list() { for (const { name, path } of await ask('GET', '')) console.log(`${name}  /${path}/`); },
+  async list() { for (const { name, path } of await ask('GET', '')) console.log(`${name}  /${path}/  ${(await ask('GET', `/${name}/home`)).state}`); },
   async load() {
     need(1);
     const [path, dir = homedir() + '/git/showcase/db'] = args, file = `${dir}/${path.replaceAll('/', '-')}.sqlite3`, { event, people } = about(`${dir}/index.sqlite3`, path, file), data = read(file);
@@ -39,6 +40,14 @@ const commands = {
     const wrong = await copied(event.name, now => differences(file, now));
     if (wrong.length) throw new Error(`it isn't as it was sent:\n${wrong.join('\n')}`);
     console.log(`read back, and it's the same. It's at /${path}/`);
+  },
+  async home() {
+    need(1);
+    const [path, dir = homedir() + '/git/showcase/db'] = args, on = hosted(`${dir}/index.sqlite3`, path);
+    // Anywhere else, this would only be a trial's copy, and mustn't take the place of the event.
+    if (on !== 'cloudflare') throw new Error(`the index doesn't have ${path} on Cloudflare, so it isn't to be sent home from there`);
+    await ask('POST', `/${path.replaceAll('/', '-')}/home`);
+    console.log(`${path} is as it is in the cloud, and is sent there from now on when it changes`);
   },
   async download() {
     need(2);
@@ -55,4 +64,4 @@ const commands = {
     console.log(`${args[0]} is erased, with the names and passwords that came with it`);
   }
 };
-try { if (!Object.hasOwn(commands, command)) throw new Error('usage: bin/cloudflare key|list|load|download|compare|erase'); await commands[command](); } catch (e) { console.error(e.message); process.exit(1); }
+try { if (!Object.hasOwn(commands, command)) throw new Error('usage: bin/cloudflare key|list|load|home|download|compare|erase'); await commands[command](); } catch (e) { console.error(e.message); process.exit(1); }

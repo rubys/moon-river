@@ -310,3 +310,24 @@ fn Site::events_page(
   }
   page.showing(events_list(site, key, by_year(shown), around)).answer(site)
 }
+
+///|
+/// The databases of the events that are this app's to run on a host: those the index has there. None if there's no
+/// such host, or if it's showcase's.
+pub fn events_on(index : @db.Db, host : String) -> Array[String]? raise {
+  let found = index.count(
+    "SELECT count(*) FROM hosts WHERE key = ? AND app = 'moon-river'",
+    [Text(host)],
+  )
+  if found == 0 {
+    return None
+  }
+  Some(
+    index
+    .query(
+      "SELECT replace(s.year || '-' || l.key || CASE WHEN s.key = 'showcase' AND (SELECT count(*) FROM showcases o WHERE o.year = s.year AND o.location_id = l.id) = 1 THEN '' ELSE '-' || s.key END, '/', '-') FROM showcases s JOIN locations l ON l.id = s.location_id JOIN hosts h ON h.id = s.host_id WHERE h.key = ? AND h.app = 'moon-river'",
+      [Text(host)],
+    )
+    .filter_map(row => if row is [Text(name)] { Some(name) } else { None }),
+  )
+}

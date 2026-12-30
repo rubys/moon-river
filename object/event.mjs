@@ -67,10 +67,18 @@ export function differences(one, two) {
 
 export const size = ({ rows }) => rows.reduce((n, [, list]) => n + list.length, 0);
 
+const PATH = `s.year || '/' || l.key || CASE WHEN s.key = 'showcase' AND (SELECT count(*) FROM showcases o WHERE o.year = s.year AND o.location_id = l.id) = 1 THEN '' ELSE '/' || s.key END`;
+
+/** The kind of host that the index has an event on, if it's one of this app's: fly, server or cloudflare. */
+export function hosted(index, path) {
+  const db = open(index);
+  try { return all(db, `SELECT ${PATH}, h.kind FROM showcases s JOIN locations l ON l.id = s.location_id JOIN hosts h ON h.id = s.host_id WHERE h.app = 'moon-river'`).find(([p]) => p === path)?.[1]; } finally { db.close(); }
+}
+
 /** What the index says of an event, and of those who might be let in to it. Nobody else's name or password goes with it. */
 export function about(index, path, database) {
   const db = open(index);
-  const found = all(db, `SELECT s.year || '/' || l.key || CASE WHEN s.key = 'showcase' AND (SELECT count(*) FROM showcases o WHERE o.year = s.year AND o.location_id = l.id) = 1 THEN '' ELSE '/' || s.key END,
+  const found = all(db, `SELECT ${PATH},
     l.name, coalesce(l.locale, 'en_US'), coalesce(l.logo, 'arthur-murray-logo.gif') FROM showcases s JOIN locations l ON l.id = s.location_id`).find(([p]) => p === path);
   if (!found) throw new Error(`the index has no ${path}`);
   const [, owner, locale, logo] = found, event = open(database), here = new Set([owner, 'index', ...all(event, 'SELECT name FROM studios').flat()]); event.close();

@@ -14,12 +14,14 @@ pub(all) struct Cloud {
 
 ///|
 /// An address for a file: `meth` is GET or PUT, `now` seconds since 1970, and `lasting` how many it's good for.
+/// `headers`: those that have to come with the request, just as they are here. Their names are in small letters.
 pub fn Cloud::address(
   self : Cloud,
   meth : String,
   key : String,
   now~ : Int64,
   lasting~ : Int32,
+  headers~ : Map[String, String] = Map([]),
 ) -> String {
   let (scheme, host) = match self.endpoint.split("://").to_array() {
     [scheme, host] => (scheme.to_owned(), host.trim_end(chars="/").to_owned())
@@ -35,16 +37,19 @@ pub fn Cloud::address(
   let at = moment(now)
   let day = at[:8].to_owned()
   let scope = "\{day}/\{self.region}/s3/aws4_request"
+  let signed = [("host", host), ..headers.to_array()]
+  signed.sort_by((a, b) => a.0.lexical_compare(b.0))
+  let names = signed.map(h => h.0).join(";")
   let query = [
       ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
       ("X-Amz-Credential", "\{self.id}/\{scope}"),
       ("X-Amz-Date", at),
       ("X-Amz-Expires", lasting.to_string()),
-      ("X-Amz-SignedHeaders", "host"),
+      ("X-Amz-SignedHeaders", names),
     ]
     .map(q => "\{q.0}=\{encoded(q.1)}")
     .join("&")
-  let request = "\{meth}\n\{path}\n\{query}\nhost:\{host}\n\nhost\nUNSIGNED-PAYLOAD"
+  let request = "\{meth}\n\{path}\n\{query}\n\{signed.map(h => "\{h.0}:\{h.1}\n").join("")}\n\{names}\nUNSIGNED-PAYLOAD"
   let bytes = (text : String) => @utf8.encode(text)
   let to_sign = "AWS4-HMAC-SHA256\n\{at}\n\{scope}\n\{hex(sha256(bytes(request)))}"
   let mut key = bytes("AWS4\{self.secret}")

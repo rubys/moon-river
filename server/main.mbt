@@ -88,6 +88,7 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
     None
   }
   let common = site("index", index, auth)
+  let home = Home::new(index, from, volume)
   // Where they're copies, they go when the machine does.
   let trial = if from == volume {
     "This is a trial. What you change here is only kept until the events are next refreshed."
@@ -115,6 +116,8 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
     source,
     index,
     volume,
+    home~,
+    head=common.head,
   )
 }
 
@@ -596,8 +599,29 @@ async fn main {
   }
   // Navigator holds the pages' WebSockets if it's in front. If not, they're held here.
   let live = if broadcast_url is None { Some(Live::new()) } else { None }
+  let home = if sites is Many({ home: Some(home), .. }) {
+    Some(home)
+  } else {
+    None
+  }
+  // Told to stop, it takes no more requests, and what hasn't been sent home is.
+  errdefer @async.protect_from_cancel(() => {
+    if home is Some(home) {
+      @async.with_task_group(group => {
+        group.spawn_bg(no_wait=true, () => log.run())
+        home.stop()
+        // For the log to be written.
+        @async.sleep(20)
+      }) catch {
+        _ => ()
+      }
+    }
+  })
   @async.with_task_group() <| background => {
     background.spawn_bg(no_wait=true, () => log.run())
+    if home is Some(home) {
+      background.spawn_bg(no_wait=true, () => home.run())
+    }
     run(server, background) <| ((asked, body, conn) => {
       let request = asked.request
       let path = @web.cut(request.path, "?").0
@@ -697,6 +721,7 @@ async fn main {
           _ => ()
         }
       }
+      let mut opened : (Events, Opened)? = None
       let (site, done) = match sites {
         One(site) => (site, () => ())
         Many(events) => {
@@ -725,6 +750,9 @@ async fn main {
                 return
               }
             }
+            if event.due is Some(_) {
+              opened = Some((events, event))
+            }
             (event.site, () => event.done())
           } else {
             // The pages about all of them.
@@ -738,9 +766,26 @@ async fn main {
       for name, value in request.headers {
         headers[name.to_string().to_lower()] = value
       }
-      let answer = answer(
-        asked, site, sites, logins, request, path, headers, body,
-      )
+      // What may change an event that's sent home is noted first, in case this ends before it can be sent.
+      let writing = if opened
+        is Some(({ home: Some(home), .. }, { due: Some(due), .. })) &&
+        !(request.meth is (Get | Head)) {
+        home.before(due)
+        Some(due)
+      } else {
+        None
+      }
+      let answer = {
+        defer {
+          if writing is Some(due) {
+            due.writing -= 1
+          }
+          if opened is Some((events, event)) {
+            events.look(event)
+          }
+        }
+        answer(asked, site, sites, logins, request, path, headers, body)
+      }
       if live is Some(live) {
         // Before anything waits, so that of two heats started at once the one saved last is told last.
         for b in answer.broadcasts {
@@ -842,8 +887,18 @@ async fn main {
         conn.write(bytes)
       }
       conn.end_response()
+      let sending = if opened is Some(_) { site.cloud } else { sending }
       if sending is Some(sign) && !answer.response.keep.is_empty() {
+        // It's not closed while its songs are sent.
+        if opened is Some((_, event)) {
+          event.users += 1
+        }
         background.spawn_bg(allow_failure=true, () => {
+          // That they're there is a change too.
+          defer (if opened is Some((events, event)) {
+            events.look(event)
+            event.done()
+          })
           upload(site, sign) catch {
             e if @async.is_being_cancelled() => raise e
             e => note("ERROR", "songs not sent to the cloud: \{e}")

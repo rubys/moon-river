@@ -458,3 +458,17 @@ One program served all 547 events in the index, each from a copy made when it wa
 - Nine faults were put in on purpose. The checks found eight. The ninth let a page ask for another event's updates, which it doesn't get anyway, as each event has its own object.
 - An object that's asleep can't send the ping that told pages they were connected, so now they ask, and the runtime answers for it.
 - Building the indexes is most of what loading an event costs: the largest one's 22,370 rows count as 97,686 written.
+
+## Sending events home (December 2026)
+
+Tried only with events, a cloud and a webhook that are made up, except that showcase's own script fetched an event from there, and had the same values and time.
+
+- **Being in the cloud isn't being home.** The webhook copies on only the databases that an inventory lists, so one that was only put there would never have reached the admin's machine, and nothing would have said so. Reading the scripts at both ends showed it.
+- **Changes, faults and ends in no order found what the planned cases hadn't**: a server that was told to stop in the middle of sending took the change for sent, and only a later change would have sent it. It showed in a few of a hundred runs. Being cancelled doesn't pass through the code for a failure.
+  Now only an answer that it's stored counts. There's a test that stops it at that moment, every time.
+- After an answer that never came, the time that was stored was unknown here, and could be used again for a later copy. The admin's machine would then have kept the older one.
+- 6 faults put in on purpose on the server and 8 on Cloudflare were each found. One on the server wasn't at first, a change that's still coming in while an earlier one is sent, and has a test now.
+- Cloudflare gives no file of an object's database, so SQLite's own build makes one there, and every value is compared before it's sent. The JavaScript that comes with that build makes code as it starts, which isn't allowed there, so `object/sqlite.mjs` calls it directly.
+- What MoonBit exports to JavaScript comes out as something else than text if it can raise.
+- The runtime for Cloudflare on this machine forgets alarms when it ends, and setting one for the same time again does nothing. Cloudflare says that it keeps them, but gives up after six failures, so an object that wakes sets its own again.
+- Not tried yet: whether the real cloud refuses a copy that isn't for the version it has, everywhere and at once. All of this rests on that.

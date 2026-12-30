@@ -56,6 +56,12 @@ These are meant, and allowed for in the comparison.
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
 
+### Sending events home
+
+- An event is sent about a minute after it changes. Showcase sends it once it's been quiet for 15 minutes, or its machine stops. The admin's machine is told when showcase would tell it.
+- A copy only replaces the one that it came from. Showcase replaces whatever is there.
+- Each event has an inventory file of its own (`inventory/NAME.json`), where showcase has one for a region, so no two hosts write the same one. What reads them takes them all.
+
 ### Live updates
 
 The same pages are live as in showcase, and the messages are the same. How they get there is this server's own when Navigator isn't in front.

@@ -51,6 +51,9 @@ priv struct Opened {
   mut users : Int32
   /// When it was last asked for, counting requests.
   mut last : Int64
+  /// If it's sent home, how that is going, and how many changes SQLite had counted when that was last looked at.
+  due : Due?
+  mut changes : Int64
 }
 
 ///|
@@ -85,6 +88,10 @@ priv struct Events {
   most : Int32
   mut asked : Int64
   demo : Demo?
+  /// Where changes are sent, if this has events of its own.
+  home : Home?
+  /// The top of a page of those, which don't say that they're a trial.
+  head : String
 }
 
 ///|
@@ -156,6 +163,8 @@ async fn Events::new(
   from : Source,
   index : @db.Db,
   volume : String,
+  home~ : Home?,
+  head~ : String,
 ) -> Events {
   // A folder that's used as it is has its own.
   if !@fs.exists("\{volume}/htpasswd") {
@@ -203,6 +212,8 @@ async fn Events::new(
     most: env("EVENTS_OPEN").bind(@web.cast_int).unwrap_or(100).to_int(),
     asked: 0,
     demo,
+    home,
+    head,
   }
 }
 
@@ -282,7 +293,12 @@ async fn Events::open_event(self : Events, path : String) -> Opened {
   if path == "demo" && self.demo is Some(demo) {
     return self.open_demo(demo, event)
   }
-  self.from.fetch(event.name, self.volume)
+  let due = if self.home is Some(home) && home.ours.contains(event.name) {
+    Some(home.fetch(event.name))
+  } else {
+    self.from.fetch(event.name, self.volume)
+    None
+  }
   let db = open_database("\{self.volume}/\{event.name}.sqlite3")
   errdefer db.sql.close()
   if db.count("SELECT count(*) FROM events", []) == 0 {
@@ -300,9 +316,14 @@ async fn Events::open_event(self : Events, path : String) -> Opened {
     root: "\{self.common.assets}/\{path}",
     locale: event.locale,
     logo,
+    head: if due is Some(_) {
+      self.head
+    } else {
+      self.common.head
+    },
     auth: self.common.auth.map(auth => { ..auth, owner: event.owner, }),
   }
-  { site, users: 0, last: 0, }
+  { site, users: 0, last: 0, due, changes: total(db), }
 }
 
 ///|
@@ -335,7 +356,24 @@ async fn Events::open_demo(
     storage: None,
     cloud: None,
   }
-  { site, users: 0, last: 0, }
+  { site, users: 0, last: 0, due: None, changes: 0, }
+}
+
+///|
+/// How many rows have been changed through this connection.
+fn total(db : @db.Db) -> Int64 raise {
+  db.count("SELECT total_changes()", [])
+}
+
+///|
+/// Looks whether the event has changed since this last looked, for it to be sent home.
+fn Events::look(self : Events, event : Opened) -> Unit {
+  if self.home is Some(home) && event.due is Some(due) {
+    // (If that can't be asked, say that it has.)
+    let now = total(event.site.db) catch { _ => event.changes + 1 }
+    home.after(due, now != event.changes)
+    event.changes = now
+  }
 }
 
 ///|

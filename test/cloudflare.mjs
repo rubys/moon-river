@@ -47,7 +47,7 @@ is("only those who might be let in came with it", loaded.out.match(/(\d+) people
 const again = await tool("load", "2027/alpha/ball", run);
 is("it isn't loaded over", `${again.code} ${/erase it first/.test(again.out)}`, "1 true");
 is("another", (await tool("load", "2027/beta", run)).code, 0);
-is("what's here", (await tool("list")).out, "2027-alpha-ball  /2027/alpha/ball/\n2027-beta  /2027/beta/");
+is("what's here", (await tool("list")).out, "2027-alpha-ball  /2027/alpha/ball/  never sent home\n2027-beta  /2027/beta/  never sent home");
 
 // Who gets in.
 is("without a password", `${await status(root + "/")} ${(await ask(root + "/people")).headers.get("www-authenticate")}`, '401 Basic realm="Application"');
@@ -118,7 +118,7 @@ const lines = (await tool("compare", from, copy)).out.split("\n").map(l => l.spl
 is("what differs is what changed", lines, "events,scores");
 is("it's not erased unless there's a copy of it", `${(await tool("erase", "2027-alpha-ball", from)).code} ${await status(root + "/people", "host one")}`, "1 200");
 const gone = await tool("erase", "2027-alpha-ball", copy);
-is("erasing it", `${gone.code} ${await status(root + "/people", "host one")} ${await status(root + "/public/heats")} ${(await tool("list")).out}`, "0 404 404 2027-beta  /2027/beta/");
+is("erasing it", `${gone.code} ${await status(root + "/people", "host one")} ${await status(root + "/public/heats")} ${(await tool("list")).out}`, "0 404 404 2027-beta  /2027/beta/  never sent home");
 is("its pages are let go, and nothing's left", `${await soon(() => !a.open)} ${(await tool("download", "2027-alpha-ball", run + "/none.sqlite3")).out}`, "true 404: there is no such event here");
 is("the other is as it was", `${await status("/2027/beta/people", "elsewhere")} ${(await tool("download", "2027-beta", run + "/beta.sqlite3")).code} ${(await tool("compare", run + "/2027-beta.sqlite3", run + "/beta.sqlite3")).out}`, "200 0 the same");
 await tool("load", "2027/alpha/ball", run);

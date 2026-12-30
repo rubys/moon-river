@@ -25,5 +25,6 @@ storage/
 object/object.js
 object/head.html
 object/worker.js
+object/sqlite3.wasm
 object/assets/
 object/.wrangler/

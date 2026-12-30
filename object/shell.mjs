@@ -2,6 +2,7 @@
 // one object for each event, holding its database. docs/DEVELOPING.md, "On Cloudflare", says how it's used.
 import { DurableObject } from 'cloudflare:workers';
 import { handle, heat_now, is_public, sign_in } from './object.js';
+import { Home } from './home.mjs';
 import head from './head.html';
 
 const TOLD = 'x-moon-event'; // What the Worker tells an event of a request. It's always the Worker's own.
@@ -14,6 +15,8 @@ export class Event extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql; this.started = Date.now(); this.streams = new Map();
     if (env.TESTING) globalThis.dealInOrder = true;
+    this.home = new Home(this, ctx, env);
+    this.home.woken();
     // Answered without waking this, so that a page can tell that it's still connected.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
     this.run = (sql, args) => {
@@ -38,9 +41,12 @@ export class Event extends DurableObject {
       this.ctx.storage.transactionSync(() => {
         answer = JSON.parse(handle(this, told, this.env.HEAD ?? head, String(this.started), request.method, target, headers, body));
         if (this.undo) throw new Undo();
+        if (this.wrote) this.home.changed();
       });
     } catch (e) { if (!(e instanceof Undo)) throw e; }
     for (const { stream, data } of answer.updates) this.tell(stream, data);
+    // (Before the answer, so that nobody's told that a change is saved that won't be sent.)
+    if (this.wrote && !this.undo) this.home.plan();
     if (this.env.UPDATES && answer.updates.length) this.ctx.waitUntil((async () => {
       for (const u of answer.updates) await fetch(this.env.UPDATES, { method: 'POST', body: JSON.stringify(u), headers: { 'Content-Type': 'application/json' } });
     })());
@@ -109,7 +115,18 @@ export class Event extends DurableObject {
     }
   }
 
+  alarm() { return this.home.alarm(); }
+
+  tables() { return this.sql.exec(tables).raw().toArray(); }
+
+  /** The event's own date, as it's written, or null if there's no event. */
+  date() { const [row] = this.tables().some(([name]) => name === 'events') ? this.sql.exec('SELECT date FROM events').raw().toArray() : []; return row ? row[0] ?? '' : null; }
+
   // What only bin/cloudflare asks for.
+
+  begin(name) { return this.home.begin(name); }
+
+  state() { return this.home.state(); }
 
   load({ schema, rows }) {
     if (this.sql.exec(tables).toArray().length) return { error: 'this event is here already: erase it first' };
@@ -130,7 +147,7 @@ export class Event extends DurableObject {
   }
 
   dump() {
-    const names = this.sql.exec(tables).raw().toArray();
+    const names = this.tables();
     if (!names.length) return null;
     const all = table => this.sql.exec(`SELECT * FROM "${table}"`).raw().toArray();
     const others = this.sql.exec("SELECT sql FROM sqlite_master WHERE type <> 'table' AND sql IS NOT NULL ORDER BY rowid").raw().toArray();
@@ -143,6 +160,7 @@ export class Event extends DurableObject {
     const had = this.sql.exec(tables).toArray().length > 0;
     for (const ws of this.ctx.getWebSockets()) ws.close(1001, 'this event is gone');
     this.streams.clear();
+    await this.ctx.storage.deleteAlarm(); this.home.planned = undefined;
     await this.ctx.storage.deleteAll();
     return had;
   }
@@ -220,10 +238,17 @@ const digest = text => crypto.subtle.digest('SHA-256', new TextEncoder().encode(
 async function manage(request, env, path) {
   const given = request.headers.get('authorization') ?? '';
   if (!env.ADMIN_KEY || !crypto.subtle.timingSafeEqual(await digest(given), await digest(`Bearer ${env.ADMIN_KEY}`))) return plain(404, 'Not found');
-  const index = env.INDEX.get(env.INDEX.idFromName('index')), name = path.match(/^\/_moon\/events\/([A-Za-z0-9_-]+)$/)?.[1];
+  const index = env.INDEX.get(env.INDEX.idFromName('index')), [, name, home] = path.match(/^\/_moon\/events\/([A-Za-z0-9_-]+)(\/home)?$/) ?? [];
   if (path === '/_moon/events' && request.method === 'GET') return Response.json(await index.events());
   if (!name) return plain(404, 'Not found');
   const event = env.EVENT.get(env.EVENT.idFromName(name));
+  if (home) {
+    if (!(await index.events()).some(e => e.name === name)) return plain(404, 'there is no such event here');
+    if (request.method === 'GET') return Response.json({ state: await event.state() });
+    if (request.method !== 'POST') return plain(405, 'Not that');
+    const begun = await event.begin(name);
+    return begun.error ? plain(409, begun.error) : Response.json(begun);
+  }
   switch (request.method) {
     case 'PUT': {
       const { event: about, people, schema, rows } = await request.json();
