@@ -66,6 +66,7 @@ const page = (await ask(root + "/public/counter", null, { headers: { "X-Forwarde
 is("its page asks for live updates here", page.includes(`content="${url.replace("http", "ws")}${root}/cable"`), true);
 const style = page.match(/\/assets\/[^"]+\.css/)[0];
 is("its style, which stays the same for good", `${await status(style)} ${/immutable/.test((await ask(style)).headers.get("cache-control"))}`, "200 true");
+is("crawlers are asked to stay away", `${(await ask("/robots.txt")).status} ${(await ask("/robots.txt")).text}`, "200 User-agent: *\nDisallow: /\n");
 is("nothing else that's in public/", `${await status("/demo.db")} ${await status("/docs-head.html")}`, "404 404");
 is("a judge's page, without a network", `${(await ask(root + "/offline/offline.js")).status} ${(await ask(root + "/offline/offline.js")).headers.get("content-type")}`, "200 text/javascript");
 is("a PDF, which it can't make yet", await status(root + "/people/labels.pdf", "everyone"), 501);

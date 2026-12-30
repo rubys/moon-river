@@ -23,7 +23,7 @@
 
    Each rule is a plain sentence that a person who runs events can check. Every test must be seen to fail. Keep showcase's answers for the sample, outside git, before it goes.
 8. **Changes to the pages**, only after 7.
-9. **Switching over**: a real event with showcase ready to take over, then new events, then the older ones, then the schema and its migrations. Then showcase, Rails and Navigator go. The first event can come before 7 and 8 are finished.
+9. **Switching over** (and `/robots.txt` as showcase has it, so that people can find the front page, the studios and the documentation): a real event with showcase ready to take over, then new events, then the older ones, then the schema and its migrations. Then showcase, Rails and Navigator go. The first event can come before 7 and 8 are finished.
 
 ## Decided
 
@@ -35,6 +35,7 @@
 - Moon River runs without Navigator. While both run, showcase (with Navigator) and Moon River are separate apps on Fly.io, and each event is in one of them. Navigator, in front of showcase, may hand one event's requests to the other app (`fly-replay`), so that addresses people have go on working: to be tried.
 - So these are for Moon River to do before a real event: copying what's saved somewhere safe, stopping cleanly, and headers that let browsers keep scripts and pictures.
 - Live updates come from Moon River itself. The way to have Navigator send them stays until showcase goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
+- SQLite is the only database, until there's a clear need for another.
 
 ## Undecided
 

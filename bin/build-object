@@ -12,3 +12,5 @@ mkdir object/assets
 cp -R public/assets public/offline object/assets/
 for f in public/*.png public/*.gif public/*.jpg public/*.webp public/*.css; do cp "$f" object/assets/; done
 printf '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' > object/assets/_headers
+# Crawlers are asked to stay away, as server/main.mbt does.
+printf 'User-agent: *\nDisallow: /\n' > object/assets/robots.txt

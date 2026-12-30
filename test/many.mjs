@@ -98,6 +98,7 @@ const banner = /\n?<style>body::after.*?<\/style>/s;
 if (!real) {
   const [alpha, spring, fall] = events, at = e => `${prefix}/${e.path}`, copy = e => `${run}/signed/${e.name}.sqlite3`;
   const many = await start(port, [], { EVENTS_FROM: from, RAILS_DB_VOLUME: run + "/signed", EVENTS_OPEN: 1 });
+  const crawler = await ask(port, "/robots.txt"); is("crawlers are asked to stay away", `${crawler.status} ${crawler.body}`, "200 User-agent: *\nDisallow: /\n");
   // As a proxy passes on someone who isn't on this machine.
   const as = (who, more = {}) => ({ ...more, headers: { "X-Forwarded-For": "192.0.2.1", ...(who && { Authorization: "Basic " + Buffer.from(who).toString("base64") }), ...more.headers } });
   const status = async (path, options) => (await ask(port, path, options)).status;

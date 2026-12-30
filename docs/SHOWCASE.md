@@ -81,6 +81,7 @@ The same pages are live as in showcase, and the messages are the same. How they 
 - Regions aren't on the map, and have no pages: what becomes of them is still to be decided. Up from a studio's page goes to the map, and from a year to all the events.
 - There are no buttons for a new event, passwords or administration yet. 
 - The demo, at `/demo/`, is there when many events are served. It's emptied when it's next asked for after an hour without anyone, rather than when that hour is up. It keeps no songs or pictures, as anyone could fill the disk.
+- `/robots.txt` asks crawlers to stay away from everything, as these are trials. Showcase lets them have its front page, the list of studios and the documentation.
 - The front page doesn't say that another server should be used, or that a browser is too old.
 
 ### People, and who may see what

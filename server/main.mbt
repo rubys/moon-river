@@ -190,6 +190,10 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
 }
 
 ///|
+/// What crawlers are told, for as long as this is a trial: to stay away. bin/build-object says the same.
+const ROBOTS = "User-agent: *\nDisallow: /\n"
+
+///|
 /// A file of the page's own, such as a stylesheet. Navigator serves these in production.
 fn static_file(assets : String, path : String) -> (String, String)? {
   // The logo and, unless it was built with a prefix, the head's assets are at the top.
@@ -597,6 +601,18 @@ async fn main {
     run(server, background) <| ((asked, body, conn) => {
       let request = asked.request
       let path = @web.cut(request.path, "?").0
+      if request.meth is (Get | Head) && path == "/robots.txt" {
+        asked.quiet = true
+        asked.sent(200, ROBOTS.length().to_int64())
+        conn.send_response(200, "OK", extra_headers={
+          "Content-Type": "text/plain; charset=utf-8",
+        })
+        if request.meth is Get {
+          conn.write_string(ROBOTS)
+        }
+        conn.end_response()
+        return
+      }
       if request.meth is Get &&
         static_file(assets, path) is Some((file, kind)) &&
         @fs.exists(file) {
