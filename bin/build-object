@@ -1,9 +1,8 @@
 #!/bin/sh
-# Builds object/worker.js: the app as a Cloudflare Durable Object, one for each event. Needs wrangler (npm install -g wrangler).
+# Builds object/worker.js: the app as a Cloudflare Durable Object, one for each event. Needs `npm --prefix test install`.
 set -e
 cd "$(dirname "$0")/.."
-tools=${WRANGLER:-$(npm root -g)/wrangler}
 bin/templates
 bin/moon build --target js --release object
 cp _build/js/release/build/object/object.js head.html object/
-"$tools/node_modules/.bin/esbuild" object/shell.mjs --bundle --format=esm --minify --loader:.html=text --outfile=object/worker.js --log-level=error
+test/node_modules/.bin/esbuild object/shell.mjs --bundle --format=esm --minify --loader:.html=text --outfile=object/worker.js --log-level=error

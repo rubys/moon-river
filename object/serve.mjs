@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Stands in for bin/moon-river: the event in a Durable Object, in Cloudflare's own runtime on this machine.
 //   MOON_RIVER=object/serve.mjs bin/compare studios -- $(bin/sample)
-import { execSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module'; import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { createServer, connect } from 'node:net';
-const { Miniflare } = createRequire(`${process.env.WRANGLER ?? execSync('npm root -g').toString().trim() + '/wrangler'}/package.json`)('miniflare');
+const { Miniflare } = createRequire(new URL('../test/package.json', import.meta.url))('miniflare');
 const e = process.env, file = `${e.RAILS_DB_VOLUME}/${e.RAILS_APP_DB}.sqlite3`, here = new URL('.', import.meta.url).pathname;
 const keep = mkdtempSync(tmpdir() + '/object-');
 const mf = new Miniflare({ port: 0, host: '127.0.0.1', cf: false, modules: true, script: readFileSync(here + 'worker.js', 'utf8'), compatibilityDate: '2026-04-01',

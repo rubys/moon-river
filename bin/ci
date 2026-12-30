@@ -1,7 +1,7 @@
 #!/bin/bash
 # What's checked for every push, on events that are made up (bin/invent). The same here as on GitHub.
 #   bin/ci alone      formatting, unit and property tests, and proofs: needs neither showcase nor an event
-#   bin/ci showcase   every area against showcase, who may see what, and the browser tests
+#   bin/ci showcase   every area against showcase, some of them as a Durable Object too, who may see what, and the browser tests
 # Build first: bin/build && bin/build-offline. bin/test does more, with real events.
 cd "$(dirname "$0")/.."
 . bin/env
@@ -28,6 +28,11 @@ showcase)
   # Two at a time, as a small machine is slow enough for the browser tests to give up waiting.
   { for area in studios people person entries solos formations multis dances categories billables payments tables schedule reschedule settings heats heatform late limits print publish exports songs judges recordings heatlist heat scores callbacks offline front setup clone standings skating feedbacks docs; do
       check "$area" bin/compare --workers 2 --out "$logs/compare" $area -- $all
+    done
+    # The same as a Durable Object, in Cloudflare's runtime: areas that change much, that a schedule or a score depends on, or (multis) that undo.
+    check object-build bin/build-object
+    for area in studios entries multis payments tables schedule reschedule heats scores callbacks; do
+      check "object-$area" env MOON_RIVER=object/serve.mjs bin/compare --workers 2 --out "$logs/object" $area -- $all
     done
     check access bin/compare-access "$one"
     check index bin/compare-index

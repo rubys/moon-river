@@ -2,9 +2,11 @@
   "name": "moon-river-test",
   "private": true,
   "type": "module",
-  "description": "What the browser tests need, and SQLite's own WebAssembly build, which a judge's browser is sent.",
+  "description": "What the browser tests need, and SQLite's own WebAssembly build, which a judge's browser is sent, and Cloudflare's runtime.",
   "devDependencies": {
     "@playwright/test": "1.64.1",
-    "@sqlite.org/sqlite-wasm": "3.55.0-build1"
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "esbuild": "0.27.0",
+    "miniflare": "4.20251210.0"
   }
 }

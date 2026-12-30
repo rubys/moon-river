@@ -99,7 +99,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `bin/moon test` | the framework, prices as Rails reads them, and the offline sync's properties, natively and in JavaScript |
 | `bin/compare studios -- $(bin/sample)` | pages, redirects, notices, live updates and every table, against Rails |
 | `MOON_RIVER_HOST=rubix2 MOON_RIVER=bin/remote bin/compare ...` | the same, with this app on another machine, such as one with Linux |
-| `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app as a Cloudflare Durable Object, in Cloudflare's runtime on this machine. A prototype: the judges' offline download says 11 for Rails' 11.0 |
+| `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app as a Cloudflare Durable Object, in Cloudflare's runtime on this machine. A prototype: starting an event from another, documentation, downloading the database, printing and recordings aren't there, and the judges' offline download says 11 for Rails' 11.0. `bin/ci showcase` builds it and compares some areas |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |

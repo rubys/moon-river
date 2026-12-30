@@ -422,3 +422,8 @@ One program served all 547 events in the index, each from a copy made when it wa
 - Of 17,612 lines that showcase logged in 55 minutes, 78% were queries, and 817 were requests, which is where one looks. The rest repeated those, or were a Rails starting.
 - Testing what a log leaves out takes a list of made-up secrets, sent every way there is, and a search of all of it.
 - Showcase's script reports its own failures to report: 1,656 times in under a second, without a network. That was known, and worked around in the judges' pages only. **A cause that's found in one place should be looked for in the others.**
+
+## Checking the Durable Object (December 2026)
+
+- What isn't built by the regular checks stops building: the prototype had, a day after it was last compared, as the app had two more fields. It's in `bin/ci` now.
+- Of the areas chosen for it, none noticed when failed saves weren't undone. One of the others, `multis`, did. **When only some checks are run, choose them by breaking something and seeing which notice.**
