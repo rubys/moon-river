@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Moon River for Linux (x86-64). First, in this folder, `bin/assets DATABASE` and `bin/build-offline`: what they
 # make in public/ and head.html comes from showcase, which isn't here to build from.
-#   docker build --platform linux/amd64 -t moon-river .     (or podman)
+#   docker build --platform linux/amd64 --build-arg BUILD=$(git describe --always --dirty) -t moon-river .     (or podman)
 #   test/image.sh moon-river                                (tries it, with events that are made up)
 
 FROM ruby:4.0-slim-trixie AS build
@@ -15,7 +15,9 @@ COPY .moon-version moon.mod ./
 COPY bin/moon bin/
 RUN bin/moon update
 COPY . .
-RUN bin/build && strip bin/moon-river
+# The commit, for the log: git isn't here to ask.
+ARG BUILD=unknown
+RUN BUILD="$BUILD" bin/build && strip bin/moon-river
 
 FROM debian:trixie-slim AS typst
 ARG TYPST_VERSION=0.15.1

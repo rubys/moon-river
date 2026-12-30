@@ -496,6 +496,9 @@ async fn run(
             // As nginx has it: they left before the answer was all there.
             if !(e is Gone) {
               asked.status = 499
+              if asked.reason == "" {
+                asked.reason = clipped("not answered: \{e}", 1000)
+              }
             }
             asked.done()
             raise e
@@ -855,14 +858,21 @@ async fn answer(
             asked.user = user
             Some(user)
           }
-          None => return plain(@web.ask_to_sign_in())
+          None => {
+            asked.reason = "the name or password is wrong"
+            return plain(@web.ask_to_sign_in())
+          }
         }
-      None => return plain(@web.ask_to_sign_in())
+      None => {
+        asked.reason = "no password given"
+        return plain(@web.ask_to_sign_in())
+      }
     }
   } else {
     None
   }
   guard read_body(body, headers.get("content-length")) is Some(bytes) else {
+    asked.reason = "too large"
     return plain(
       @web.Response::text(
         "That's too large to send: 150 MB at most, so send songs a few at a time.",
@@ -883,8 +893,10 @@ async fn answer(
     headers,
     bytes,
   ) catch {
-    @web.BadRequest(what) =>
+    @web.BadRequest(what) => {
+      asked.reason = what
       return plain(@web.Response::text("Bad request: \{what}", status=400))
+    }
   }
   let access : @app.Access = { user, here: from_here(asked.from, headers), }
   let site = { ..site, report: why => asked.problem(why), }
@@ -901,9 +913,9 @@ async fn answer(
     is Some(event) {
     let (other, done) = sites.other(event.path, source)
     defer done()
-    return { ..site, other, }.handle(request, access)
+    return asked.answered(() => { ..site, other, }.handle(request, access))
   }
-  site.handle(request, access)
+  asked.answered(() => site.handle(request, access))
 }
 
 ///|

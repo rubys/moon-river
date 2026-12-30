@@ -24,6 +24,7 @@
 !xlsx
 bin/moon-river
 app/views_gen.mbt
+server/build_gen.mbt
 **/*.sqlite3*
 **/*.yml
 **/.env*

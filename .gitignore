@@ -5,6 +5,8 @@ node_modules/
 bin/moon-river
 # Written by bin/templates from app/views/*.html
 app/views_gen.mbt
+# Written by bin/build: the commit it was built from
+server/build_gen.mbt
 # From showcase or npm: see docs/DEVELOPING.md, Set up
 public/
 head.html

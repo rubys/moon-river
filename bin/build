@@ -1,8 +1,11 @@
 #!/bin/sh
-# Builds the server, as bin/moon-river.
+# Builds the server, as bin/moon-river. Its log says which commit it was built from, or what BUILD says where git can't.
 set -e
 cd "$(dirname "$0")/.."
 bin/templates
+build=${BUILD:-$(git describe --always --dirty --exclude '*' 2>/dev/null || echo unknown)}
+printf '// Written by bin/build.\n\n///|\nconst BUILD : String = "%s"\n' "$(printf %s "$build" | tr -cd 'A-Za-z0-9._-')" >server/build_gen.mbt.new
+if cmp -s server/build_gen.mbt.new server/build_gen.mbt; then rm server/build_gen.mbt.new; else mv server/build_gen.mbt.new server/build_gen.mbt; fi
 bin/moon build --target native --release server
 # Not copied over the old one: macOS stops a program whose file changed under it.
 rm -f bin/moon-river

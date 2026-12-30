@@ -13,6 +13,10 @@ priv struct Log {
   sql : Bool
   /// The request that's being answered. An answer is made without a pause, so there's only one.
   mut asking : String
+  /// Queries since the program started, and the microseconds they took.
+  mut queries : Int32
+  mut querying : Double
+  region : String
   /// What browsers have told of in this minute.
   mut minute : Int64
   mut told : Int32
@@ -26,6 +30,9 @@ let log : Log = {
   requests: !(env("LOG") is Some("problems")),
   sql: env("LOG") is Some("sql"),
   asking: "",
+  queries: 0,
+  querying: 0,
+  region: env("FLY_REGION").unwrap_or(""),
   minute: 0,
   told: 0,
 }
@@ -55,6 +62,10 @@ fn Log::write(self : Log, line : Map[String, Json]) -> Unit {
     if !(value is String("")) {
       whole[name] = value
     }
+  }
+  whole["build"] = Json::string(BUILD)
+  if self.region != "" {
+    whole["region"] = Json::string(self.region)
   }
   self.lines.push(Json::object(whole).stringify())
   self.ready.signal()
@@ -159,6 +170,10 @@ priv struct Asked {
   mut event : String
   mut status : Int32
   mut size : Int64
+  /// Why it failed, if it did.
+  mut reason : String
+  mut queries : Int32
+  mut querying : Double
   /// It's not worth a line if it went well: a script, say.
   mut quiet : Bool
 }
@@ -186,6 +201,9 @@ fn Asked::new(from : @socket.Addr, request : @http.Request) -> Asked {
     event: "",
     status: 0,
     size: 0,
+    reason: "",
+    queries: 0,
+    querying: 0,
     quiet: false,
   }
 }
@@ -197,12 +215,42 @@ fn Asked::sent(self : Asked, status : Int32, size : Int64) -> Unit {
 }
 
 ///|
+/// Has the app answer, and counts what it asks of databases. Nothing else runs meanwhile, so it's all for this request.
+fn Asked::answered(self : Asked, f : () -> @app.Answer) -> @app.Answer {
+  let (queries, querying) = (log.queries, log.querying)
+  let answer = f()
+  self.queries += log.queries - queries
+  self.querying += log.querying - querying
+  let response = answer.response
+  let kind = response.headers
+    .iter()
+    .find_first(h => h.0.to_lower() == "content-type")
+    .map(h => h.1)
+    .unwrap_or("")
+  if self.reason == "" && response.status >= 400 && response.status != 404 {
+    if response.status == 401 {
+      self.reason = "not allowed, so asked to sign in"
+    } else if kind.has_prefix("text/plain") ||
+      kind.has_prefix("application/json") {
+      self.reason = clipped(response.body, 200)
+    } else if response.status == 422 {
+      // The page says why, which may name people.
+      self.reason = "the form was shown again, with what's wrong"
+    }
+  }
+  answer
+}
+
+///|
 /// Something that went wrong with it.
 fn Asked::problem(
   self : Asked,
   message : String,
   severity~ : String = "ERROR",
 ) -> Unit {
+  if severity == "ERROR" && self.reason == "" {
+    self.reason = clipped(message, 1000)
+  }
   log.write({
     "severity": Json::string(severity),
     "message": Json::string(
@@ -224,7 +272,10 @@ fn Asked::done(self : Asked) -> Unit {
   let took = @async.now() - self.started
   let socket = self.status == 101
   if took >= SLOW && !socket {
-    self.problem("took \{seconds(took)} s", severity="WARN")
+    self.problem(
+      "took \{seconds(took)} s, \{micro(self.querying)} of it for \{self.queries} queries",
+      severity="WARN",
+    )
   }
   if !log.requests || (self.quiet && self.status < 400) {
     return
@@ -246,6 +297,9 @@ fn Asked::done(self : Asked) -> Unit {
     "body_bytes_sent": Json::number(self.size.to_double()),
     "request_id": Json::string(self.id),
     "request_time": Json::string(seconds(took)),
+    "queries": Json::number(self.queries.to_double()),
+    "query_time": Json::string(micro(self.querying)),
+    "reason": Json::string(self.reason),
     "referer": Json::string(clean(header("referer"))),
     "user_agent": Json::string(clipped(header("user-agent"), 300)),
     "fly_request_id": Json::string(clipped(header("fly-request-id"), 100)),
@@ -261,6 +315,13 @@ fn Asked::done(self : Asked) -> Unit {
 ///|
 fn seconds(ms : Int64) -> String {
   "\{ms / 1000}.\{(ms % 1000).to_string().pad_start(3, '0')}"
+}
+
+///|
+/// Seconds, from microseconds: most queries take less than a millisecond.
+fn micro(us : Double) -> String {
+  let us = us.to_int64()
+  "\{us / 1_000_000}.\{(us % 1_000_000).to_string().pad_start(6, '0')}"
 }
 
 ///|
@@ -309,23 +370,34 @@ fn Asked::from_browser(self : Asked, said : String) -> Unit {
 }
 
 ///|
-/// A database whose queries are logged. What's asked for isn't: it's people's names, and what they pay.
+/// A database whose queries are counted, and logged if that's wanted. What's asked for isn't: it's people's names, and what they pay.
 priv struct Logged {
   sql : &@db.Sql
 }
 
 ///|
 impl @db.Sql for Logged with fn query(self, sql, args) {
-  let started = @async.now()
-  let rows = self.sql.query(sql, args)
-  log.write({
-    "severity": "DEBUG",
-    "message": Json::string(
-      "SQL (\{@async.now() - started} ms, \{rows.length()} rows) \{sql}",
-    ),
-    "source": "moon-river",
-    "request_id": Json::string(log.asking),
-  })
+  let started = @bench.monotonic_clock_start()
+  // One that fails took its time as well: waiting for another program's, say.
+  let mut took = 0.0
+  let rows = {
+    defer {
+      took = @bench.monotonic_clock_end(started)
+      log.queries += 1
+      log.querying += took
+    }
+    self.sql.query(sql, args)
+  }
+  if log.sql {
+    log.write({
+      "severity": "DEBUG",
+      "message": Json::string(
+        "SQL (\{micro(took)} s, \{rows.length()} rows) \{sql}",
+      ),
+      "source": "moon-river",
+      "request_id": Json::string(log.asking),
+    })
+  }
   rows
 }
 
@@ -337,9 +409,5 @@ impl @db.Sql for Logged with fn close(self) {
 ///|
 fn open_database(path : String) -> @db.Db raise {
   let db = @native.open(path)
-  if log.sql {
-    { ..db, sql: Logged::{ sql: db.sql, }, }
-  } else {
-    db
-  }
+  { ..db, sql: Logged::{ sql: db.sql, }, }
 }

@@ -76,6 +76,8 @@ The pages' scripts for this are in `live/`, and take the place of showcase's whe
 
 The log goes to standard output, a line of JSON each (`server/log.mbt`): every request but for scripts and pictures that were found, what goes wrong here or in a browser, and anything that takes over a second.
 A request's lines have the same `request_id`. `LOG=problems` leaves out the requests, and `LOG=sql` adds every query, without its values.
+A request's line has the number of queries and the seconds they took (`queries`, `query_time`), and the `reason` if it failed. If a form was refused, that says only so, as the page may name people.
+Every line has the `build`, which is the commit that `bin/build` found (`-dirty` if there was more), or what `BUILD` says, and on Fly.io the `region`.
 
 `TYPST` names the program that makes PDFs, if it isn't `typst` in the path. It listens on
 127.0.0.1 unless `LISTEN` is another address, such as `0.0.0.0` for a proxy on another machine, and asks for a password unless it's given `--no-login`, which it
@@ -91,11 +93,11 @@ they, the fonts or the pictures differ.
 
 ```sh
 bin/assets DATABASE && bin/build-offline                      # public/ and head.html, which the image takes from here
-docker build --platform linux/amd64 -t moon-river .
+docker build --platform linux/amd64 --build-arg BUILD=$(git describe --always --dirty) -t moon-river .
 test/image.sh moon-river                                      # with an event that's made up, or a DATABASE where showcase isn't
 ```
 
-`.dockerignore` lists what may go in, and leaves out everything else, so that no event gets into an image. `test/image.sh` looks for some too.
+`BUILD` is for the log, and `fly deploy` takes the same `--build-arg`. `.dockerignore` lists what may go in, and leaves out everything else, so that no event gets into an image. `test/image.sh` looks for some too.
 
 `fly.toml` is for a trial of every event, apart from showcase: one machine that stays on, without a volume. Events are fetched from showcase's bucket when they're first asked for.
 **What's changed there is lost when the machine restarts, or is deployed to again**, and a banner on every page says so. It needs these secrets, with a key that can only read:
