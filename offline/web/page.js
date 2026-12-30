@@ -36,7 +36,8 @@ const sure = async () => {
     const there = await navigator.serviceWorker.getRegistration(scope);
     if (location.pathname.endsWith('/stop')) {
       const s = there?.active && await tell('stop', there.active);
-      says.textContent = !s || s.stopped ? 'This browser no longer scores without a network.' : `Not stopped: ${things(s.unsent)} still to be sent.`;
+      const why = s?.unsent ? `${things(s.unsent)} still to be sent` : s?.signIn ? 'sign in first' : s?.refused || "the server can't be reached";
+      says.textContent = !s || s.stopped ? 'This browser no longer scores without a network.' : `Not stopped: ${why}.`;
       on.dataset.state = !s || s.stopped ? 'stopped' : 'kept';
       return;
     }

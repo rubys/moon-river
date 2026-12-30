@@ -150,6 +150,12 @@ await p.waitForSelector("[data-state=stopped]").catch(async e => { console.log("
 await open_("heat/9001"); is("stopped: pages are the server's again", await p.locator("#offline-status").count(), 0);
 is("with everything there", await shown(), "32F-");
 is("its setup is fetched once", setups, 1);
+// It can be set up again. A page that loads in full asks to stop twice, and the second may come when it's done.
+await p.goto(`${url}/offline/${JUDGE}/sign-in`); await p.waitForURL(/heatlist$/); await open_("heat/9001"); is("set up again", await shown(), "32F-");
+await mark(2, "3"); await sync(); const kept = marks();
+is("asked to stop once it has stopped, it has", JSON.stringify([await ask("stop"), await ask("stop"), await p.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))]), '[{"stopped":true},{"stopped":true},0]');
+await sync(); is("and nothing's left behind, whatever else it's asked", await p.evaluate(async () => [...(await indexedDB.databases()).map(d => d.name), ...await caches.keys()].filter(n => n.startsWith("moon-river")).join()), "");
+await open_("heat/9001"); is("and the scores are the server's", await shown() === kept, true);
 is("the pages don't go on logging errors", logged < 60, true); console.log(`     ${logged} logged`);
 is("no errors", errors.join("; "), "");
 await c.close(); await down(); proxy.close(); for (const s of open) s.destroy();

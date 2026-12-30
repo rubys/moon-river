@@ -125,8 +125,10 @@ const upload = async () => {
   }
 };
 let uploading;
+// Once it has stopped, pages that are still open may go on asking. There's nothing here for them any more.
+let stopping, stopped = false;
 // Without a network it all stays for next time.
-const sync = () => uploading ??= upload().then(
+const sync = async () => stopped ? undefined : uploading ??= upload().then(
   () => { at = Date.now(); Object.assign(state, { online: true, refused: '', signIn: false }); },
   e => {
     // A failed or abandoned fetch, or a proxy with nothing behind it.
@@ -169,7 +171,7 @@ const answer = async (request, url) => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url), { method } = e.request;
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || stopped) return;
   const mine = url.pathname.startsWith(scope) && JUDGING[method]?.test(url.pathname.slice(scope.length));
   if (!mine) {
     // The pages post their errors to be logged. Without a network that fails, which is an error, which
@@ -190,20 +192,24 @@ self.addEventListener('fetch', e => {
 });
 
 const said = {
-  state: async () => { await inTurn(boot).then(() => { state.unsent = app.unsent(); }); return state; },
+  state: async () => { if (!stopped) await inTurn(boot).then(() => { state.unsent = app.unsent(); }); return state; },
   sync: async () => { await sync(); return state; },
-  // Leaves nothing behind, unless there's something the server doesn't have.
-  stop: async () => {
+  // Leaves nothing behind, unless there's something the server doesn't have. A page may ask twice: it's done once.
+  stop: () => stopping ??= (async () => {
     await sync();
     if (state.unsent || !state.online || state.signIn || state.refused) return state;
     await inTurn(async () => {
+      // Something may have been entered since.
+      await boot();
+      if (state.unsent = app.unsent()) return;
+      stopped = true;
       (await open()).close();
       await new Promise((ok, no) => { const r = indexedDB.deleteDatabase(CACHE); r.onsuccess = ok; r.onerror = () => no(r.error); });
       await caches.delete(CACHE);
       await self.registration.unregister();
     });
-    return { stopped: true };
-  },
+    return stopped ? { stopped } : state;
+  })().finally(() => { if (!stopped) stopping = undefined; }),
 };
 self.addEventListener('message', e => {
   const act = said[e.data];
