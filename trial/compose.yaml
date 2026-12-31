@@ -26,6 +26,7 @@ services:
     networks: [inside]
     depends_on: { s3: { condition: service_healthy } }
     restart: unless-stopped
+    healthcheck: { test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/3000"], interval: 5s, timeout: 3s, retries: 6 }
     # Told to stop, it sends what it has first.
     stop_grace_period: 30s
 networks:

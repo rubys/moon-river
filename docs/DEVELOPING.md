@@ -107,13 +107,13 @@ test/image.sh moon-river                                      # with an event th
 
 ### A trial that's all on one machine
 
-`trial/` is for a machine with Docker and nothing to lose: Moon River and storage of its own (Versity's S3 gateway, which keeps each copy as a file under `s3/`), so that nothing there can reach a real event. In its folder on that machine:
+`trial/` is for a machine with Docker and nothing to lose: Moon River and storage of its own (Versity's S3 gateway, which keeps each copy as a file under `s3/`), so that nothing there can reach a real event. The rest is run in `/srv/trial` on that machine:
 
 | | |
 |---|---|
 | `./setup` | makes the storage, a key for it that's nowhere else, and an empty bucket |
-| `docker compose up -d` | runs both. The image `moon-river` is built from here: `DOCKER_HOST=ssh://root@MACHINE docker build --build-arg BUILD=$(git describe --always --dirty) -t moon-river .` |
-| `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read |
+| `trial/deploy root@MACHINE` | from here: sends what's committed, builds the image there, does `setup`, and starts Moon River if there are events |
+| `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 
 Docker has to be set to publish ports on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. So it's looked at through a tunnel, `ssh -L 3000:127.0.0.1:3000 root@MACHINE`.
 **Songs don't play there yet**: a browser is sent to the storage for them, and it can't reach that.
