@@ -536,3 +536,12 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - Hosts dealt with one event at a time, so one that had to wait held up the others. It's eight now.
 - What takes the time there is the disk: 4.3 ms to be sure of one write, and storage, hosts and the admin's machine share it. With the programs' folders in memory all 274 took 4.6 seconds and not 21.
 - The first three tries at "killed in the middle" killed it when nearly all was done. It said so only because it printed how many were left.
+
+## The log, kept (December 2026)
+
+- **An event was made again exactly from its last copy and the log.** On the trial's machine, with a copy of a real event, 3,000 scores were sent in 20 seconds and all were in the log. Its host was then killed and its disk taken away, with 500 more scores that no copy had. `bin/rebuild` asked for them again, and no row differed from what had been on that disk, but for the times.
+- **How much that adds depends on when the log is sent.** There it was every 5 seconds, and copies every 5 minutes. If both are sent every 5 minutes, the log has little that the last copy hasn't when a disk is lost. It does if only the copy failed, or to see who did what.
+- Showcase's log lost most of a few thousand lines that came at once. These go to the disk before anything else, and 3,000 requests from 40 clients at once were all there.
+- What was sent had to have a place in order. Two requests in the same millisecond, or a copy that's made between two, can't be told apart by the time.
+- Of 23 faults, 7 weren't caught at first. Four were on Cloudflare, where what went wrong in the stand-in always happened to the event's copy, which goes first, and never to the log. One seemed uncaught and was: the test ended because a line was cut in half, and never said FAIL.
+- A line that says that lines can't be written is one more that can't be. It's told once, and only where it's printed.
