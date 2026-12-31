@@ -1,0 +1,11 @@
+#!/bin/bash
+# Makes the key that a machine elsewhere asks the admin's machine with, out of ADMIN_KEY: only for what that one asks.
+#   bin/key host NAME      for a host: what's new, and reports of its own
+#   bin/key front          for the front (front/): where events are
+# The same each time. It's written on standard output, so send it on to where it's needed and not to the screen.
+set -euo pipefail
+: "${ADMIN_KEY:?is not set}"
+case "${1:-} ${2:-}" in "front "|"host "[a-z0-9]*) ;; *) echo "usage: bin/key host NAME|front" >&2; exit 2;; esac
+# (By way of Python's environment, as what's among the arguments can be seen by anyone on the machine.)
+[ ! -t 1 ] || { echo "it isn't shown on a screen: send it to a file or a program" >&2; exit 1; }
+WHAT="$*" python3 -c 'import hmac, os; print(hmac.new(os.environ["ADMIN_KEY"].encode(), os.environ["WHAT"].encode(), "sha256").hexdigest())'

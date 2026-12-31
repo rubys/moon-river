@@ -1,0 +1,93 @@
+// The front: the one address that people know, wherever an event is. It asks the admin's machine who has which event
+// (server/decide.mbt, /where), and passes each request on to that host. docs/DEVELOPING.md, "The front".
+//
+// What it knows may be old, and that does no harm: a host that hasn't got the event says so, having done nothing with the
+// request. Then it's asked again where the event is, and the request goes there. So someone who asks while an event is
+// being moved only waits. If the admin's machine can't be reached it goes on with what it was last told.
+const NOT_HERE = 'x-event-not-here', FRESH = 30_000, PATIENCE = 15_000, MOST = 8 << 20;
+let known = null; // { version, hosts, events, at }: in this copy of the Worker, of which there are many.
+
+const page = (status, title, text, more = {}) => new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width">${more['Retry-After'] ? `<meta http-equiv="refresh" content="${more['Retry-After']}">` : ''}<title>${title}</title><p>${text}`, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...more } });
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+/** Asks the admin's machine for what's new. What it said last is also kept for copies of this that start while it's away. */
+async function ask(env, ctx) {
+  try {
+    const r = await fetch(`${env.ADMIN_URL}/where?after=${known?.version ?? -1}`, { headers: { Authorization: `Bearer ${env.FRONT_KEY}` }, redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    if (r.status !== 200) throw new Error(`it answered ${r.status}`);
+    const said = await r.json(), before = known;
+    if (said.events) {
+      known = { ...said, at: Date.now() };
+      if (said.version !== before?.version) ctx.waitUntil(env.KEPT.put('where', JSON.stringify(said)).catch(e => console.log(`not kept: ${e.message}`)));
+    } else if (known) known = { ...known, at: Date.now() };
+    return true;
+  } catch (e) {
+    console.log(`the admin's machine can't be asked: ${e.message}`);
+    if (!known) { const kept = await env.KEPT.get('where', 'json').catch(() => null); if (kept) known = { ...kept, at: 0 }; }
+    // Not again by the next request, if this one waited for nothing.
+    if (known) known = { ...known, at: Date.now() - FRESH + 5000 };
+    return false;
+  }
+}
+
+/** Whose event an address is of, as server/events.mbt has it (path_of). */
+function owner(path) {
+  const parts = path.split('/').slice(1);
+  for (const n of [2, 3]) { const at = parts.slice(0, n).join('/'); if (parts.length >= n && Object.hasOwn(known.events, at)) return known.events[at]; }
+}
+
+function headers(request, url) {
+  const to = new Headers(request.headers);
+  // Only this says who's asking and for what, not who's asking.
+  for (const name of [...to.keys()]) if (/^(x-forwarded-|x-real-ip$|forwarded$|fly-)/.test(name)) to.delete(name);
+  to.set('X-Forwarded-For', request.headers.get('cf-connecting-ip') ?? '');
+  to.set('X-Forwarded-Host', url.host); to.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
+  return to;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url), look = request.method === 'GET' || request.method === 'HEAD';
+    if (url.pathname === '/health') { const now = await ask(env, ctx); return Response.json({ ok: now, version: known?.version ?? null }, { status: now ? 200 : 503 }); }
+    if (!known) await ask(env, ctx); else if (Date.now() - known.at > FRESH) ctx.waitUntil(ask(env, ctx));
+    if (!known) return page(503, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
+    const sent = headers(request, url), end = Date.now() + PATIENCE;
+    // What's sent is kept until it's been taken, to be able to send it again. A large file isn't, and can only be sent once.
+    const size = +(request.headers.get('content-length') ?? NaN), again = look || size <= MOST, body = look ? undefined : again ? await request.arrayBuffer() : request.body;
+    const send = host => fetch(known.hosts[host].replace(/\/$/, '') + url.pathname + url.search, { method: request.method, headers: sent, body, redirect: 'manual' });
+    const hosts = Object.keys(known.hosts).filter(h => known.hosts[h]);
+    if (!owner(url.pathname)) {
+      // The pages about all events, the demo, and what pages are made with: the same everywhere, but that one may be down or,
+      // while they're being updated, not have the file.
+      let last;
+      for (const host of hosts) {
+        try { last = await send(host); } catch (e) { console.log(`${host}: ${e.message}`); last = null; }
+        if (!look || (last && last.status < 500 && last.status !== 404)) break;
+      }
+      return last ?? page(502, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
+    }
+    let wait = 50, failed = 0;
+    for (;;) {
+      const host = owner(url.pathname); let answer, why;
+      if (host && known.hosts[host]) {
+        try { answer = await send(host); } catch (e) { why = e.message; }
+        // (Cloudflare's own way of saying that it couldn't reach it, or lost it.)
+        if (answer?.status >= 520 && answer.status <= 530) { why = `${answer.status}`; answer = null; }
+        if (answer && !answer.headers.has(NOT_HERE)) return answer;
+        if (!answer) {
+          console.log(`${host}: ${why}`); failed++;
+          // It may have been taken, and only the answer lost: sending it twice could enter it twice.
+          if (!look) { await ask(env, ctx); return page(502, 'It may not be saved', "The answer to what you sent didn't come, so it <b>may not have been saved</b>. Go back, reload the page, and look."); }
+        }
+      }
+      if (answer && !again) return answer;
+      if (Date.now() + wait > end || failed > 2) {
+        await ask(env, ctx);
+        return look ? page(503, 'Just a moment', "This event can't be reached now. The page comes back by itself.", { 'Retry-After': '3' })
+          : page(503, 'Not saved', "This event can't be reached now, so what you sent was <b>not saved</b>. Go back in a few seconds, and send it again.");
+      }
+      await answer?.body?.cancel();
+      if (!await ask(env, ctx) || owner(url.pathname) === host) { await sleep(wait); wait = Math.min(wait * 2, 500); }
+    }
+  },
+};

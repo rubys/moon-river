@@ -47,6 +47,7 @@ check offline node test/offline.mjs "$couples" &
   check sockets node test/sockets.mjs "$couples"
   check many node test/many.mjs "$couples"
   check browser-moves node test/moves.mjs "$couples"
+  check browser-front node test/front.mjs "$couples"
   check browser-logs node test/logs.mjs "$couples"
   check browser-index node test/index.mjs "$couples"
   check browser-settings node test/settings.mjs "$couples"

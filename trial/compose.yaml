@@ -1,5 +1,5 @@
 # A trial of Moon River on a machine of its own, with its own storage. See docs/DEVELOPING.md, "A trial that's all on one machine".
-# Nothing here is open to the world: Docker is set to publish ports on 127.0.0.1 only.
+# Only `proxy` is open to the world, over HTTPS: Docker is set to publish other ports on 127.0.0.1 only. Its names end in DOMAIN (.env).
 name: trial
 # Two hosts, a and b, as if on two machines: each has a folder of its own. And the admin's
 # machine, which says who has which event: ./hosts at first, and then whoever moves one (./move).
@@ -26,6 +26,13 @@ services:
     environment: { <<: *environment }
     volumes: [./volumes/admin:/volume]
     ports: ["127.0.0.1:3003:3000"]
+  # Gets certificates for the names that ./open gives it, and passes what's asked for on.
+  proxy:
+    image: basecamp/kamal-proxy@sha256:c148dadc4ff3dd24059421f0daa437c0aa2c963a3c532d205f989714cc4ee881
+    volumes: [./volumes/proxy:/home/kamal-proxy/.config/kamal-proxy]
+    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443", "[::]:80:80", "[::]:443:443"]
+    networks: [inside]
+    restart: unless-stopped
   # Fetches the logs that the others put in the storage, and keeps them: ./logs says how to look through them.
   logs:
     image: python:3.14-alpine
@@ -40,7 +47,8 @@ services:
   s3:
     image: versity/versitygw:v1.12.0
     # --fsync: what it says it has is on the disk, also if the power goes.
-    command: --port :7070 --health /health --quiet --access-log /dev/null posix --fsync /data
+    # A bucket has a name of its own for those who ask from elsewhere.
+    command: --port :7070 --virtual-domain s3.${DOMAIN:?} --health /health --quiet --access-log /dev/null posix --fsync /data
     env_file: s3.env          # ROOT_ACCESS_KEY and ROOT_SECRET_KEY
     volumes: [./s3:/data]
     # Moon River asks a server that goes by a number for /BUCKET/KEY, and one with a name for BUCKET.NAME.

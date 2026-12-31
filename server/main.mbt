@@ -737,9 +737,11 @@ async fn main {
           events.path_of(path) is Some(at) &&
           !events.is_here(at) {
           asked.sent(503, 0)
-          conn
-          ..send_response(503, "", extra_headers={ "Retry-After": "2" })
-          .end_response()
+          let why : Map[@http.CaseInsensitiveString, String] = {
+            "Retry-After": "2",
+          }
+          why[NOT_HERE] = "1"
+          conn..send_response(503, "", extra_headers=why).end_response()
           return
         }
         match sites {

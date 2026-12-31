@@ -86,7 +86,7 @@ pub fn hmac(key : Bytes, text : Bytes) -> Bytes {
 }
 
 ///|
-fn hex(data : Bytes) -> String {
+pub fn hex(data : Bytes) -> String {
   let out = StringBuilder()
   for b in data {
     let digit = (n : Int32) => {

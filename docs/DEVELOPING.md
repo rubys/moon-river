@@ -113,13 +113,14 @@ test/image.sh moon-river                                      # with an event th
 |---|---|
 | `./setup` | makes the storage, a key for it that's nowhere else, and an empty bucket |
 | `trial/deploy root@MACHINE` | from here: sends what's committed, builds the image there, does `setup`, and starts both hosts if there are events |
-| `./hosts` | adds the two hosts to the index in the trial's own storage, and gives each every other event. The other scripts do this too |
+| `./hosts` | adds the hosts to the index in the trial's own storage, and gives `a` and `b` every other event. The other scripts do this too |
+| `./open` | has `proxy` answer for each part over HTTPS, by a name in DNS: the admin's machine at `MACHINE`, `a.MACHINE`, `b.MACHINE`, and the storage at `showcase.s3.MACHINE`. `trial/deploy` does this too |
 | `./logs find 2027/boston` | looks through the logs of all of them, which `logs` collects each minute (`bin/logs`) |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 
 `trial/move root@MACHINE 2027/boston b`, from here, moves an event there (see "Moving events").
 
-Docker has to be set to publish ports on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. So it's looked at through a tunnel, `ssh -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@MACHINE`: `a` is at 3001 and `b` at 3002. Each sends whoever asks for one of the other's events there.
+Only `proxy` (`kamal-proxy`) is open to the world, on ports 80 and 443, which the firewall has to let in. Docker has to be set to publish others on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. The hosts can also be looked at through a tunnel, `ssh -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@MACHINE`: `a` is at 3001 and `b` at 3002. Each sends whoever asks for one of the other's events there.
 **Songs don't play there yet**: a browser is sent to the storage for them, and it can't reach that.
 
 ### Copies of events in the cloud
@@ -198,6 +199,20 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 Not built yet: moving to and from Cloudflare or showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
 
+### The front
+
+`front/` is a Worker on Cloudflare that has the one address people know, and passes each request on to the host that has the event. It asks the admin's machine who that is (`/where`), and goes on with what it was last told if that can't be reached.
+What it knows may be old. A host that hasn't got the event does nothing with the request and says so (`X-Event-Not-Here`), and then the front asks again and sends it to the right one. So while an event moves, people only wait.
+
+- A form whose answer is lost is never sent twice. The page says that it may not have been saved.
+- More than 8 MB isn't kept for a second try, so a large file sent during a move is refused, and says so.
+- Pages about all events, and the demo, come from the first host that answers.
+- Events that are showcase's aren't passed to showcase yet: a host shows them as a trial.
+
+**Keys for machines that are elsewhere** are made from `ADMIN_KEY` by `bin/key`: `bin/key host NAME` is a host's `ADMIN_KEY`, only for its own news and reports, and `bin/key front` is the front's `FRONT_KEY`, only for where events are.
+
+To deploy it: `wrangler deploy` in `front/`, and once `bin/key front | wrangler secret put FRONT_KEY` there. `front/wrangler.jsonc` says where the admin's machine is.
+
 ### On Cloudflare
 
 `bin/build-object` builds `object/worker.js`, and `object/assets`, which it's served with. `object/wrangler.jsonc` says how it's set up. There's a Worker in front, an object that knows which events are there and who may sign in to them, and an object for each event, with its database.
@@ -236,6 +251,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app on Cloudflare, in its runtime on this machine. Starting an event from another, documentation, downloading the database, printing and recordings aren't there, and the judges' offline download says 11 for Rails' 11.0. `bin/ci showcase` builds it and compares some areas |
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
+| `node test/front.mjs DATABASE` | the front, in Cloudflare's runtime, before hosts of its own: moves while it's used, hosts and an admin's machine that are gone, and what each key is for |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |
 | `node test/people.mjs DATABASE` | adding, editing, finding and removing someone in Chromium, and a judge's settings |

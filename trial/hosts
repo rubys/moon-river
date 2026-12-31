@@ -1,16 +1,24 @@
 #!/bin/bash
-# Run on the trial's machine: has the index in the trial's own storage say that there are two hosts, and which events each has: every other one.
-# The real index is never written. If this one has them already, with their addresses, nothing is done. Once the admin's machine has started, it's the one that says which host has an event.
+# Run on the trial's machine: has the index in the trial's own storage say that there are two hosts, where, and which events each has: every other one.
+# Fly.io and Cloudflare are two more, with none until one is moved there. The real index is never written. If this one has them all, with their addresses, nothing is done. Once the admin's machine has started, it's the one that says which host has an event.
 set -eu; cd "$(dirname "$0")"; umask 077
 . ./rclone.sh
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 rclone cat here:showcase/db/index.sqlite3 >"$d/index.sqlite3"
 sql() { sqlite3 -bail "$d/index.sqlite3" "$1"; }
-if [ "$(sql "SELECT count(*) FROM hosts WHERE key IN ('a', 'b') AND address <> ''")" = 0 ]; then
-  sql "BEGIN; DELETE FROM hosts WHERE key IN ('a', 'b'); INSERT INTO hosts (key, name, kind, app, address, created_at, updated_at) VALUES ('a', 'Trial a', 'server', 'moon-river', 'http://127.0.0.1:3001', datetime(), datetime()), ('b', 'Trial b', 'server', 'moon-river', 'http://127.0.0.1:3002', datetime(), datetime());
-    UPDATE showcases SET host_id = (SELECT id FROM hosts WHERE key = CASE (SELECT count(*) FROM showcases o WHERE o.id < showcases.id) % 2 WHEN 0 THEN 'a' ELSE 'b' END); COMMIT; PRAGMA wal_checkpoint(TRUNCATE)" >/dev/null
+. ./.env
+declare -A at=([a]=https://a.$DOMAIN [b]=https://b.$DOMAIN [fly]=https://moon-river.fly.dev); before=$(sql 'SELECT key, app, address, kind FROM hosts ORDER BY key')
+for h in a b fly; do
+  kind=server; [ $h != fly ] || kind=fly
+  sql "INSERT INTO hosts (key, name, kind, app, address, created_at, updated_at) SELECT '$h', 'Trial $h', '$kind', 'moon-river', '', datetime(), datetime() WHERE NOT EXISTS (SELECT 1 FROM hosts WHERE key = '$h' AND app = 'moon-river');
+    UPDATE hosts SET address = '${at[$h]}' WHERE key = '$h' AND app = 'moon-river'"
+done
+if [ "$(sql "SELECT count(*) FROM showcases JOIN hosts ON hosts.id = host_id WHERE hosts.app = 'moon-river'")" = 0 ] || [ "$(sql 'SELECT key, app, address, kind FROM hosts ORDER BY key')" != "$before" ]; then
+  sql "BEGIN; UPDATE showcases SET host_id = (SELECT id FROM hosts WHERE app = 'moon-river' AND key = CASE (SELECT count(*) FROM showcases o WHERE o.id < showcases.id) % 2 WHEN 0 THEN 'a' ELSE 'b' END); COMMIT; PRAGMA wal_checkpoint(TRUNCATE)" >/dev/null
   [ "$(sql 'PRAGMA integrity_check')" = ok ]
   STDIN=1 rclone rcat --streaming-upload-cutoff 200M here:showcase/db/index.sqlite3 <"$d/index.sqlite3"
   rclone cat here:showcase/db/index.sqlite3 | cmp - "$d/index.sqlite3"
+  # The admin's machine reads them when it starts.
+  docker compose stop admin 2>/dev/null
 fi
 sql "SELECT h.key || ' has ' || count(s.id) || ' events' FROM hosts h LEFT JOIN showcases s ON s.host_id = h.id WHERE h.app = 'moon-river' GROUP BY h.id"

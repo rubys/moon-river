@@ -1,7 +1,9 @@
 // `moon-river --admin`: the admin's machine, which decides which host has an event, and is asked by them (moves.mbt).
 // What can be decided, and what a host's report changes, moving/ says. This keeps it, and tells.
 //
-// Everything but /health needs ADMIN_KEY. bin/move is how a person asks for a move.
+// Everything but /health needs a key. ADMIN_KEY is for everything: bin/move is how a person asks for a move. Machines that
+// are elsewhere have keys that are made from it (bin/key), each only for what that one asks: a host for its own news and
+// reports, and the front (front/) for where events are.
 
 ///|
 priv struct Decider {
@@ -11,6 +13,8 @@ priv struct Decider {
   /// The hosts there are, and their addresses.
   hosts : Map[String, String]
   said : Map[String, @moving.Said]
+  /// Where each event is in addresses, by its name: 2027/boston.
+  paths : Map[String, String]
   mut version : Int32
   /// Since when each event that's being moved is.
   began : Map[String, Int64]
@@ -75,6 +79,7 @@ async fn Decider::new(volume : String) -> Decider {
     cloud,
     hosts,
     said: Map([]),
+    paths: Map([]),
     version: db
     .count("SELECT coalesce(max(version), 0) FROM decisions", [])
     .to_int(),
@@ -104,6 +109,7 @@ async fn Decider::new(volume : String) -> Decider {
   db.transaction(() => {
     for event in @app.events_in(index) {
       let name = event.path.replace_all(old="/", new="-")
+      decider.paths[name] = event.path
       if !decider.said.contains(name) {
         decider.version += 1
         decider.keep(
@@ -388,6 +394,56 @@ fn same(a : String, b : String) -> Bool {
 }
 
 ///|
+/// Who asks, by the key they have.
+priv enum Asker {
+  Anything
+  Host(String)
+  Front
+}
+
+///|
+/// What bin/key makes for a host or, for `front`, the front.
+fn Decider::key_of(self : Decider, what : String) -> String {
+  @cloud.hex(@cloud.hmac(@utf8.encode(self.key), @utf8.encode(what)))
+}
+
+///|
+fn Decider::asker(self : Decider, given : String) -> Asker? {
+  if same(given, "Bearer \{self.key}") {
+    return Some(Anything)
+  }
+  if same(given, "Bearer \{self.key_of("front")}") {
+    return Some(Front)
+  }
+  for host, _ in self.hosts {
+    if same(given, "Bearer \{self.key_of("host \{host}")}") {
+      return Some(Host(host))
+    }
+  }
+  None
+}
+
+///|
+/// Which host has each event, by its place in addresses, and where the hosts are. If nothing was decided after `after`, only that.
+fn Decider::where_they_are(self : Decider, after : Int32) -> Json {
+  let version = Json::number(self.version.to_double())
+  if self.version == after {
+    return { "version": version }
+  }
+  let events : Map[String, Json] = Map([])
+  for name, path in self.paths {
+    if self.said.get(name) is Some(said) && said.owner != "" {
+      events[path] = Json::string(said.owner)
+    }
+  }
+  {
+    "version": version,
+    "hosts": ToJson::to_json(self.hosts),
+    "events": Json::object(events),
+  }
+}
+
+///|
 async fn admin_main(address : @socket.Addr) -> Unit {
   guard env("RAILS_DB_VOLUME") is Some(volume) else {
     fail(
@@ -436,10 +492,8 @@ async fn admin_main(address : @socket.Addr) -> Unit {
         )
         return
       }
-      if !same(
-          request.headers.get("authorization").unwrap_or(""),
-          "Bearer \{decider.key}",
-        ) {
+      guard decider.asker(request.headers.get("authorization").unwrap_or(""))
+        is Some(asker) else {
         answer(401, { "error": "it needs the key" })
         return
       }
@@ -452,12 +506,26 @@ async fn admin_main(address : @socket.Addr) -> Unit {
         given.get(name).bind(@web.cast_int).unwrap_or(0).to_int()
       }
       let parts = path.split("/").map(part => part.to_owned()).collect()
+      let not_for_it = () => answer(403, { "error": "this key isn't for that" })
       match (request.meth, parts) {
+        (Get, ["", "where"]) => {
+          asked.quiet = true
+          if asker is Host(_) {
+            not_for_it()
+            return
+          }
+          answer(200, decider.where_they_are(number("after")))
+        }
+        _ if asker is Front => not_for_it()
         (Get, ["", "hosts"]) => {
           asked.quiet = true
           asked.waits = true
           asked.quiet = true
           let host = given.get("host").unwrap_or("")
+          if asker is Host(own) && own != host {
+            not_for_it()
+            return
+          }
           if !decider.hosts.contains(host) {
             answer(404, { "error": "there's no such host in the index" })
             return
@@ -487,6 +555,10 @@ async fn admin_main(address : @socket.Addr) -> Unit {
               return
             }
           }
+          if asker is Host(own) && own != report.host {
+            not_for_it()
+            return
+          }
           guard decider.said.get(report.name) is Some(said) else {
             answer(404, { "error": "there's no such event" })
             return
@@ -515,6 +587,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
             ),
           )
         }
+        _ if asker is Host(_) => not_for_it()
         (Get, ["", "events"]) => answer(200, decider.list(None))
         (Get, ["", "events", name]) =>
           answer(

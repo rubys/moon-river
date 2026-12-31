@@ -236,6 +236,10 @@ fn Events::shut(self : Events, path : String) -> Bool {
 }
 
 ///|
+/// What says that nothing was done with what was sent, as the event isn't here now. The front asks again elsewhere.
+const NOT_HERE = "X-Event-Not-Here"
+
+///|
 /// Tells whoever asked for an event that it's not here: where it is, if that's known. A form isn't sent on, as its page
 /// belongs to this address. The judges' app takes the answer for none, and keeps what it has.
 async fn elsewhere(
@@ -267,6 +271,7 @@ async fn elsewhere(
   }
   headers["Content-Type"] = "text/html; charset=utf-8"
   headers["Cache-Control"] = "no-store"
+  headers[NOT_HERE] = "1"
   asked.sent(status, text.length().to_int64())
   conn.send_response(status, "", extra_headers=headers)
   if !(request.meth is Head) {

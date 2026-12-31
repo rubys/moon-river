@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run on the trial's machine, in the folder with compose.yaml: makes the storage, its key and an empty bucket. Again does nothing.
 set -eu; cd "$(dirname "$0")"; umask 077
-mkdir -p s3 kept volumes/{a,b,admin}; chmod 700 kept; chown 1000:1000 volumes/{a,b,admin}; chmod 711 volumes
+mkdir -p s3 kept volumes/{a,b,admin,proxy}; chmod 700 kept; chown 1001:1001 volumes/proxy; chown 1000:1000 volumes/{a,b,admin}; chmod 711 volumes
 [ -f s3.env ] || {
   id=trial-$(openssl rand -hex 6); secret=$(openssl rand -hex 32)
   printf 'ROOT_ACCESS_KEY=%s\nROOT_SECRET_KEY=%s\n' "$id" "$secret" >s3.env

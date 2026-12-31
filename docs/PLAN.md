@@ -66,6 +66,8 @@ A first design, to be made better as better ways are found. It's for one failure
 
 It can be cancelled until step 4. If the old host can't be reached the move can be forced: step 2 is left out, and the new host takes the newest copy it finds. A copy that turns up later in a turn that's over is told of. While the old host hasn't heard, people who reach it can still change things there. Both are kept, and a person has to choose.
 
+**One address.** A Worker (`front/`) passes each request to the host that has the event. Hosts say when they haven't got it, so what the Worker knows needn't be new.
+
 Every decision has a number, so that what's late or was meant for an earlier move is left alone.
 
 ## Undecided
