@@ -524,3 +524,4 @@ What the model says is written once, in `moving/`, and the admin's machine and t
 - Between real programs, two things were wrong that the rules can't see. An event that nobody had asked for was never closed, as its host had nothing to close, so it couldn't be moved. And a form that was still arriving when its event was to be moved got an error, though the move waited for it.
 - 19 faults were put in, one at a time. Four weren't caught at first: that hole, writing over what a host still had from an earlier turn, an old answer that comes after a newer one, and changes that were left on a host when its event was taken by force. Each has a test now.
 - **A fault can also seem to be caught.** Some runs failed because a port was in use, and counted as if they'd found it. Read why a test failed, not only that it did.
+- All 91 checks passed, and then the image couldn't be built: `moving/` wasn't among the folders that are let into it. `bin/ci alone` looks for that now.

@@ -16,9 +16,12 @@ check() {
 }
 # (app/views_gen.mbt is written by bin/templates, as it comes.)
 formatted() { bin/moon fmt --check 2>&1 | grep -- '--no-index' | grep -v views_gen.mbt >"$logs/unformatted"; cat "$logs/unformatted"; [ ! -s "$logs/unformatted" ]; }
+# Every package is let into the image (.dockerignore), or it can't be built.
+packaged() { local missing=0; for d in $(git ls-files '*moon.pkg' | cut -d/ -f1 | sort -u); do grep -qx "!$d" .dockerignore || { echo "$d isn't in .dockerignore"; missing=1; }; done; return $missing; }
 case $1 in
 alone)
   check formatting formatted
+  check packaged packaged
   check native bin/moon test --target native --release
   check javascript env NODE_OPTIONS="--import $PWD/offline/web/preload.mjs" bin/moon test --target js --release offline
   check from-log ruby test/from-log.rb
