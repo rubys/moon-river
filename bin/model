@@ -1,0 +1,13 @@
+#!/bin/bash
+# Looks at everything that can happen in a model in models/, up to the limits it's given: `bin/model [CHANGES DECISIONS LOSSES WAITING]`.
+# Needs Java. See docs/DEVELOPING.md, Models.
+root=$(cd "$(dirname "$0")/.." && pwd)
+quint=$root/test/node_modules/.bin/quint
+set -- "${1:-2}" "${2:-4}" "${3:-1}" "${4:-1}" "${@:5}"
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+sed "s/ CHANGES = .*/ CHANGES = $1/; s/ DECISIONS = .*/ DECISIONS = $2/; s/ LOSSES = .*/ LOSSES = $3/; s/ WAITING = .*/ WAITING = $4/" "${MODEL:-$root/models/moving.qnt}" >"$dir/moving.qnt"
+# (What compiles it is a server, and each run has its own.)
+port=$(node -e 'const s = require("net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
+cd "$dir" && "$quint" verify --backend tlc --server-endpoint "localhost:$port" --invariant "${RULE:-rules}" moving.qnt >out 2>&1; code=$?
+if [ $code = 0 ]; then echo "$* : $(grep 'distinct states found' out | tail -1)"; else cat out; fi
+exit $code

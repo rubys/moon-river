@@ -485,3 +485,13 @@ One day of a real event was sent again to both apps, from the copy of that morni
 - Making it again from the queries that Rails logs was tried first, and is worse: those are the lines that get lost. Requests write only a few each.
 - Showcase's own script for this, `bin/replay`, sets the last feedback button that was pressed, where the app turns each on or off. It wasn't the script's fault that nobody knew: nothing compared what it made with what had been there.
 - This app's log doesn't say what was sent, so none of this can be done for it yet.
+
+## A model of moving an event (December 2026)
+
+`models/moving.qnt`, in Quint, before any of the code. TLC looks at every order in which things can happen, up to a few changes, decisions, lost disks and messages on their way.
+
+- **It found a hole in a design that had been talked through and looked right.** After a forced move the new host says that it's ready from one copy, loses its disk, and loads again from an older one, as a listing can be out of date. The first message then arrives, and it's told to go on. A saved change is missing, and nobody is told. So the answer names the copy, and the host only opens with that one.
+- **Trying things at random said nothing was wrong, and meant little**: in 50,000 runs, not one planned move with something in it was completed. Ask what was seen to happen as well as what wasn't.
+- Each safeguard was taken away in turn, and a rule was then broken each time. One first seemed not to be needed: the limits were too low for what it guards against.
+- What's built already, where a copy replaces the last one if nobody else has changed that, isn't enough for moving. A host that was cut off can come back and send before the new one has, and then it's the new one that's refused.
+- The model isn't the code. It leaves out showcase, the admin's machine being lost, and people finding their way to the right host.

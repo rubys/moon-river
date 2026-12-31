@@ -8,7 +8,8 @@
 
 6. **The index**: locations, users, events and hosts. It includes moving events between hosts, and every host knowing where each event is.
    - Sending events home, from a server and from Cloudflare: built, and tried only with events and a cloud that are made up. Next it's tried with the real cloud, as far as the admin's machine and back, with an event that doesn't matter.
-   - Then a model in Quint of moving an event, with the two rules below: nothing saved may be lost, and no event may be open for changes in two places. The admin's machine can change a copy too, and showcase's sync replaces what's in the cloud without looking.
+   - A model in Quint of moving an event between hosts that run this app: done, in `models/moving.qnt`. showcase isn't in it yet: its sync replaces what's in the cloud without looking.
+   - Then copies, health and moving as in "Where an event is, and moving it", below, in place of the part of what's built that replaces one copy with another.
    - Then what moving needs in the schema and at showcase, in both apps.
    - Then the admin's pages, designed again and not copied. The first is the calendar: how many events there were last weekend, how many there are next weekend, and which aren't home yet. Then events, hosts, studios and people. An event can be put on any host, with either app. What's still as in showcase is compared with it. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
    - Also what's left of an event: some JSON pages, emailing invoices, waking the print server.
@@ -19,7 +20,7 @@
    | Placements, rankings, money totals | `moon prove` where practical, properties for the rest. Rules 5 to 8 are proved; 9 to 11 aren't |
    | Scheduling, table seating | properties |
    | Offline scoring | properties, and a Quint model |
-   | Moving events between hosts | a Quint model, before the code |
+   | Moving events between hosts | a Quint model (done, `bin/model`), before the code |
    | Forms, access rules, database changes | unit tests |
    | Pages | a few browser tests of the main tasks |
 
@@ -34,7 +35,7 @@
 - **An event isn't moved to a host until that host has been seen to send events home**, to the admin's machine, at the latest once the event has been quiet for a while.
 - **No event is moved, and nothing large is changed, while it's under way.**
 - What a new admin needs in the schema or in how showcase works goes into both apps until showcase is retired. Everything else is only done here.
-- An event can be made again from a copy and what was sent since. So this app is to keep, beside each event and not in the log, every change that was asked for, with what it was given that can't be worked out again (new rows' numbers, how judges were dealt), and send that home with the event. This comes before a real event.
+- An event is recovered from a copy that's a few minutes old, not from a log or a journal of what was asked for. Those were for when copies were made once a day. See the next part.
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. There's a Dockerfile. Kamal also needs a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.
@@ -43,8 +44,32 @@
 - Live updates come from Moon River itself. The way to have Navigator send them stays until showcase goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
 - SQLite is the only database, until there's a clear need for another.
 
+## Where an event is, and moving it
+
+A first design, to be made better as better ways are found. It's for one failure at a time.
+
+**Copies.** A host puts a copy of an event that has changed in the cloud, at most five minutes after the first change that isn't there yet, and when it's told to stop. Each is a new object, and none ever replaces another. Losing a host loses at most what wasn't sent, and going back to before a mistake is choosing an older copy.
+
+**Health.** A host says how many events have changes that should have been sent, and for how long. All of Cloudflare is one host: events there that have something unsent are in one short list, so that the others needn't be woken. An event that's idle, however long, isn't waited for. The admin's machine asks every few minutes, and tells someone if a host is in trouble or doesn't answer.
+
+**The admin's machine** decides which host has an event, and tells whoever asks, over HTTPS. It also fetches the copies, keeps them for longer, and removes old ones from the cloud, which hosts never do. It's the only one that writes what showcase reads for an event that's here (`db/`). While it can't be reached nothing is moved, and hosts go on with what they were last told.
+
+**Turns.** Each time an event goes to another host it has a new turn, with a number, and a folder in the cloud for that turn. So a host that was cut off and comes back can't put its copy in the way of anyone's. The event is the newest copy of its turn or, before there's one, the copy that the turn started from.
+
+**Moving:**
+
+1. The admin's machine says that the event is being moved, where to, and the new turn.
+2. The old host takes no more changes, sends what's left, and says which copy is the last.
+3. The new host loads exactly that copy, and says that it's ready, with which.
+4. The admin's machine says that it's the new host's, *from that copy*. Only then does the new host take changes, and only if that's the copy it has. The old host sends people there.
+
+It can be cancelled until step 4. If the old host can't be reached the move can be forced: step 2 is left out, and the new host takes the newest copy it finds. A copy that turns up later in a turn that's over is told of. While the old host hasn't heard, people who reach it can still change things there. Both are kept, and a person has to choose.
+
+Every decision has a number, so that what's late or was meant for an earlier move is left alone.
+
 ## Undecided
 
+- How the person is told: on the phone, by Sentry or by email.
 - Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is the second, to be tried with a real event that's over. The idea is that an event's object is only there while the event is: it's fetched from the cloud when it's first asked for, and saved there, checked and cleared once it's over. What people see before they sign in would be plain files.
 
 ## Risks
