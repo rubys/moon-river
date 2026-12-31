@@ -276,52 +276,97 @@ async fn elsewhere(
 }
 
 ///|
-/// Does what's to be done about events that are being moved, for as long as this runs.
+/// How many events are dealt with at the same time. Most of it is waiting for the cloud, and whoever uses an event that's
+/// to be moved waits for its turn.
+const AT_ONCE = 8
+
+///|
+/// How it went when an event was last looked at, after this decision about it: when it's looked at again, if it is before
+/// there's a new one, and how often it has failed.
+priv struct Look {
+  version : Int32
+  again : Int64?
+  failures : Int32
+}
+
+///|
+/// Does what's to be done about events that are being moved, for as long as this runs. None waits for another.
 async fn Events::settle_all(self : Events, home : Home, live : Live?) -> Unit {
   let paths : Map[String, String] = Map([])
   for path, event in self.listed {
     paths[event.name] = path
   }
-  // When each is to be looked at again, how often it has failed, and what was last reported of it.
-  let later : Map[String, Int64] = Map([])
-  let failures : Map[String, Int32] = Map([])
-  for ;; {
-    let mut soonest = @async.now() + PATIENCE
-    for name in home.said.keys().collect() {
+  let looks : Map[String, Look] = Map([])
+  let running : Map[String, Unit] = Map([])
+  let places = @semaphore.Semaphore(AT_ONCE)
+  // Nothing was heard for a while, so it's all looked at again, to be sure.
+  let mut all = true
+  @async.with_task_group(group => {
+    for ;; {
       let now = @async.now()
-      let wait = match later.get(name) {
-        Some(at) if at > now && failures.contains(name) => Some(at - now)
-        _ =>
-          self.settle(home, live, name, paths.get(name)) catch {
-            e if @async.is_being_cancelled() => raise e
-            e => {
-              let n = failures.get(name).unwrap_or(0) + 1
-              failures[name] = n
-              note("ERROR", "\{name} isn't moved yet, try \{n}: \{e}")
-              let wait = @cmp.minimum(
-                home.retry << @cmp.minimum(n - 1, 5),
-                10_000,
-              )
-              later[name] = now + wait
-              soonest = @cmp.minimum(soonest, now + wait)
+      let mut soonest = now + PATIENCE
+      for name, said in home.said {
+        if running.contains(name) ||
+          home.act(name) is (None | Some(Open | Wait | Elsewhere | Coming)) {
+          continue
+        }
+        let look = looks.get(name)
+        if look is Some({ version, again, .. }) && version == said.version {
+          match again {
+            Some(at) if at > now => {
+              soonest = @cmp.minimum(soonest, at)
               continue
             }
+            Some(_) => ()
+            None => if !all { continue }
           }
+        }
+        running[name] = ()
+        group.spawn_bg(() => {
+          places.acquire()
+          defer places.release()
+          // What it's told while this goes on is looked at after.
+          let version = match home.said.get(name) {
+            Some(said) => said.version
+            None => 0
+          }
+          let look : Look = try
+            self.settle(home, live, name, paths.get(name))
+          catch {
+            e if @async.is_being_cancelled() => raise e
+            e => {
+              let failures = match look {
+                Some(look) => look.failures + 1
+                None => 1
+              }
+              note("ERROR", "\{name} isn't moved yet, try \{failures}: \{e}")
+              let wait = @cmp.minimum(
+                home.retry << @cmp.minimum(failures - 1, 5),
+                10_000,
+              )
+              { version, again: Some(@async.now() + wait), failures, }
+            }
+          } noraise {
+            wait =>
+              {
+                version,
+                again: wait.map(wait => @async.now() + wait),
+                failures: 0,
+              }
+          }
+          looks[name] = look
+          running.remove(name)
+          home.stir.signal()
+        })
       }
-      if later.get(name) is Some(at) && at <= now {
-        failures.remove(name)
-        later.remove(name)
-      }
-      if wait is Some(wait) {
-        soonest = @cmp.minimum(soonest, now + wait)
+      all = false
+      let wait = @cmp.maximum(soonest - @async.now(), 1)
+      @async.with_timeout(wait.to_int(), () => home.stir.wait()) catch {
+        e if @async.is_being_cancelled() => raise e
+        _ => all = soonest == now + PATIENCE
       }
     }
-    let wait = @cmp.maximum(soonest - @async.now(), 1)
-    @async.with_timeout(wait.to_int(), () => home.stir.wait()) catch {
-      e if @async.is_being_cancelled() => raise e
-      _ => ()
-    }
-  }
+  })
 }
 
 ///|

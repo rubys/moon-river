@@ -6,6 +6,7 @@ import { differences } from "../object/event.mjs"; import { bucket } from "./buc
 const repo = new URL("..", import.meta.url).pathname, given = process.argv[2]; if (!given) { console.log("usage: node moves.mjs DATABASE"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-moves-"), servers = new Set(), KEY = "a key for the checks only"; let bad = 0, next = +(process.env.PORTS || 5600);
 process.on("exit", () => { servers.forEach(s => s.kill("SIGKILL")); if (process.env.KEEP) console.log(run); else rmSync(run, { recursive: true, force: true }); });
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
 setTimeout(() => { console.log("FAIL took more than 120 s"); process.exit(1); }, 120_000).unref();
 const is = (what, got, want) => { const ok = got === want; if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", what, "->", got, ok ? "" : `(wanted ${want})`); };
 const sql = (file, query) => execFileSync("sqlite3", ["-cmd", ".timeout 5000", file, query], { encoding: "utf8" }).trim();
@@ -71,7 +72,10 @@ const usual = async () => {
   const slow = connect(p.a.port, "127.0.0.1"); slow.write(`POST ${path(one)}/event/start_heat HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 7\r\n\r\nhea`); await sleep(100);
   const moving = p.move(one, "b"); await soon(async () => await p.owner(one) === "a to b"); await sleep(150); const waits = `${await p.owner(one)} ${await p.a.heat(one, 50)} ${(await p.a.look(one)).status} ${(await p.b.look(one)).status}`; const said = new Promise(done => slow.once("data", d => done(String(d).slice(9, 12)))); slow.write("t=21");
   is("while someone's change is on its way it waits, takes no others, and can be looked at", waits, "a to b 503 200 503"); is("and then that's in it", `${await said} ${await moving} ${p.here("b", one)}`, "204 0 2027-alpha: b has it 21"); slow.destroy();
-  is("the admin's machine is healthy", await p.admin.is("ok", "events", "moving", "late"), "200 true 3 0 0");
+  // The cloud doesn't answer for one of them.
+  await p.b.heat(one, 22); await p.b.heat(two, 23); p.cloud.faults = ["hang"]; await p.ask("POST", `/events/${one}/move?to=c`); await soon(() => !p.cloud.faults.length);
+  is("one that has to wait doesn't hold up another", `${await p.move(two, "c")} ${p.here("c", two)} ${await p.owner(one)}`, "0 2027-beta-spring: c has it 23 b to c");
+  is("the admin's machine is healthy", await p.admin.is("ok", "events", "moving", "late"), "200 true 3 1 0");
   await p.end();
 };
 const away = async () => {
