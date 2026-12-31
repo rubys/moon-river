@@ -525,3 +525,14 @@ What the model says is written once, in `moving/`, and the admin's machine and t
 - 19 faults were put in, one at a time. Four weren't caught at first: that hole, writing over what a host still had from an earlier turn, an old answer that comes after a newer one, and changes that were left on a host when its event was taken by force. Each has a test now.
 - **A fault can also seem to be caught.** Some runs failed because a port was in use, and counted as if they'd found it. Read why a test failed, not only that it did.
 - All 91 checks passed, and then the image couldn't be built: `moving/` wasn't among the folders that are let into it. `bin/ci alone` looks for that now.
+
+On the trial's machine, with copies of 274 real events and a bucket of their own. After every step each event had the last change that had been taken, was otherwise the same in every row, and was sound.
+
+- One event, the largest (2.8 MB), changed and moved 20 times: 218 ms in the middle, 257 at most, until the new host took a change.
+- **To empty a host, move its events one after another.** That took 26 seconds for all 274, and an event that was in use took no changes for 123 ms at most. Asked for all at once it took 18, and one took none for 13 seconds, as each is closed until its turn comes.
+- Hosts were killed in the middle, the one that events went to and the one they came from, and so was the admin's machine. Started again a second later, they finished.
+- A host was killed with changes to 10 events that it hadn't sent, and its events were taken by force. When it came back all 10 were told of, with what had been missing in them.
+- **The storage found what the stand-in couldn't.** If a name is taken it says so at once, and hangs up while a larger file is still being sent. The host saw only a broken connection, and tried the same name for ever, so an event whose host was killed at that moment was stuck. The stand-in read everything first. Now it hangs up as well, and the host looks whether the name's there.
+- Hosts dealt with one event at a time, so one that had to wait held up the others. It's eight now.
+- What takes the time there is the disk: 4.3 ms to be sure of one write, and storage, hosts and the admin's machine share it. With the programs' folders in memory all 274 took 4.6 seconds and not 21.
+- The first three tries at "killed in the middle" killed it when nearly all was done. It said so only because it printed how many were left.

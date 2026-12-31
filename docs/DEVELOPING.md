@@ -166,6 +166,8 @@ bin/move 2027/boston cancel       # while it isn't there yet
 bin/move 2027/boston frankfurt force    # its host is gone. What that hadn't sent is missing
 ```
 
+To empty a host, move its events one after another, as `bin/move` does: asked for all at once, each is closed until its turn comes.
+
 While it moves, an event can be looked at and not changed: whoever tries is told that nothing was saved, and the judges' app keeps what it has and sends it later. A host that can't reach the admin's machine goes on with what it was last told.
 **After `force`**, a host that wasn't really gone may still have taken changes. They're in a copy of its own, and once it's sent the admin's machine says so, in its log and at `/health`, until someone has looked (`bin/move EVENT seen`).
 
