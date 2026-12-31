@@ -103,6 +103,7 @@ test/image.sh moon-river                                      # with an event th
 
 `fly.toml` is for a host of the trial below, `fly`: one machine that stays on, with a disk that grows as showcase's does. Its storage and the admin's machine are the trial's. It needs these secrets:
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, from `./user fly` on the trial's machine, and `ADMIN_KEY`, from `bin/key host fly`.
+Every start fetches the index again, which says who may sign in. If that can't be fetched, the one on the disk has to do, and the log has an `ERROR`.
 **An event that's changed there without having been moved there is only a trial's copy**, lost when it's fetched again, and a banner on its pages says so. (Without `HOST` and the disk, any of this works with a key that can only read, and then that goes for every event.)
 
 The image starts as root to give Moon River its disk, which Fly.io makes root's, and goes on as `moon` (`bin/as-moon`).
@@ -121,6 +122,7 @@ The image starts as root to give Moon River its disk, which Fly.io makes root's,
 | `./logs find 2027/boston` | looks through the logs of all of them, which `logs` collects each minute (`bin/logs`) |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 
+`trial/invented root@MACHINE DATABASE`, from here, adds an event that's made up, `2027/invented`, and a user who can only sign in to that, for trying changes.
 `trial/move root@MACHINE 2027/boston b`, from here, moves an event there (see "Moving events").
 
 Only `proxy` (`kamal-proxy`) is open to the world, on ports 80 and 443, which the firewall has to let in. Docker has to be set to publish others on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. The hosts can also be looked at through a tunnel, `ssh -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@MACHINE`: `a` is at 3001 and `b` at 3002. Each sends whoever asks for one of the other's events there.

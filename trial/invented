@@ -1,0 +1,16 @@
+#!/bin/bash
+# From here to the trial's machine: `trial/invented root@MACHINE DATABASE` adds an event that's made up (bin/invent) to the trial's own storage, as 2027/invented on
+# host a, and a user, `invented`, who may only sign in to that, for trying changes. The password is in /srv/trial/invented.env there. Again does nothing.
+# (./refresh starts over without it.) Hosts elsewhere have to be started again to know of it.
+set -eu; machine=${1:?usage: trial/invented root@MACHINE DATABASE}; file=${2:?usage: trial/invented root@MACHINE DATABASE}
+[ "$(sqlite3 "$file" 'PRAGMA integrity_check')" = ok ]
+ssh "$machine" 'set -eu; umask 077; cd /srv/trial; . ./rclone.sh; d=$(mktemp -d); trap "rm -rf $d" EXIT; cat >$d/event.sqlite3
+  rclone cat here:showcase/db/index.sqlite3 >$d/index.sqlite3; sql() { sqlite3 -bail $d/index.sqlite3 "$1"; }
+  [ "$(sql "SELECT count(*) FROM locations WHERE key = \"invented\"")" = 0 ] || { echo "it is there already"; exit; }
+  STDIN=1 rclone rcat here:showcase/db/2027-invented.sqlite3 <$d/event.sqlite3
+  password=$(openssl rand -hex 16); printf "USERID=invented\nPASSWORD=%s\n" "$password" >invented.env; line=invented:$(printf %s "$password" | openssl passwd -apr1 -stdin)
+  sql "BEGIN; INSERT INTO users (userid, name1, email, password, sites, created_at, updated_at) VALUES ('\''invented'\'', '\''Made Up'\'', '\''invented@example.com'\'', '\''$line'\'', '\''Invented'\'', datetime(), datetime());
+    INSERT INTO locations (key, name, user_id, created_at, updated_at) SELECT '\''invented'\'', '\''Invented'\'', id, datetime(), datetime() FROM users WHERE userid = '\''invented'\'';
+    INSERT INTO showcases (year, key, name, location_id, \"order\", host_id, created_at, updated_at) SELECT 2027, '\''showcase'\'', '\''Showcase'\'', l.id, 9999, h.id, datetime(), datetime() FROM locations l, hosts h WHERE l.key = '\''invented'\'' AND h.key = '\''a'\'' AND h.app = '\''moon-river'\''; COMMIT; PRAGMA wal_checkpoint(TRUNCATE)" >/dev/null
+  [ "$(sql "PRAGMA integrity_check")" = ok ]; STDIN=1 rclone rcat --streaming-upload-cutoff 200M here:showcase/db/index.sqlite3 <$d/index.sqlite3
+  docker compose restart admin a b >/dev/null 2>&1; docker compose up -d --wait admin a b 2>&1 | tail -1' <"$file"

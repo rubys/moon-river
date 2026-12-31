@@ -38,9 +38,6 @@ async fn Decider::new(volume : String) -> Decider {
   }
   // The index as it is now. It's only read, for its events and hosts.
   @fs.mkdir(volume, recursive=true, allow_exist=true)
-  if @fs.exists("\{volume}/index.sqlite3") {
-    @fs.remove("\{volume}/index.sqlite3")
-  }
   Source::Cloud(signer(cloud)).fetch_index(volume)
   let index = open_database("\{volume}/index.sqlite3")
   defer index.sql.close()

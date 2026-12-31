@@ -152,10 +152,37 @@ async fn Source::fetch(self : Source, name : String, volume : String) -> Unit {
 }
 
 ///|
-/// Copies the index, from which everything else is known.
+/// Copies the index, from which everything else is known: at every start, as it says who may sign in. If the cloud can't be
+/// reached, the one that's here from before has to do.
 async fn Source::fetch_index(self : Source, volume : String) -> Unit {
   @fs.mkdir(volume, recursive=true, allow_exist=true)
-  self.fetch("index", volume)
+  let file = "\{volume}/index.sqlite3"
+  guard self is Cloud(_) && @fs.exists(file) else {
+    self.fetch("index", volume)
+    return
+  }
+  let new = "\{volume}/new"
+  @fs.mkdir(new, recursive=true, allow_exist=true)
+  if @fs.exists("\{new}/index.sqlite3") {
+    @fs.remove("\{new}/index.sqlite3")
+  }
+  self.fetch("index", new) catch {
+    e if @async.is_being_cancelled() => raise e
+    e => {
+      note(
+        "ERROR",
+        "the index can't be fetched, so this goes on with the one from before, and with who could sign in then: \{e}",
+      )
+      return
+    }
+  }
+  // What SQLite kept beside the old one isn't for the new one.
+  for beside in ["-wal", "-shm"] {
+    if @fs.exists("\{file}\{beside}") {
+      @fs.remove("\{file}\{beside}")
+    }
+  }
+  @fs.rename("\{new}/index.sqlite3", file, replace=true)
 }
 
 ///|

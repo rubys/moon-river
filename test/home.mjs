@@ -126,5 +126,14 @@ const chaos = async seed => {
   is(`${n - 100} changes, ${p.b.log.filter(l => /503|lost|dropped/.test(l)).length} faults, ${kills} ends and ${disks} disks lost: the last of each is there, none was replaced, and there's no doubt`, `${p.last(one)} ${p.last(two)} ${p.b.log.some(l => l.startsWith("REPLACED"))} ${await s.is("doubts")}`, `${last[one]} ${last[two]} false 200 0`);
   await s.stop("SIGTERM"); await p.b.close();
 };
-await Promise.all([trial(), usual(), wrong(), lost()]); await Promise.all([1, 2, 3, 4].map(chaos));
+// A disk that stays has the index from before.
+const index = async () => {
+  const p = await place("index"); let s = await p.start(); is("an event that isn't in the index yet", (await s.get("2029-alpha")).status, 404); await s.heat(one, 6); await s.stop("SIGTERM");
+  const newer = p.dir + "/newer.sqlite3"; copyFileSync(run + "/index.sqlite3", newer); sql(newer, "INSERT INTO showcases VALUES (5, 2029, 'showcase', 'Five', 1, 5, NULL, 1); DELETE FROM showcases WHERE id = 4");
+  const before = p.b.files.get("db/index.sqlite3").body; p.b.put("db/index.sqlite3", readFileSync(newer)); p.b.put("db/2029-alpha.sqlite3", readFileSync(event));
+  s = await p.start(); is("is there after the next start, one that's gone from it isn't, and what's here stays", `${(await s.get("2029-alpha")).status} ${(await s.get("2028-alpha")).status} ${p.here(one)}`, "200 404 6"); await s.stop("SIGTERM");
+  s = await p.start({ AWS_ENDPOINT_URL_S3: "http://127.0.0.1:9" }); is("if the cloud can't be reached it starts with the one it has, and says so", `${(await s.get("2029-alpha")).status} ${(await s.get(one)).status} ${/the index can't be fetched/.test(s.said)}`, "200 200 true"); await s.stop("SIGKILL");
+  p.b.put("db/index.sqlite3", Buffer.from("not a database")); s = await p.start(); is("so it does if what comes isn't one", (await s.get("2029-alpha")).status, 200); await s.stop("SIGTERM"); await p.b.close();
+};
+await Promise.all([index(), trial(), usual(), wrong(), lost()]); await Promise.all([1, 2, 3, 4].map(chaos));
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);
