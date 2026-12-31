@@ -150,13 +150,13 @@ Told to stop, it sends everything first, for up to 25 seconds, so Fly.io's `kill
 
 ### The log, kept
 
-A host that sends copies (above) also keeps its log: every line goes to its disk first, in `RAILS_DB_VOLUME/logs`, and to the cloud every five minutes and when it's told to stop, as `logs/iad/2027-01-30/153000123-KEY.jsonl.gz`. A file that's begun gets a name that nobody else has, and none is replaced. So does the admin's machine, as `admin`.
+A host that sends copies (above) also keeps its log: every line goes to its disk first, in `RAILS_DB_VOLUME/logs`, and to the cloud every minute and when it's told to stop, as `logs/iad/2027-01-30/153000123-KEY.jsonl.gz`. A file that's begun gets a name that nobody else has, and none is replaced. So does the admin's machine, as `admin`.
 
 These lines have more than what's printed: **what each request sent** (`sent`, `sent_as`), what of that was left out (`left_out`: secrets, files, and anything over 200,000 characters), and `order`, which only goes up. A line about a copy says up to which `order` that has everything. **They have people's names in them, and what they pay, so they need the same care as events.** What's printed doesn't have what was sent, as it may go elsewhere.
 
 | | |
 |---|---|
-| `LOG_AFTER` | milliseconds from a line until it's sent: 300000 |
+| `LOG_AFTER` | milliseconds from a line until it's sent: 60000. Copies of events are five minutes apart, so if a disk is lost the log has more |
 | `log` at `/health` | how old the oldest line is that isn't in the cloud, in seconds. It's 503 if that's more than `LOG_AFTER` and `LATE_AFTER` together |
 | the disk | up to 500 MB waits there while the cloud can't be reached. More than that isn't kept, and it says so |
 | on Cloudflare | each event keeps its own, in its object, and only for what may have changed something, as each line is a row written. The rest is in Cloudflare's logs. How late it is isn't told at `/health` yet |

@@ -49,7 +49,7 @@ export class Home {
   constructor(object, ctx, env) {
     Object.assign(this, { object, ctx, env });
     this.all = sql => object.sql.exec(sql).raw().toArray();
-    this.soon = +(env.SEND_AFTER ?? 300_000); this.log_soon = +(env.LOG_AFTER ?? 300_000); this.order = 0; this.retry = +(env.RETRY_AFTER ?? 10_000);
+    this.soon = +(env.SEND_AFTER ?? 300_000); this.log_soon = +(env.LOG_AFTER ?? 60_000); this.order = 0; this.retry = +(env.RETRY_AFTER ?? 10_000);
     // Until events can be moved, it's everyone's first turn.
     this.host = env.HOST ?? 'cloudflare'; this.turn = `1-${this.host}`;
   }

@@ -1,5 +1,5 @@
 // The log, kept. Besides what's printed (log.mbt), a host that sends copies of its events home writes every line to its disk
-// first, with what each request sent, and puts it in the cloud every few minutes: with an event's last copy, that's enough to
+// first, with what each request sent, and puts it in the cloud every minute: with an event's last copy, that's enough to
 // have what came after it as well (bin/rebuild). What was sent is people's names and what they pay, so it's never printed,
 // and the files need the same care as events. Each is a new one, and none ever takes the place of another.
 
@@ -58,7 +58,7 @@ async fn Kept::new(
     cloud,
     host,
     folder,
-    soon: milliseconds("LOG_AFTER", 300_000),
+    soon: milliseconds("LOG_AFTER", 60_000),
     late: milliseconds("LATE_AFTER", 900_000),
     retry: milliseconds("RETRY_AFTER", 10_000),
     lines: [],
