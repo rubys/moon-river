@@ -15,4 +15,4 @@ rclone check --size-only --one-way "from:$FROM_BUCKET" here:showcase
 find volumes/a volumes/b volumes/admin -mindepth 1 -delete
 ./hosts
 docker compose up -d --wait s3 admin a b logs
-echo "done, $(date)"
+echo "done, $(date). Hosts elsewhere still go by what was decided before: empty them, or no event can be moved there"

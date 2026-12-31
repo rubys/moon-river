@@ -1,5 +1,6 @@
 // An event's database, as it's sent to Cloudflare and back: every table's rows, and what made the tables.
 import { DatabaseSync } from 'node:sqlite'; import { existsSync, renameSync, rmSync } from 'node:fs';
+import { hosts, known } from './people.mjs';
 const q = s => '"' + s.replaceAll('"', '""') + '"';
 const open = file => { if (!existsSync(file)) throw new Error(`there's no ${file}`); return new DatabaseSync(file, { readOnly: true }); };
 const all = (db, sql, ...args) => { const s = db.prepare(sql); s.setReturnArrays(true); return s.all(...args); };
@@ -67,28 +68,14 @@ export function differences(one, two) {
 
 export const size = ({ rows }) => rows.reduce((n, [, list]) => n + list.length, 0);
 
-const PATH = `s.year || '/' || l.key || CASE WHEN s.key = 'showcase' AND (SELECT count(*) FROM showcases o WHERE o.year = s.year AND o.location_id = l.id) = 1 THEN '' ELSE '/' || s.key END`;
-
 /** The kind of host that the index has an event on, if it's one of this app's: fly, server or cloudflare. */
 export function hosted(index, path) {
   const db = open(index);
-  try { return all(db, `SELECT ${PATH}, h.kind FROM showcases s JOIN locations l ON l.id = s.location_id JOIN hosts h ON h.id = s.host_id WHERE h.app = 'moon-river'`).find(([p]) => p === path)?.[1]; } finally { db.close(); }
+  try { return all(db, hosts).find(([p]) => p === path)?.[1]; } finally { db.close(); }
 }
 
-/** What the index says of an event, and of those who might be let in to it. Nobody else's name or password goes with it. */
+/** What the index says of an event, and of those who might be let in to it. */
 export function about(index, path, database) {
-  const db = open(index);
-  const found = all(db, `SELECT ${PATH},
-    l.name, coalesce(l.locale, 'en_US'), coalesce(l.logo, 'arthur-murray-logo.gif') FROM showcases s JOIN locations l ON l.id = s.location_id`).find(([p]) => p === path);
-  if (!found) throw new Error(`the index has no ${path}`);
-  const [, owner, locale, logo] = found, event = open(database), here = new Set([owner, 'index', ...all(event, 'SELECT name FROM studios').flat()]); event.close();
-  const list = s => (s ?? '').split(',');
-  const locations = all(db, 'SELECT name, sisters, user_id, trust_level FROM locations');
-  const owners = new Set(locations.filter(([name, sisters]) => [name, ...list(sisters)].some(n => here.has(n))).map(l => l[2]));
-  const users = all(db, 'SELECT id, userid, password, sites FROM users').filter(([id, name, password, sites]) =>
-    password?.startsWith(`${name}:$apr1$`) && (owners.has(id) || list(sites).some(s => s === owner || s === 'index')));
-  const ids = new Set(users.map(u => u[0]));
-  db.close();
-  return { event: { name: path.replaceAll('/', '-'), path, owner, locale: locale.replaceAll('-', '_'), logo },
-    people: { users, locations: locations.filter(([name, , user]) => name === owner || ids.has(user)) } };
+  const db = open(index), event = open(database);
+  try { return known(sql => all(db, sql), sql => all(event, sql), p => p === path, path); } finally { db.close(); event.close(); }
 }

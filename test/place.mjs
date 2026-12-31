@@ -13,15 +13,16 @@ export const sql = (file, query) => execFileSync("sqlite3", ["-cmd", ".timeout 5
 export const sleep = ms => new Promise(r => setTimeout(r, ms)), soon = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f()) return true; await sleep(15); } return false; };
 export const event = run + "/event.sqlite3"; copyFileSync(given, event); sql(event, "UPDATE events SET current_heat = 1");
 export const [one, two, theirs] = ["2027-alpha", "2027-beta-spring", "2027-beta-fall"], path = name => "/" + name.replace(/^(\d+)-(\w+)-?/, "$1/$2/").replace(/\/$/, "");
-export const place = async (label, env = {}) => {
-  const dir = `${run}/${label}`; mkdirSync(dir); const b = await bucket(), first = next; next += 10; const ports = { admin: first, a: first + 1, b: first + 2, c: first + 3 }, p = { dir, cloud: b };
+/** `more`: rows for the index, given the ports. */
+export const place = async (label, env = {}, more = () => "") => {
+  const dir = `${run}/${label}`; mkdirSync(dir); const b = await bucket(), first = next; next += 10; const ports = { admin: first, a: first + 1, b: first + 2, c: first + 3, cloudflare: first + 4, front: first + 5 }, p = { dir, cloud: b };
   const index = dir + "/index.sqlite3"; sql(index, `CREATE TABLE users (id integer, userid varchar, password varchar, sites varchar);
     CREATE TABLE locations (id integer, key varchar, name varchar, logo varchar, locale varchar, user_id integer, sisters varchar, trust_level integer, latitude float, longitude float);
     CREATE TABLE hosts (id integer, key varchar, name varchar, kind varchar, app varchar, address varchar);
     CREATE TABLE showcases (id integer, year integer, key varchar, name varchar, location_id integer, "order" integer, date varchar, host_id integer);
     INSERT INTO locations VALUES (1, 'alpha', 'Alpha', NULL, 'en_US', NULL, NULL, 0, 40, -80), (2, 'beta', 'Beta', NULL, NULL, NULL, NULL, 0, NULL, NULL);
     INSERT INTO hosts VALUES ${["a", "b", "c"].map((h, i) => `(${i + 1}, '${h}', '${h}', 'server', 'moon-river', 'http://127.0.0.1:${ports[h]}')`).join()}, (4, 'iad', 'There', 'fly', 'showcase', NULL);
-    INSERT INTO showcases VALUES (1, 2027, 'showcase', 'One', 1, 1, NULL, 1), (2, 2027, 'spring', 'Two', 2, 2, NULL, 1), (3, 2027, 'fall', 'Three', 2, 3, NULL, 4);`);
+    INSERT INTO showcases VALUES (1, 2027, 'showcase', 'One', 1, 1, NULL, 1), (2, 2027, 'spring', 'Two', 2, 2, NULL, 1), (3, 2027, 'fall', 'Three', 2, 3, NULL, 4); ${more(ports)}`); p.ports = ports;
   b.put("db/index.sqlite3", readFileSync(index)); for (const name of [one, two, theirs]) b.put(`db/${name}.sqlite3`, readFileSync(event), { "x-amz-meta-last-modified": "2026-12-01 10:00:00.123456789 UTC" });
   // What a host has to reach the admin's machine through, so that it can be cut off.
   const through = {}; p.cut = new Set();

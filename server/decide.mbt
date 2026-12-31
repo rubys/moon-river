@@ -12,6 +12,8 @@ priv struct Decider {
   cloud : @cloud.Cloud
   /// The hosts there are, and their addresses.
   hosts : Map[String, String]
+  /// Those on Cloudflare, where nothing can wait for news: they're told that there is some.
+  stirred : Array[String]
   said : Map[String, @moving.Said]
   /// Where each event is in addresses, by its name: 2027/boston.
   paths : Map[String, String]
@@ -43,12 +45,13 @@ async fn Decider::new(volume : String) -> Decider {
   defer index.sql.close()
   let hosts : Map[String, String] = Map([])
   let owners : Map[String, String] = Map([])
+  let stirred = []
   for
     row in index.query(
-      "SELECT key, address FROM hosts WHERE app = 'moon-river'",
+      "SELECT key, address, kind FROM hosts WHERE app = 'moon-river'",
       [],
     ) {
-    guard row is [Text(host), address] else { continue }
+    guard row is [Text(host), address, kind] else { continue }
     guard host != "" &&
       host.iter().all(c => c is ('a'..<='z' | '0'..<='9' | '-')) else {
       fail("a host's name goes into addresses, and \{host} can't")
@@ -57,6 +60,9 @@ async fn Decider::new(volume : String) -> Decider {
       Text(at) if at.contains("://") => at
       Text(at) if at != "" => "https://\{at}"
       _ => ""
+    }
+    if kind is Text("cloudflare") && hosts[host] != "" {
+      stirred.push(host)
     }
     for name in @app.events_on(index, host).unwrap_or([]) {
       owners[name] = host
@@ -75,6 +81,7 @@ async fn Decider::new(volume : String) -> Decider {
     key,
     cloud,
     hosts,
+    stirred,
     said: Map([]),
     paths: Map([]),
     version: db
@@ -218,6 +225,37 @@ async fn Decider::hosts(
 }
 
 ///|
+/// Tells hosts that can't wait for news that there is some, for as long as this runs. They ask by themselves each minute too, so
+/// that nothing's lost if this fails.
+async fn Decider::stir(self : Decider) -> Unit {
+  guard !self.stirred.is_empty() else { return }
+  let mut told = -1
+  for ;; {
+    if told == self.version {
+      self.ready.wait()
+      continue
+    }
+    told = self.version
+    for host in self.stirred {
+      let at = self.hosts[host].trim_end(chars="/")
+      try {
+        let (response, _) = @async.with_timeout(10_000, () => {
+          @http.post("\{at}/_moon/stir", "", headers={
+            "Authorization": "Bearer \{self.key_of("host \{host}")}",
+          })
+        })
+        if response.code >= 300 {
+          fail("it answered \{response.code}")
+        }
+      } catch {
+        e if @async.is_being_cancelled() => raise e
+        e => note("WARN", "\{host} wasn't told that there's news: \{e}")
+      }
+    }
+  }
+}
+
+///|
 /// What a person asks for. The answer's text says why, if it can't be.
 fn Decider::ask(
   self : Decider,
@@ -229,7 +267,9 @@ fn Decider::ask(
     raise @moving.Refused("there's no such event")
   }
   let hears = (host : String) => {
-    self.heard.get(host) is Some(at) && clock() - at < 60_000
+    // One that can't wait for news asks each minute.
+    let most = if self.stirred.contains(host) { 150_000L } else { 60_000 }
+    self.heard.get(host) is Some(at) && clock() - at < most
   }
   match what {
     "move" => {
@@ -462,6 +502,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
   @async.with_task_group(background => {
     log.start(background)
     background.spawn_bg(no_wait=true, () => decider.look())
+    background.spawn_bg(no_wait=true, () => decider.stir())
     run(server, background, (asked, body, conn) => {
       let request = asked.request
       let (path, query) = @web.cut(request.path, "?")

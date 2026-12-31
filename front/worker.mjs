@@ -54,8 +54,11 @@ export default {
     const sent = headers(request, url), end = Date.now() + PATIENCE;
     // What's sent is kept until it's been taken, to be able to send it again. A large file isn't, and can only be sent once.
     const size = +(request.headers.get('content-length') ?? NaN), again = look || size <= MOST, body = look ? undefined : again ? await request.arrayBuffer() : request.body;
-    const send = host => fetch(known.hosts[host].replace(/\/$/, '') + url.pathname + url.search, { method: request.method, headers: sent, body, redirect: 'manual' });
-    const hosts = Object.keys(known.hosts).filter(h => known.hosts[h]);
+    // One Worker can't ask another by its address, so that has a way of its own. It's asked as if the browser did.
+    const send = host => host === 'cloudflare' && env.OBJECT ? env.OBJECT.fetch(url.href, { method: request.method, headers: sent, body, redirect: 'manual' })
+      : fetch(known.hosts[host].replace(/\/$/, '') + url.pathname + url.search, { method: request.method, headers: sent, body, redirect: 'manual' });
+    // (Cloudflare has only events.)
+    const hosts = Object.keys(known.hosts).filter(h => known.hosts[h] && h !== 'cloudflare');
     if (!owner(url.pathname)) {
       // The pages about all events, the demo, and what pages are made with: the same everywhere, but that one may be down or,
       // while they're being updated, not have the file.

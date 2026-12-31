@@ -12,5 +12,5 @@ export async function run(bindings = {}, port = 0, kept, around) {
     assets: { directory: here + set.assets.directory, binding: set.assets.binding, assetConfig: { html_handling: set.assets.html_handling }, routerConfig: { has_user_worker: true } },
     bindings: Object.fromEntries(Object.entries({ ADMIN_KEY: KEY, ...bindings }).filter(([, v]) => v !== undefined)) });
   const url = String(await mf.ready).replace(/\/$/, '');
-  return { url, port: +new URL(url).port, stop: async () => { await mf.dispose(); if (!kept) rmSync(keep, { recursive: true, force: true }); } };
+  return { url, port: +new URL(url).port, minute: async () => (await mf.getWorker()).scheduled(), stop: async () => { await mf.dispose(); if (!kept) rmSync(keep, { recursive: true, force: true }); } };
 }

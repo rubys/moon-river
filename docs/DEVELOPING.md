@@ -202,7 +202,7 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 `/health` on the admin's machine is 503 if a move takes longer than `MOVE_LATE_AFTER` (300000 ms), or if there are late copies, which it looks for every `LOOK_AGAIN_AFTER` (60000 ms).
 
-Not built yet: moving to and from Cloudflare or showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
+Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
 
 ### The front
 
@@ -235,7 +235,11 @@ bin/cloudflare compare FILE FILE
 bin/cloudflare erase 2026-boston FILE                         # if FILE is a copy of it as it is now
 ```
 
-An event there is only sent home after `home`, which refuses unless the index has it on a host of the kind `cloudflare`, and what's there is the same as what's in the cloud. The Worker then needs the secrets that a server does, and the settings above. It has none now.
+**It can also be a host that events are moved to**, as `cloudflare`, with `ADMIN_URL`, `HOST_KEY` (`bin/key host cloudflare`) and the secrets that a server has for its copies. The rules are the same code (`moving/`), and `object/home.mjs` does what `server/moves.mbt` does.
+Nothing there can wait for news, so the admin's machine says when there is some (`/_moon/stir`), and it's asked each minute too. An event that comes is loaded and compared, value for value, before it's said to be ready, and is erased with its people once it's another host's and all of it has been sent.
+What was put there by hand isn't touched, and has to be erased before the event itself can come. With `ADMIN_URL`, `home` below isn't for use.
+
+Without that, an event there is only sent home after `home`, which refuses unless the index has it on a host of the kind `cloudflare`, and what's there is the same as what's in the cloud. The Worker then needs the secrets that a server does, and the settings above.
 The Worker answers `/health` for all its events, from one list. An event is on it from its first change that isn't in the cloud until that's there, so none has to be woken to know. The list isn't what decides: if it can't be reached, a change is saved and sent all the same.
 
 `MOON_RIVER_URL`, or a line in `.cloudflare/url`, says where it is. Without the key, or if the Worker has none, there's no such page.
@@ -256,6 +260,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `bin/build-object`, then `MOON_RIVER=object/serve.mjs bin/compare ...` | the same, with this app on Cloudflare, in its runtime on this machine. Starting an event from another, documentation, downloading the database, printing and recordings aren't there, and the judges' offline download says 11 for Rails' 11.0. `bin/ci showcase` builds it and compares some areas |
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
+| `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
 | `node test/front.mjs DATABASE` | the front, in Cloudflare's runtime, before hosts of its own: moves while it's used, hosts and an admin's machine that are gone, and what each key is for |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |

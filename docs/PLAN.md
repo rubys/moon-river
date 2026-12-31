@@ -68,6 +68,8 @@ It can be cancelled until step 4. If the old host can't be reached the move can 
 
 **One address.** A Worker (`front/`) passes each request to the host that has the event. Hosts say when they haven't got it, so what the Worker knows needn't be new.
 
+**Cloudflare** is a host like the others, but it can't wait for an answer. It's told that there's news, and asks.
+
 Every decision has a number, so that what's late or was meant for an earlier move is left alone.
 
 ## Undecided

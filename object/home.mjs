@@ -1,7 +1,8 @@
 // Copies of an event in the cloud, from its object. What's sent, when, and under what name are as in server/home.mbt, which says why.
 // An alarm does it, so that it's done even if the object sleeps, or Cloudflare moves it, in between.
 import { Database } from './sqlite.mjs';
-import { address, after, copy, listing, newest } from './object.js';
+import { act, address, after, copy, listing, newest } from './object.js';
+import { known } from './people.mjs';
 
 const CHANGED = 'x-amz-meta-last-modified', WRITER = 'x-amz-meta-writer', PATIENCE = 300_000;
 const q = s => '"' + s.replaceAll('"', '""') + '"';
@@ -36,6 +37,13 @@ export function file({ schema, rows }, all) {
   } finally { db.close(); }
 }
 
+/** What's in a database file, as the event's object is given it. */
+function contents(db) {
+  const things = db.run("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite%' ORDER BY type = 'table' DESC, rowid"), names = things.filter(([type]) => type === 'table').map(([, name]) => name);
+  if (things.some(([, , sql]) => /AUTOINCREMENT/i.test(sql))) names.push('sqlite_sequence');
+  return { schema: things.map(([, , sql]) => sql), rows: names.map(name => [name, db.run(`SELECT * FROM ${q(name)}`)]) };
+}
+
 export class Home {
   /** `object`: the event's. What has to be known is kept with the event, and goes with it:
    *  n        the last copy of this turn that's known to be in the cloud, or 0
@@ -45,14 +53,18 @@ export class Home {
    *  changed  when the first was that isn't in the cloud, or 0; and since, the same, for the list
    *  doubt    there was a copy that this didn't know of and didn't send
    *  logged   when the first line of its log was written that isn't in the cloud, or 0
+   *  turn     whose turn's it is: 57-cloudflare. And from, the copy that it began from
+   *  said     what the admin's machine last said of it (moving/), if it's moved by that
    *  seq      goes up when what the list should say does; told is what it's known to say */
   constructor(object, ctx, env) {
     Object.assign(this, { object, ctx, env });
     this.all = sql => object.sql.exec(sql).raw().toArray();
     this.soon = +(env.SEND_AFTER ?? 300_000); this.log_soon = +(env.LOG_AFTER ?? 60_000); this.order = 0; this.retry = +(env.RETRY_AFTER ?? 10_000);
-    // Until events can be moved, it's everyone's first turn.
-    this.host = env.HOST ?? 'cloudflare'; this.turn = `1-${this.host}`;
+    this.host = env.HOST ?? 'cloudflare';
   }
+
+  // One that was put here by hand is in its first turn.
+  get turn() { return this.note?.turn ?? `1-${this.host}`; }
 
   get note() { return this.ctx.storage.kv.get('home') ?? null; }
 
@@ -156,11 +168,11 @@ export class Home {
   }
 
   /** The number of the last copy after the `n`th that this turn has in the cloud, or `n` if there's none. */
-  async newest(name, n) {
+  async newest(name, n, turn = this.turn) {
     for (;;) {
-      const r = await this.ask('GET', '', { query: listing(name, this.turn, n) }), said = await r.text();
+      const r = await this.ask('GET', '', { query: listing(name, turn, n) }), said = await r.text();
       if (!r.ok) throw new Error(`the cloud answered ${r.status} for what it has of ${name}`);
-      const [last, more] = JSON.parse(newest(said, name, this.turn));
+      const [last, more] = JSON.parse(newest(said, name, turn));
       if (!more) return Math.max(n, last);
       if (last <= n) throw new Error(`the cloud has more of ${name}, and doesn't say what`);
       n = last;
@@ -174,7 +186,15 @@ export class Home {
     return r.headers.get(WRITER) === this.note.writer;
   }
 
+  /** One at a time, as the alarm and a move may both want to. */
   async send() {
+    while (this.sending) await this.sending;
+    if (!this.note?.changed) return;
+    const sending = this.send_now(); this.sending = sending.catch(() => { }).finally(() => { this.sending = null; });
+    await sending;
+  }
+
+  async send_now() {
     // Nothing waits between these, so the copy is of one moment.
     const { name, count, writer, n: before, stamp: last } = this.note, data = this.object.dump(), order = this.after();
     if (this.object.date() === null) throw new Error("there's no event in it");
@@ -201,6 +221,7 @@ export class Home {
 
   /** From now on it's copied to the cloud when it changes: if what's here is what's there, value for value, so that nothing's lost by going on from it. */
   async begin(name) {
+    if (this.env.ADMIN_URL) return { error: "the admin's machine says which events are here: have it moved here (bin/move)" };
     if (this.note) return { error: 'it is sent already' };
     if (!this.env.AWS_ACCESS_KEY_ID || !this.env.AWS_SECRET_ACCESS_KEY || !this.env.BUCKET_NAME) return { error: 'the Worker has no key to the cloud' };
     let n; try { n = await this.newest(name, 0); } catch (e) { return { error: e.message }; }
@@ -209,9 +230,88 @@ export class Home {
     const stamp = r.headers.get(CHANGED) ?? '', bytes = new Uint8Array(await r.arrayBuffer()); let theirs;
     try { const db = new Database(bytes); try { theirs = values(sql => db.run(sql)); } finally { db.close(); } } catch (e) { return { error: `what's in the cloud can't be read: ${e.message}` }; }
     if (values(this.all) !== theirs) return { error: "what's here isn't what's in the cloud: load it again" };
-    this.set({ name, n, stamp, writer: `cloudflare-${crypto.randomUUID()}`, count: 0, changed: 0, since: 0, doubt: false, seq: 1, told: 0, failures: 0, next: 0 });
+    this.set({ name, turn: this.turn, from: `db/${name}.sqlite3`, n, stamp, writer: `cloudflare-${crypto.randomUUID()}`, count: 0, changed: 0, since: 0, doubt: false, seq: 1, told: 0, failures: 0, next: 0 });
     this.plan(); await this.try_to_tell();
     return { home: true };
+  }
+
+  // Moving, as server/moves.mbt does it. The index (shell.mjs) hears what's decided, and has each event do its part.
+
+  /** What there is to do, given what was last said. */
+  next(said = this.note?.said) {
+    const { note } = this, what = JSON.parse(act(JSON.stringify(said), this.host, note?.turn ?? '', note?.from ?? '') || 'null');
+    if (!what) throw new Error("what's said of it can't be read");
+    return what;
+  }
+
+  /** Whether it can be used here now: 'change', 'look' or null. */
+  open() {
+    const { note } = this;
+    if (!note) return this.object.date() === null ? null : 'change';
+    if (!note.said) return 'change';
+    const { act } = this.next();
+    return act === 'Open' ? 'change' : act === 'Close' || act === 'Wait' ? 'look' : null;
+  }
+
+  /** Does what's next for it. `listed`: whether the index has it, and who may sign in. What it answers is for the index:
+   *  done     there's nothing more until there's news
+   *  list     what the index has to know before it's said to be ready
+   *  told     what the admin's machine answered
+   *  left     it's another host's, and what was here can go */
+  async settle(said, listed) {
+    // From here on it takes no change that it shouldn't.
+    if (this.note && !(this.note.said?.version > said.version)) this.set({ said });
+    const what = this.next(said);
+    switch (what.act) {
+      case 'Close':
+        while (this.note.changed) await this.send();
+        return { told: await this.report(false) };
+      case 'Again': case 'Load': case 'Newest':
+        await this.fetch(said, what);
+        return { list: this.ctx.storage.kv.get('about') };
+      case 'Ready': return listed ? { told: await this.report(true) } : { list: this.ctx.storage.kv.get('about') };
+      case 'Open': return listed ? { done: true } : { list: this.ctx.storage.kv.get('about') };
+      case 'Away':
+        // (Without a note it was put here by hand, and isn't the event.)
+        if (!this.note) return { done: true, forget: true };
+        // It may have been taken by force, with changes here that nobody has. They're sent, for the admin's machine to tell of.
+        while (this.note.changed) await this.send();
+        if (this.note.logged) await this.send_log();
+        return { left: true };
+    }
+    return { done: true };
+  }
+
+  /** Puts the copy here that it's to go on from. */
+  async fetch(said, { act, copy: key, folder, next }) {
+    const { name } = said;
+    if (!this.note && this.object.tables().length) throw new Error('it was put here by hand: erase that first (bin/cloudflare)');
+    if (this.note) { while (this.note.changed) await this.send(); if (this.note.logged) await this.send_log(); }
+    let n = 0;
+    if (act !== 'Load') { const last = await this.newest(name, 0, folder); key = last ? copy(name, folder, last) : said.from; if (act === 'Again') n = last; }
+    const get = async key => { const r = await this.ask('GET', key), body = new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(`the cloud answered ${r.status} for ${key}`); return { body, stamp: r.headers.get(CHANGED) ?? '' }; };
+    const [{ body, stamp }, index] = await Promise.all([get(key), get('db/index.sqlite3')]);
+    const db = new Database(body); let data, theirs, about;
+    try {
+      const all = sql => db.run(sql); data = contents(db); theirs = values(all);
+      const who = new Database(index.body); try { about = known(sql => who.run(sql), all, path => path.replaceAll('/', '-') === name, name); } finally { who.close(); }
+    } finally { db.close(); }
+    await this.object.erase();
+    // All of it, or nothing.
+    this.ctx.storage.transactionSync(() => {
+      this.object.fill(data);
+      if (values(this.all) !== theirs) throw new Error("what's here isn't what's in the cloud");
+      this.ctx.storage.kv.put('about', about);
+      this.ctx.storage.kv.put('home', { name, turn: act === 'Again' ? folder : next, from: act === 'Again' ? said.from : key, said, n, stamp, writer: `cloudflare-${crypto.randomUUID()}`, count: 0, changed: 0, since: 0, doubt: false, seq: 1, told: 0, failures: 0, next: 0 });
+    });
+    this.log({ severity: 'INFO', message: `fetched ${key}: ${body.length} bytes` });
+  }
+
+  /** Tells the admin's machine how far this is, and gives what it says of the event now. */
+  async report(ready) {
+    const { name, said, turn, from, n } = this.note;
+    const told = await tell_admin(this.env, '/reports', { host: this.host, name, version: said.version, turn, copy: ready || !n ? from : copy(name, turn, n), ready });
+    return told.events[0];
   }
 
   /** For whoever looks after it. */
@@ -219,4 +319,11 @@ export class Home {
     const { note } = this;
     return !note ? 'never sent' : `${note.changed ? `not sent yet${note.failures ? `, after ${note.failures} tries` : ''}` : note.n ? `sent, ${note.n} so far` : 'as it was in the cloud'}${note.doubt ? ', and there was a copy that something else sent' : ''}`;
   }
+}
+
+/** Asks the admin's machine something, or tells it. */
+export async function tell_admin(env, path, body) {
+  const r = await fetch(env.ADMIN_URL.replace(/\/$/, '') + path, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${env.HOST_KEY}` }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) }), said = await r.text();
+  if (r.status !== 200) throw new Error(`the admin's machine answered ${r.status}: ${said.slice(0, 200)}`);
+  return JSON.parse(said);
 }

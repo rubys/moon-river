@@ -30,6 +30,8 @@ export class Database {
     const to = this.keep(new Uint8Array(4)), name = this.string(':memory:');
     try { const code = this.c.sqlite3_open(name, to); this.db = this.c.view().getUint32(to, true); this.check(code); } finally { this.c.sqlite3_free(to); this.c.sqlite3_free(name); }
     if (bytes) {
+      // One that was kept with a log beside it says so, and can't have one here.
+      if (bytes[18] === 2) { bytes = bytes.slice(); bytes[18] = bytes[19] = 1; }
       const main = this.string('main');
       // (1: SQLite frees it, 2: it can grow.)
       try { this.check(this.c.sqlite3_deserialize(this.db, main, this.keep(bytes), BigInt(bytes.length), BigInt(bytes.length), 1 | 2)); } finally { this.c.sqlite3_free(main); }

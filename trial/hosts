@@ -7,9 +7,10 @@ d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 rclone cat here:showcase/db/index.sqlite3 >"$d/index.sqlite3"
 sql() { sqlite3 -bail "$d/index.sqlite3" "$1"; }
 . ./.env
-declare -A at=([a]=https://a.$DOMAIN [b]=https://b.$DOMAIN [fly]=https://moon-river.fly.dev); before=$(sql 'SELECT key, app, address, kind FROM hosts ORDER BY key')
-for h in a b fly; do
-  kind=server; [ $h != fly ] || kind=fly
+declare -A at=([a]=https://a.$DOMAIN [b]=https://b.$DOMAIN [fly]=https://moon-river.fly.dev [cloudflare]=${CLOUDFLARE:-}); before=$(sql 'SELECT key, app, address, kind FROM hosts ORDER BY key')
+for h in a b fly cloudflare; do
+  [ -n "${at[$h]}" ] || continue
+  case $h in fly | cloudflare) kind=$h ;; *) kind=server ;; esac
   sql "INSERT INTO hosts (key, name, kind, app, address, created_at, updated_at) SELECT '$h', 'Trial $h', '$kind', 'moon-river', '', datetime(), datetime() WHERE NOT EXISTS (SELECT 1 FROM hosts WHERE key = '$h' AND app = 'moon-river');
     UPDATE hosts SET address = '${at[$h]}' WHERE key = '$h' AND app = 'moon-river'"
 done

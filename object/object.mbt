@@ -342,3 +342,47 @@ pub fn listing(name : String, turn : String, n : Int32) -> String {
 pub fn newest(listing : String, name : String, turn : String) -> String {
   ToJson::to_json(@cloud.newest(listing, @cloud.folder(name, turn))).stringify()
 }
+
+///|
+/// What this host is to do about an event, given what the admin's machine says of it (moving/), whose turn's it has, and the copy that began
+/// from: the act, and the copy that goes with it if there's one. "" for `turn` if it has none.
+#export_name("act")
+pub fn act(
+  said : String,
+  host : String,
+  turn : String,
+  from : String,
+) -> String {
+  try {
+    let said : @moving.Said = @json.from_json(@json.parse(said))
+    let disk : @moving.Disk? = if turn == "" {
+      None
+    } else {
+      Some({ turn, from, unsent: false, })
+    }
+    let (act, copy) = match said.act(host, disk) {
+      Open => ("Open", "")
+      Close => ("Close", "")
+      Wait => ("Wait", "")
+      Again => ("Again", "")
+      Coming => ("Coming", "")
+      Load(copy) => ("Load", copy)
+      Newest => ("Newest", "")
+      Ready => ("Ready", "")
+      Away(_) => ("Away", "")
+      Elsewhere => ("Elsewhere", "")
+    }
+    let out : Json = {
+      "act": act,
+      "copy": copy,
+      "folder": said.folder(),
+      "next": said.next_folder(),
+    }
+    out.stringify()
+  } catch {
+    e => {
+      println("what's said of an event can't be read: \{e}")
+      ""
+    }
+  }
+}

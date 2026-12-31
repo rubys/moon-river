@@ -2,8 +2,8 @@
 import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs';
 const { Miniflare } = createRequire(new URL('../test/package.json', import.meta.url))('miniflare');
 const here = new URL('.', import.meta.url).pathname, set = JSON.parse(readFileSync(here + 'wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
-/** `kept`: a folder for what it keeps. */
-export async function run(bindings, kept, port = 0) {
-  const mf = new Miniflare({ port, host: '127.0.0.1', cf: false, modulesRoot: here, modules: [{ type: 'ESModule', path: here + set.main, contents: readFileSync(process.env.FRONT ?? here + set.main, 'utf8') }], compatibilityDate: set.compatibility_date, kvNamespaces: set.kv_namespaces.map(k => k.binding), kvPersist: kept, bindings: { ...set.vars, ...bindings } });
+/** `kept`: a folder for what it keeps. `object`: the port that Cloudflare's own events are at. */
+export async function run(bindings, kept, object, port = 0) {
+  const mf = new Miniflare({ port, host: '127.0.0.1', cf: false, modulesRoot: here, modules: [{ type: 'ESModule', path: here + set.main, contents: readFileSync(process.env.FRONT ?? here + set.main, 'utf8') }], compatibilityDate: set.compatibility_date, kvNamespaces: set.kv_namespaces.map(k => k.binding), kvPersist: kept, serviceBindings: object ? { OBJECT: { external: { address: `127.0.0.1:${object}`, http: {} } } } : {}, bindings: { ...set.vars, ...bindings } });
   return { url: String(await mf.ready).replace(/\/$/, ''), stop: () => mf.dispose() };
 }
