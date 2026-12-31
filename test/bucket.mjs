@@ -15,6 +15,9 @@ export async function bucket(port = 0) {
     puts: () => log.filter(l => l.startsWith("PUT")),
   };
   const server = createServer((q, r) => {
+    // Versity's gateway says that a name is taken as soon as it knows, and hangs up on whoever is still sending. S3 may do that too.
+    const taken = decodeURIComponent(new URL(q.url, "http://x").pathname.replace(/^\/[^/]+\//, ""));
+    if (q.method === "PUT" && q.headers["if-none-match"] === "*" && files.has(taken) && !it.faults.length && q.headers["content-length"] > 300_000) { log.push(`PUT ${taken} 412`); q.on("error", () => { }); r.writeHead(412).end(() => q.socket.resetAndDestroy()); return; }
     const u = new URL(q.url, "http://x"), parts = []; q.on("data", d => parts.push(d)); q.on("error", () => { });
     q.on("end", () => {
       const body = Buffer.concat(parts), end = (code, headers = {}, said = "") => r.writeHead(code, headers).end(said), v = n => u.searchParams.get(n);

@@ -527,7 +527,17 @@ async fn Home::send(self : Home, due : Due) -> Unit {
   let mut n = due.note.n + 1
   for tries in 0..<5 {
     let key = @cloud.copy(due.name, due.note.turn, n)
-    match self.put(due, key, bytes, stamp) {
+    let code = self.put(due, key, bytes, stamp) catch {
+      e if @async.is_being_cancelled() => raise e
+      // If the name's taken, the cloud may hang up while it's still being sent, and then its answer is lost.
+      e =>
+        if newest(self.cloud, due.name, due.note.turn, n - 1) >= n {
+          412
+        } else {
+          raise e
+        }
+    }
+    match code {
       200 => break
       // There's one by that name. If it's this copy's own, from a try whose answer never came, one more does no harm.
       412 if tries < 4 => {
