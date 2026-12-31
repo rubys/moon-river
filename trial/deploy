@@ -6,4 +6,4 @@ case $build in *-dirty) echo "not everything is committed" >&2; exit 1;; esac
 { git ls-files; find public head.html -type f; } | COPYFILE_DISABLE=1 tar -czf - --no-xattrs -T - |
   ssh "$machine" "set -e; d=\$(mktemp -d); trap 'rm -rf \$d' EXIT; tar -xzf - -C \$d; docker build -q --build-arg BUILD=$build -t moon-river \$d; mkdir -p -m 700 /srv/trial
     cp \$d/trial/{compose.yaml,setup,hosts,refresh,rclone.sh} /srv/trial/; cd /srv/trial; ./setup; . ./rclone.sh
-    if rclone lsf here:showcase/db/index.sqlite3 2>/dev/null | grep -q .; then ./hosts; docker compose up -d --wait --remove-orphans s3 a b; else echo 'there are no events yet: ./refresh'; fi; docker image prune -f >/dev/null"
+    if rclone lsf here:showcase/db/index.sqlite3 2>/dev/null | grep -q .; then ./hosts; docker compose up -d --wait --remove-orphans s3 admin a b; else echo 'there are no events yet: ./refresh'; fi; docker image prune -f >/dev/null"

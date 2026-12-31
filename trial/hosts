@@ -1,13 +1,13 @@
 #!/bin/bash
 # Run on the trial's machine: has the index in the trial's own storage say that there are two hosts, and which events each has: every other one.
-# The real index is never written. If this one has them already, nothing is done, as events may have been moved since.
+# The real index is never written. If this one has them already, with their addresses, nothing is done. Once the admin's machine has started, it's the one that says which host has an event.
 set -eu; cd "$(dirname "$0")"; umask 077
 . ./rclone.sh
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 rclone cat here:showcase/db/index.sqlite3 >"$d/index.sqlite3"
 sql() { sqlite3 -bail "$d/index.sqlite3" "$1"; }
-if [ "$(sql "SELECT count(*) FROM hosts WHERE key IN ('a', 'b')")" = 0 ]; then
-  sql "BEGIN; INSERT INTO hosts (key, name, kind, app, created_at, updated_at) SELECT value, 'Trial ' || value, 'server', 'moon-river', datetime(), datetime() FROM json_each('[\"a\",\"b\"]');
+if [ "$(sql "SELECT count(*) FROM hosts WHERE key IN ('a', 'b') AND address <> ''")" = 0 ]; then
+  sql "BEGIN; DELETE FROM hosts WHERE key IN ('a', 'b'); INSERT INTO hosts (key, name, kind, app, address, created_at, updated_at) VALUES ('a', 'Trial a', 'server', 'moon-river', 'http://127.0.0.1:3001', datetime(), datetime()), ('b', 'Trial b', 'server', 'moon-river', 'http://127.0.0.1:3002', datetime(), datetime());
     UPDATE showcases SET host_id = (SELECT id FROM hosts WHERE key = CASE (SELECT count(*) FROM showcases o WHERE o.id < showcases.id) % 2 WHEN 0 THEN 'a' ELSE 'b' END); COMMIT; PRAGMA wal_checkpoint(TRUNCATE)" >/dev/null
   [ "$(sql 'PRAGMA integrity_check')" = ok ]
   STDIN=1 rclone rcat --streaming-upload-cutoff 200M here:showcase/db/index.sqlite3 <"$d/index.sqlite3"

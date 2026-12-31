@@ -1,0 +1,37 @@
+#!/bin/bash
+# Asks the admin's machine (moon-river --admin) to move an event to another host, and waits until it's there.
+#   bin/move                        who has how many events, what's being moved, and copies that came late
+#   bin/move 2027/boston            who has that one
+#   bin/move 2027/boston HOST       moves it
+#   bin/move 2027/boston HOST force  without waiting for the host that has it, which can't be reached. **What it hasn't sent stays there**
+#   bin/move 2027/boston force      goes on that way with a move that's waiting
+#   bin/move 2027/boston cancel     it stays where it is
+#   bin/move 2027/boston seen       someone has looked at the copies that came late
+# ADMIN_URL says where, and ADMIN_KEY is its key. Needs curl and jq.
+set -euo pipefail
+: "${ADMIN_URL:?isn't set}" "${ADMIN_KEY:?isn't set}"
+ask() { # The key isn't among the arguments, which anyone on the machine can see.
+  local said; said=$(curl -sS --max-time 20 -K - -X "$1" -w '\n%{http_code}' "${ADMIN_URL%/}$2" <<<"header = \"Authorization: Bearer $ADMIN_KEY\"")
+  if [ "${said##*$'\n'}" != 200 ]; then echo "$(jq -r '.error? // "\(.)"' <<<"${said%$'\n'*}" 2>/dev/null) (${said##*$'\n'})" >&2; return 1; fi
+  printf '%s\n' "${said%$'\n'*}"
+}
+where='.events[] | "\(.name): \(if .owner == "" then "showcase" else .owner end) has it\(if .to == "" then "" else ", and it is moving to \(.to)\(if .forced then ", by force" else "" end)\(if .last == "" and (.forced | not) then "; \(.owner) has not closed it yet" else "; \(.to) has not loaded it yet" end)" end)"'
+name=${1:-}; name=${name//\//-}; what=${2:-}
+if [ -z "$name" ]; then
+  ask GET /events | jq -r '(.hosts | to_entries[] | "\(.key): \(.value.has) events, \(if .value.heard == null then "not heard from" else "heard \(.value.heard) s ago" end)"), (.events |= map(select(.to != "")) | '"$where"'), (.late[] | "late: \(.)")'
+  exit
+fi
+[[ $name =~ ^[A-Za-z0-9_-]+$ ]] || { echo "$name isn't an event's name" >&2; exit 1; }
+case $what in
+'') ask GET "/events/$name" | jq -r "($where), (.late[] | \"late: \\(.)\")"; exit ;;
+seen | cancel) ask POST "/events/$name/$what" >/dev/null; ask GET "/events/$name" | jq -r "$where"; exit ;;
+force) ask POST "/events/$name/force" >/dev/null ;;
+*) [[ $what =~ ^[a-z0-9-]+$ ]] || { echo "$what isn't a host's name" >&2; exit 1; }
+  ask POST "/events/$name/move?to=$what&forced=$([ "${3:-}" = force ] && echo 1 || echo 0)" >/dev/null ;;
+esac
+for _ in $(seq 300); do
+  now=$(ask GET "/events/$name")
+  if jq -e '.events[0].to == ""' >/dev/null <<<"$now"; then jq -r "$where" <<<"$now"; exit; fi
+  sleep 0.2
+done
+jq -r "$where" <<<"$now"; echo "it isn't there after a minute. It goes on trying: see the hosts' logs, or cancel or force it" >&2; exit 1

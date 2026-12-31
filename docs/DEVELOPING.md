@@ -107,7 +107,7 @@ test/image.sh moon-river                                      # with an event th
 
 ### A trial that's all on one machine
 
-`trial/` is for a machine with Docker and nothing to lose: Moon River twice, as two hosts, `a` and `b`, and storage of its own (Versity's S3 gateway, which keeps each copy as a file under `s3/`), so that nothing there can reach a real event. The rest is run in `/srv/trial` on that machine:
+`trial/` is for a machine with Docker and nothing to lose: Moon River twice, as two hosts, `a` and `b`, the admin's machine, and storage of its own (Versity's S3 gateway, which keeps each copy as a file under `s3/`), so that nothing there can reach a real event. The rest is run in `/srv/trial` on that machine:
 
 | | |
 |---|---|
@@ -116,7 +116,9 @@ test/image.sh moon-river                                      # with an event th
 | `./hosts` | adds the two hosts to the index in the trial's own storage, and gives each every other event. The other scripts do this too |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 
-Docker has to be set to publish ports on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. So it's looked at through a tunnel, `ssh -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@MACHINE`: `a` is at 3001 and `b` at 3002. Until events can be moved, each host shows the other's too, as a trial, and what's changed there is only on its own disk.
+`trial/move root@MACHINE 2027/boston b`, from here, moves an event there (see "Moving events").
+
+Docker has to be set to publish ports on 127.0.0.1 only, as it goes round a firewall: `"ip": "127.0.0.1"` in `/etc/docker/daemon.json`, and the same in `default-network-opts`. So it's looked at through a tunnel, `ssh -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@MACHINE`: `a` is at 3001 and `b` at 3002. Each sends whoever asks for one of the other's events there.
 **Songs don't play there yet**: a browser is sent to the storage for them, and it can't reach that.
 
 ### Copies of events in the cloud
@@ -124,7 +126,7 @@ Docker has to be set to publish ports on 127.0.0.1 only, as it goes round a fire
 With `HOST`, this server is the host of that name in the index's `hosts`, for `moon-river`, and **the events that the index has on it are copied to the cloud when they change** (`server/home.mbt`). It needs `EVENTS_FROM=cloud`, a key that can write and list, and
 `RAILS_DB_VOLUME` on a disk that stays: what hasn't been sent when a machine ends is sent when it's back. Other events are as in a trial, and so are all of them without `HOST`. **The trial on Fly.io has none, and its key can't write.**
 
-Each copy is a new file, `history/2027-boston/1-iad/000042.sqlite3`: the event, the host's turn to have it (always the first, until events can be moved), and a number that goes up. **None is ever replaced or removed.**
+Each copy is a new file, `history/2027-boston/1-iad/000042.sqlite3`: the event, the host's turn to have it (see "Moving events"), and a number that goes up. **None is ever replaced or removed.**
 A machine without the event starts from the last of them or, if there's none, from `db/2027-boston.sqlite3`, which is never written. So nothing reaches showcase or the admin's machine this way yet.
 
 | | |
@@ -144,6 +146,32 @@ Told to stop, it sends everything first, for up to 25 seconds, so Fly.io's `kill
 | `overdue` | how many of those are late |
 | `doubts` | how many found a copy that they hadn't sent. Something else is this host too, or began from an older copy. Both are kept, the log has an `ERROR`, and a person has to look |
 | `failing` | on Cloudflare: how many didn't answer someone, and still don't |
+
+### Moving events
+
+`moon-river --admin` is the admin's machine: it decides which host has an event, and tells the hosts, which ask it (`server/decide.mbt`). **There's one, and it needs a disk that stays**, `RAILS_DB_VOLUME`, where `moving.sqlite3` has every decision there was.
+If that were put back to how it was earlier, hosts would take its next decisions for old ones, and they say so in their logs. What an event does next is in `moving/`, and the same as in `models/moving.qnt`.
+
+| For | |
+|---|---|
+| the admin's machine | `ADMIN_KEY` (16 letters at least), a key to the cloud, and the index there, for its events and its hosts. An event that's new in the index is where that says. For the others, what was decided counts. The index is read when it starts, and never written |
+| each host | `ADMIN_URL` and the same `ADMIN_KEY`, besides what's needed for copies (above). Without `ADMIN_URL`, the index says what a host has, and nothing moves |
+| a host's address | `address` in the index's `hosts`. People who ask another host for an event are sent there |
+
+```sh
+export ADMIN_URL=https://... ADMIN_KEY=...     # and jq has to be there
+bin/move                          # who has how many events, what's being moved, and copies that came late
+bin/move 2027/boston frankfurt    # moves one, and waits until it's there
+bin/move 2027/boston cancel       # while it isn't there yet
+bin/move 2027/boston frankfurt force    # its host is gone. What that hadn't sent is missing
+```
+
+While it moves, an event can be looked at and not changed: whoever tries is told that nothing was saved, and the judges' app keeps what it has and sends it later. A host that can't reach the admin's machine goes on with what it was last told.
+**After `force`**, a host that wasn't really gone may still have taken changes. They're in a copy of its own, and once it's sent the admin's machine says so, in its log and at `/health`, until someone has looked (`bin/move EVENT seen`).
+
+`/health` on the admin's machine is 503 if a move takes longer than `MOVE_LATE_AFTER` (300000 ms), or if there are late copies, which it looks for every `LOOK_AGAIN_AFTER` (60000 ms).
+
+Not built yet: moving to and from Cloudflare or showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
 
 ### On Cloudflare
 
@@ -212,6 +240,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
 | `node test/docs.mjs DATABASE` | the documentation: every link in it and to it, without signing in, in Chromium |
 | `node test/log.mjs DATABASE` | what's logged, here and from browsers, what isn't, and that nobody has to be reading it |
+| `node test/moves.mjs DATABASE` | moving events between three hosts and the admin's machine, each a program with a disk of its own: planned, cancelled and by force, while the event is changed, and with programs, disks and storage failing in no order |
 | `node test/home.mjs DATABASE`, `node test/cloudflare-home.mjs DATABASE` | copies of events in a stand-in for the cloud (`test/bucket.mjs`): what's sent and when, that no change is lost and no copy replaced, with faults and ends in no order, and what's said of its health |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |
 | `bin/compare studios -- $(bin/sample --all)` | the same against every live event: for the end of an area |

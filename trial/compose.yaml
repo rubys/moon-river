@@ -1,10 +1,11 @@
 # A trial of Moon River on a machine of its own, with its own storage. See docs/DEVELOPING.md, "A trial that's all on one machine".
 # Nothing here is open to the world: Docker is set to publish ports on 127.0.0.1 only.
 name: trial
-# Two hosts, a and b, as if on two machines: each has events of its own (./hosts says which), and a folder of its own.
+# Two hosts, a and b, as if on two machines: each has a folder of its own. And the admin's
+# machine, which says who has which event: ./hosts at first, and then whoever moves one (./move).
 x-host: &host
   image: moon-river
-  env_file: moon-river.env  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the same two as in s3.env
+  env_file: moon-river.env  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the same two as in s3.env. And ADMIN_KEY
   networks: [inside]
   depends_on: { s3: { condition: service_healthy } }
   restart: unless-stopped
@@ -17,7 +18,14 @@ x-environment: &environment
   AWS_REGION: us-east-1
   BUCKET_NAME: showcase
   RAILS_DB_VOLUME: /volume
+  ADMIN_URL: http://admin:3000
 services:
+  admin:
+    <<: *host
+    command: [bin/moon-river, --admin]
+    environment: { <<: *environment }
+    volumes: [./volumes/admin:/volume]
+    ports: ["127.0.0.1:3003:3000"]
   s3:
     image: versity/versitygw:v1.12.0
     # --fsync: what it says it has is on the disk, also if the power goes.

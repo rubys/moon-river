@@ -514,3 +514,13 @@ Copies that are new files took the place of one that was replaced if nobody else
 - Two comparisons failed on GitHub, with questions that got no answer. `bin/compare` finds a port that's free, lets it go, and starts the server there, and something else can take it in between. Doing that on purpose failed in the same way. It now waits for the server to say that it's there, and takes another port if it can't be.
 - On the trial's machine, with copies of 274 real events that were all changed at once, all were in its storage 11 seconds later, sent one after another. Told to stop with all of them waiting, it took 11 seconds too, of the 25 there are.
   A new disk then had the last change of every one. The storage was on the same machine: further away it takes longer, and a stop with that many waiting might not be long enough.
+
+## Moving events (December 2026)
+
+What the model says is written once, in `moving/`, and the admin's machine and the hosts both ask it what's next. It does nothing itself, so 20,000 runs of 150 steps, with an admin and three hosts and everything that can go wrong, take two seconds.
+
+- **Those runs never found the hole that the model had found**, not even once a listing could be out of date in them too. It needs too many things in a row. The model looks at every order, and chance doesn't, so that case has a test of its own now, step by step.
+- They did fail once with nothing wrong in the rules: in the test, a program that had been restarted still got the answer to what it had asked before. A test's world has to be right too.
+- Between real programs, two things were wrong that the rules can't see. An event that nobody had asked for was never closed, as its host had nothing to close, so it couldn't be moved. And a form that was still arriving when its event was to be moved got an error, though the move waited for it.
+- 19 faults were put in, one at a time. Four weren't caught at first: that hole, writing over what a host still had from an earlier turn, an old answer that comes after a newer one, and changes that were left on a host when its event was taken by force. Each has a test now.
+- **A fault can also seem to be caught.** Some runs failed because a port was in use, and counted as if they'd found it. Read why a test failed, not only that it did.

@@ -32,6 +32,8 @@ priv struct Listener {
   /// What it's yet to be sent, by what kind of thing it is, so that a later one takes an earlier one's place.
   unsent : Map[String, String]
   ready : @cond_var.Cond
+  /// Its event isn't here any more.
+  mut left : Bool
 }
 
 ///|
@@ -117,6 +119,19 @@ fn Stream::send(self : Stream, name : String) -> Unit {
 }
 
 ///|
+/// Lets go of the pages of an event that has moved. They come back, and are sent to where it is.
+fn Live::leave(self : Live, name : String) -> Unit {
+  for stream in ["current-heat-\{name}", "live-scores-\{name}"] {
+    if self.streams.get(stream) is Some(known) {
+      for _, page in known.pages {
+        page.left = true
+        page.ready.signal()
+      }
+    }
+  }
+}
+
+///|
 /// Whether this asks for a WebSocket.
 fn is_upgrade(request : @http.Request) -> Bool {
   request.meth is Get &&
@@ -135,7 +150,7 @@ async fn Live::serve(
 ) -> Unit {
   let ws = @websocket.Conn::from_http_server(request, conn)
   defer ws.close()
-  let page : Listener = { unsent: Map([]), ready: Cond(), }
+  let page : Listener = { unsent: Map([]), ready: Cond(), left: false, }
   self.joined += 1
   let id = self.joined
   let streams = ["current-heat-\{name}", "live-scores-\{name}"]
@@ -148,6 +163,9 @@ async fn Live::serve(
           @async.with_timeout(SLOWEST, () => ws.send_text(message))
         }
         page.ready.wait()
+        if page.left {
+          raise Gone
+        }
       }
     })
     group.spawn_bg(() => {

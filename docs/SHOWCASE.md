@@ -61,6 +61,7 @@ These are meant, and allowed for in the comparison.
 - An event is copied within five minutes of a change. Showcase does it once it's been quiet for 15 minutes, or its machine stops, so an event that's being danced isn't copied until there's a pause.
 - Each copy is a new file, in `history/`. Showcase replaces the one that's in `db/`, whatever is there. **Showcase doesn't see these copies.** The admin's machine is to put the last one in `db/`, for the events that are here.
 - A host says at `/health` whether anything is late. Showcase doesn't say.
+- An event is moved while it's in use, and can be looked at meanwhile. Showcase's own way loses what wasn't saved, and moving back can put an older copy in the place of a newer one.
 
 ### Live updates
 

@@ -9,10 +9,10 @@ export RCLONE_CONFIG_FROM_ACCESS_KEY_ID=$FROM_ID RCLONE_CONFIG_FROM_SECRET_ACCES
 # Nothing's stopped or removed unless there's something to put in its place.
 events=$(rclone lsf "from:$FROM_BUCKET/db/" | grep -c 'sqlite3$') || { echo "no events in $FROM_BUCKET" >&2; exit 1; }
 echo "$events databases, $(date)"
-docker compose stop a b
+docker compose stop a b admin
 rclone sync --metadata --checkers 16 --transfers 16 --stats 30s --stats-one-line "from:$FROM_BUCKET" here:showcase
 rclone check --size-only --one-way "from:$FROM_BUCKET" here:showcase
-find volumes/a volumes/b -mindepth 1 -delete
+find volumes/a volumes/b volumes/admin -mindepth 1 -delete
 ./hosts
-docker compose up -d --wait s3 a b
+docker compose up -d --wait s3 admin a b
 echo "done, $(date)"

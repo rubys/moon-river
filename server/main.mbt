@@ -545,7 +545,7 @@ async fn main {
   let args = @env.args()
   if args.contains("--help") {
     println(
-      "moon-river [--no-login]: serves the event in RAILS_APP_DB, or all those in EVENTS_FROM, on LISTEN:PORT (127.0.0.1:3000). See docs/DEVELOPING.md.",
+      "moon-river [--no-login]: serves the event in RAILS_APP_DB, or all those in EVENTS_FROM, on LISTEN:PORT (127.0.0.1:3000).\nmoon-river --admin: says which host has which event, there. See docs/DEVELOPING.md.",
     )
     return
   }
@@ -562,6 +562,10 @@ async fn main {
     fail(
       "--no-login is only for this machine, and LISTEN is \{listen}: anyone could change the events",
     )
+  }
+  if args.contains("--admin") {
+    admin_main(address)
+    return
   }
   let (sites, volume) = match env("EVENTS_FROM") {
     Some(from) => {
@@ -621,6 +625,10 @@ async fn main {
     background.spawn_bg(no_wait=true, () => log.run())
     if home is Some(home) {
       background.spawn_bg(no_wait=true, () => home.run())
+      if home.admin is Some(admin) && sites is Many(events) {
+        background.spawn_bg(no_wait=true, () => home.follow(admin))
+        background.spawn_bg(no_wait=true, () => events.settle_all(home, live))
+      }
     }
     run(server, background) <| ((asked, body, conn) => {
       let request = asked.request
@@ -721,6 +729,15 @@ async fn main {
         return
       }
       if live is Some(live) && is_upgrade(request) {
+        if sites is Many(events) &&
+          events.path_of(path) is Some(at) &&
+          !events.is_here(at) {
+          asked.sent(503, 0)
+          conn
+          ..send_response(503, "", extra_headers={ "Retry-After": "2" })
+          .end_response()
+          return
+        }
         match sites {
           One(site) if path == site.cable.unwrap_or("\{site.root}/cable") => {
             asked.event = site.name
@@ -759,6 +776,10 @@ async fn main {
           if events.path_of(path) is Some(at) {
             let event = events.enter(at) catch {
               e if @async.is_being_cancelled() => raise e
+              Soon | At(_) as e => {
+                elsewhere(e, asked, request, conn)
+                return
+              }
               Missing(name) => {
                 asked.problem(
                   "\{name} is in the index, but there's no database",
@@ -792,20 +813,21 @@ async fn main {
       let writing = if opened
         is Some(({ home: Some(home), .. }, { due: Some(due), .. })) &&
         !(request.meth is (Get | Head)) {
-        home.before(due)
-        Some(due)
+        home.before(due) catch {
+          Shut => {
+            elsewhere(Soon, asked, request, conn)
+            return
+          }
+          e => raise e
+        }
+        Some((home, due))
       } else {
         None
       }
+      // (At the very end, as files may still be sent after the answer.)
+      defer (if writing is Some((home, due)) { home.over(due) })
       let answer = {
-        defer {
-          if writing is Some(due) {
-            due.writing -= 1
-          }
-          if opened is Some((events, event)) {
-            events.look(event)
-          }
-        }
+        defer (if opened is Some((events, event)) { events.look(event) })
         answer(asked, site, sites, logins, request, path, headers, body)
       }
       if live is Some(live) {
@@ -914,12 +936,19 @@ async fn main {
         // It's not closed while its songs are sent.
         if opened is Some((_, event)) {
           event.users += 1
+          // (That it's sent is noted in it.)
+          if event.due is Some(due) {
+            due.writing += 1
+          }
         }
         background.spawn_bg(allow_failure=true, () => {
           // That they're there is a change too.
           defer (if opened is Some((events, event)) {
             events.look(event)
             event.done()
+            if events.home is Some(home) && event.due is Some(due) {
+              home.over(due)
+            }
           })
           upload(site, sign) catch {
             e if @async.is_being_cancelled() => raise e

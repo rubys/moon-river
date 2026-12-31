@@ -54,6 +54,8 @@ priv struct Opened {
   /// If it's sent home, how that is going, and how many changes SQLite had counted when that was last looked at.
   due : Due?
   mut changes : Int64
+  /// Whether it can only be looked at.
+  mut shut : Bool
 }
 
 ///|
@@ -256,6 +258,7 @@ async fn Events::enter(self : Events, path : String) -> Opened {
     }
     demo.last = now
   }
+  self.look_out(path)
   let found = if self.open.get(path) is Some(event) {
     event
   } else {
@@ -274,10 +277,23 @@ async fn Events::enter(self : Events, path : String) -> Opened {
       Some(event) => event
       None => {
         let event = self.open_event(path)
+        // Who has it may have changed while it was copied, and the copy with it.
+        if self.home is Some(home) &&
+          event.due is Some(due) &&
+          !(home.act(due.name) is Some(Open | Close | Wait) &&
+          home.dues.get(due.name) is Some(now) &&
+          physical_equal(now, due)) {
+          event.site.db.sql.close()
+          raise Soon
+        }
         self.open[path] = event
         event
       }
     }
+  }
+  if self.home is Some(home) && found.due is Some(due) {
+    // (What someone is changing already may be finished. It's shut after that.)
+    found.shut_if(!(home.act(due.name) is Some(Open)) && due.writing == 0)
   }
   // Nothing waits between here and the caller, so it can't be closed first.
   self.asked += 1
@@ -293,7 +309,7 @@ async fn Events::open_event(self : Events, path : String) -> Opened {
   if path == "demo" && self.demo is Some(demo) {
     return self.open_demo(demo, event)
   }
-  let due = if self.home is Some(home) && home.ours.contains(event.name) {
+  let due = if self.home is Some(home) && home.has(event.name) {
     Some(home.fetch(event.name))
   } else {
     self.from.fetch(event.name, self.volume)
@@ -323,7 +339,7 @@ async fn Events::open_event(self : Events, path : String) -> Opened {
     },
     auth: self.common.auth.map(auth => { ..auth, owner: event.owner, }),
   }
-  { site, users: 0, last: 0, due, changes: total(db), }
+  { site, users: 0, last: 0, due, changes: total(db), shut: false, }
 }
 
 ///|
@@ -356,7 +372,7 @@ async fn Events::open_demo(
     storage: None,
     cloud: None,
   }
-  { site, users: 0, last: 0, due: None, changes: 0, }
+  { site, users: 0, last: 0, due: None, changes: 0, shut: false, }
 }
 
 ///|
