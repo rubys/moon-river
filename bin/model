@@ -1,6 +1,6 @@
 #!/bin/bash
 # Looks at everything that can happen in a model in models/, up to the limits it's given: `bin/model [CHANGES DECISIONS LOSSES WAITING]`.
-# Needs Java. See docs/DEVELOPING.md, Models.
+# Needs Java 21 or later. See docs/DEVELOPING.md.
 root=$(cd "$(dirname "$0")/.." && pwd)
 quint=$root/test/node_modules/.bin/quint
 set -- "${1:-2}" "${2:-4}" "${3:-1}" "${4:-1}" "${@:5}"
