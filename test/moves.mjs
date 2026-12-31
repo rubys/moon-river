@@ -75,6 +75,7 @@ const usual = async () => {
   // The cloud doesn't answer for one of them.
   await p.b.heat(one, 22); await p.b.heat(two, 23); p.cloud.faults = ["hang"]; await p.ask("POST", `/events/${one}/move?to=c`); await soon(() => !p.cloud.faults.length);
   is("one that has to wait doesn't hold up another", `${await p.move(two, "c")} ${p.here("c", two)} ${await p.owner(one)}`, "0 2027-beta-spring: c has it 23 b to c");
+  await sleep(1100); await p.move(two, "a"); is("that hosts wait for news isn't a problem, or worth a line", /\/hosts|took/.test(p.admin.said), false);
   is("the admin's machine is healthy", await p.admin.is("ok", "events", "moving", "late"), "200 true 3 1 0");
   await p.end();
 };

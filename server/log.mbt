@@ -187,6 +187,8 @@ priv struct Asked {
   mut querying : Double
   /// It's not worth a line if it went well: a script, say.
   mut quiet : Bool
+  /// It's answered when there's something to say, so it isn't slow.
+  mut waits : Bool
   /// What it sent, for the log that's kept, and its place among what was answered.
   mut more : Map[String, Json]
 }
@@ -218,6 +220,7 @@ fn Asked::new(from : @socket.Addr, request : @http.Request) -> Asked {
     queries: 0,
     querying: 0,
     quiet: false,
+    waits: false,
     more: Map([]),
   }
 }
@@ -286,7 +289,7 @@ fn Asked::problem(
 fn Asked::done(self : Asked) -> Unit {
   let took = @async.now() - self.started
   let socket = self.status == 101
-  if took >= SLOW && !socket {
+  if took >= SLOW && !socket && !self.waits {
     self.problem(
       "took \{seconds(took)} s, \{micro(self.querying)} of it for \{self.queries} queries",
       severity="WARN",

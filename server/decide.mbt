@@ -455,6 +455,8 @@ async fn admin_main(address : @socket.Addr) -> Unit {
       match (request.meth, parts) {
         (Get, ["", "hosts"]) => {
           asked.quiet = true
+          asked.waits = true
+          asked.quiet = true
           let host = given.get("host").unwrap_or("")
           if !decider.hosts.contains(host) {
             answer(404, { "error": "there's no such host in the index" })
