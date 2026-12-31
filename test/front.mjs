@@ -61,7 +61,8 @@ await p.start("admin"); is("and it's well again", await soon(async () => (await 
 await p.b.stop("SIGKILL"); const lost = await at(second, one, "/event/start_heat", form(50));
 is("a form to a host that's gone may not be saved, it says", `${lost.status} ${/may not have been saved/.test(lost.text)}`, "502 true");
 is("a page says to wait, and comes back", (await at(second, one)).headers.get("retry-after"), "3");
-await p.move(one, "a", "force"); is("once it's forced, it's found", `${(await at(second, one)).status} ${await heat(second, one, 51) < 400} ${p.here("a", one)}`, "200 true 51");
+// (The admin's machine has only just started, and moves nothing to a host that it hasn't heard from.)
+is("it's taken from it by force", `${await soon(async () => (await p.ask("GET", "/events")).hosts.a.heard !== null, 15_000)} ${(await p.move(one, "a", "force")).split(" ")[0]}`, "true 0"); is("once it's forced, it's found", `${(await at(second, one)).status} ${await heat(second, one, 51) < 400} ${p.here("a", one)}`, "200 true 51");
 // A host that takes a form and doesn't answer: it isn't sent again.
 await p.a.stop("SIGTERM"); is("the list of events is had from the last one that's up", (await at(second, "/studios/", "")).status, 200); let took = 0; const deaf = createServer((q, r) => { q.resume(); q.on("end", () => { if (q.method === "POST") took++; q.socket.destroy(); }); }).listen(p.a.port, "127.0.0.1"); await sleep(50);
 await at(second, one, "/event/start_heat", form(60)); is("a form that may have been taken is sent once", took, 1); deaf.close();
