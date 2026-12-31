@@ -31,7 +31,7 @@ is "live updates" "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "${me[@]}" -H '
 is "fetches over https" "$("$tool" run --rm --init -e EVENTS_FROM=cloud -e BUCKET_NAME=moon-river-none -e AWS_ACCESS_KEY_ID=none -e AWS_SECRET_ACCESS_KEY=none "$image" 2>&1 | grep -c 'no such bucket')" 1
 build=$("$tool" logs "$id" 2>&1 | grep -o '"build":"[^"]*"' | sort -u | cut -d'"' -f4)
 is "its log says what it was built from" "$build" "${BUILD:-$build}"; echo "     built from: ${build:-nothing that it says}"; [ -n "$build" ] || bad=1
-is "isn't root" "$("$tool" exec "$id" id -un)" moon
+is "isn't root, and has its disk" "$("$tool" exec "$id" sh -c 'for p in /proc/[0-9]*; do [ "$(cat $p/comm)" != moon-river ] || stat -c %U $p; done; stat -c %U /tmp/events' | xargs)" "moon moon"
 is "has no event, or source" "$("$tool" exec "$id" sh -c 'find /app -name "*.sqlite3*" -o -name "*.mbt" -o -name "*.yml" | wc -l' | tr -d ' ')" 0
 "$tool" exec "$id" sh -c 'grep -h VmHWM /proc/[0-9]*/status | sort -k2 -n | tail -1' | sed 's/VmHWM:/memory at most:/'
 echo "size, compressed: $("$tool" save "$image" | gzip -6 | wc -c | tr -d ' ') bytes"

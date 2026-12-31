@@ -33,11 +33,12 @@ RUN apt-get update -qq && apt-get install --no-install-recommends -yq apache2-ut
     rm -rf /var/lib/apt/lists/* && useradd --create-home moon
 COPY --from=typst /usr/local/bin/typst /usr/local/bin/
 WORKDIR /app
-COPY --from=build /src/bin/moon-river bin/
+COPY --from=build /src/bin/moon-river /src/bin/as-moon bin/
 COPY head.html ./
 COPY typst typst
 COPY public public
-USER moon
+# It starts as root only to be given its disk.
+ENTRYPOINT ["bin/as-moon"]
 ENV LISTEN=0.0.0.0 PORT=3000
 EXPOSE 3000
 CMD ["bin/moon-river"]

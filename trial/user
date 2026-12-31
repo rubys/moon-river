@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run on the trial's machine: `./user fly` makes a key to the storage for a machine that's elsewhere, and writes it out as two lines for
+# its settings, so send that on to where it's needed. It can read everything, and add copies and logs. Again makes a new one, and the old one ends.
+set -eu; cd "$(dirname "$0")"; umask 077; name=${1:?usage: ./user NAME}
+[[ $name =~ ^[a-z][a-z0-9-]*$ ]] || { echo "$name can't be a name" >&2; exit 1; }
+[ ! -t 1 ] || { echo "it isn't shown on a screen: send it to a file or a program" >&2; exit 1; }
+. ./s3.env; . ./rclone.sh; secret=$(openssl rand -hex 32)
+export ADMIN_ACCESS_KEY_ID=$ROOT_ACCESS_KEY ADMIN_SECRET_ACCESS_KEY=$ROOT_SECRET_KEY ADMIN_ENDPOINT_URL=http://172.30.7.10:7070 ADMIN_REGION=us-east-1
+admin() { docker run --rm --network trial_inside -e ADMIN_ACCESS_KEY_ID -e ADMIN_SECRET_ACCESS_KEY -e ADMIN_ENDPOINT_URL -e ADMIN_REGION versity/versitygw:v1.12.0 admin "$@"; }
+if admin list-users | grep -qw "$name"; then admin update-user --access "$name" --secret "$secret" >/dev/null; else admin create-user --access "$name" --secret "$secret" --role user >/dev/null; fi
+# Everyone there is but this machine's own.
+policy=$(admin list-users | python3 -c '
+import json, re, sys
+who = [l.split()[0] for l in sys.stdin.read().splitlines()[2:] if l.strip()]
+assert who and all(re.fullmatch("[a-z][a-z0-9-]*", w) for w in who), who
+at = "arn:aws:s3:::showcase"; may = lambda action, *what: {"Effect": "Allow", "Principal": {"AWS": who}, "Action": [action], "Resource": list(what)}
+print(json.dumps({"Version": "2012-10-17", "Statement": [may("s3:GetObject", at + "/*"), may("s3:ListBucket", at), may("s3:PutObject", at + "/history/*", at + "/logs/*")]}))')
+. ./moon-river.env; export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+printf 'user = "%s:%s"\n' "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" | curl -fsS -K - --aws-sigv4 aws:amz:us-east-1:s3 -X PUT --data-binary "$policy" "http://172.30.7.10:7070/showcase?policy" >&2
+printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$name" "$secret"

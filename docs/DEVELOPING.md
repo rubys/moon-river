@@ -101,9 +101,11 @@ test/image.sh moon-river                                      # with an event th
 
 `BUILD` is for the log, and `fly deploy` takes the same `--build-arg`. `.dockerignore` lists what may go in, and leaves out everything else, so that no event gets into an image. `test/image.sh` looks for some too.
 
-`fly.toml` is for a trial of every event, apart from showcase: one machine that stays on, without a volume. Events are fetched from showcase's bucket when they're first asked for.
-**What's changed there is lost when the machine restarts, or is deployed to again**, and a banner on every page says so. It needs these secrets, with a key that can only read:
-`BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_ENDPOINT_URL_S3` and `AWS_REGION` if they aren't Tigris's. People sign in as they do at showcase.
+`fly.toml` is for a host of the trial below, `fly`: one machine that stays on, with a disk that grows as showcase's does. Its storage and the admin's machine are the trial's. It needs these secrets:
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, from `./user fly` on the trial's machine, and `ADMIN_KEY`, from `bin/key host fly`.
+**An event that's changed there without having been moved there is only a trial's copy**, lost when it's fetched again, and a banner on its pages says so. (Without `HOST` and the disk, any of this works with a key that can only read, and then that goes for every event.)
+
+The image starts as root to give Moon River its disk, which Fly.io makes root's, and goes on as `moon` (`bin/as-moon`).
 
 ### A trial that's all on one machine
 
@@ -115,6 +117,7 @@ test/image.sh moon-river                                      # with an event th
 | `trial/deploy root@MACHINE` | from here: sends what's committed, builds the image there, does `setup`, and starts both hosts if there are events |
 | `./hosts` | adds the hosts to the index in the trial's own storage, and gives `a` and `b` every other event. The other scripts do this too |
 | `./open` | has `proxy` answer for each part over HTTPS, by a name in DNS: the admin's machine at `MACHINE`, `a.MACHINE`, `b.MACHINE`, and the storage at `showcase.s3.MACHINE`. `trial/deploy` does this too |
+| `./user NAME` | makes a key to the storage for a machine that's elsewhere, and writes it out: it can read everything, and add copies and logs, but change nothing else |
 | `./logs find 2027/boston` | looks through the logs of all of them, which `logs` collects each minute (`bin/logs`) |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 

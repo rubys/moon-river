@@ -1,0 +1,6 @@
+#!/bin/sh
+# In the image: runs what it's given as `moon`, who may write to the disk. A disk that's new may be root's.
+[ "$(id -u)" = 0 ] || exec "$@"
+[ -z "$RAILS_DB_VOLUME" ] || { mkdir -p "$RAILS_DB_VOLUME" && chown moon:moon "$RAILS_DB_VOLUME"; }
+export HOME=/home/moon
+exec setpriv --reuid=moon --regid=moon --init-groups --no-new-privs "$@"

@@ -48,9 +48,10 @@ services:
     image: versity/versitygw:v1.12.0
     # --fsync: what it says it has is on the disk, also if the power goes.
     # A bucket has a name of its own for those who ask from elsewhere.
-    command: --port :7070 --virtual-domain s3.${DOMAIN:?} --health /health --quiet --access-log /dev/null posix --fsync /data
+    # Users other than its own, each with a key that's only for some of it, are in iam/ (./user).
+    command: --port :7070 --iam-dir /iam --virtual-domain s3.${DOMAIN:?} --health /health --quiet --access-log /dev/null posix --fsync /data
     env_file: s3.env          # ROOT_ACCESS_KEY and ROOT_SECRET_KEY
-    volumes: [./s3:/data]
+    volumes: [./s3:/data, ./iam:/iam]
     # Moon River asks a server that goes by a number for /BUCKET/KEY, and one with a name for BUCKET.NAME.
     networks: { inside: { ipv4_address: 172.30.7.10 } }
     restart: unless-stopped
