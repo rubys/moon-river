@@ -495,3 +495,10 @@ One day of a real event was sent again to both apps, from the copy of that morni
 - Each safeguard was taken away in turn, and a rule was then broken each time. One first seemed not to be needed: the limits were too low for what it guards against.
 - What's built already, where a copy replaces the last one if nobody else has changed that, isn't enough for moving. A host that was cut off can come back and send before the new one has, and then it's the new one that's refused.
 - The model isn't the code. It leaves out showcase, the admin's machine being lost, and people finding their way to the right host.
+
+## Storage of our own (December 2026)
+
+Three S3 servers were tried on an empty machine, to have a trial that touches nothing else: Versity's gateway 1.12.0, RustFS 1.1.0 and SeaweedFS 4.60. All refused to put a copy in the place of another, also with eight writers at once, and none lost or cut short a copy that it had acknowledged when it was killed (three times each; the power wasn't cut).
+
+- **Nothing that this app sent could have been stored, by any of them or most likely by Tigris.** S3 wants to be told a file's size first, and the HTTP library left that out: silently, even where it had been given. Events going home had passed every test, and songs too, as both stand-ins took whatever came. **A stand-in has to be as strict as what it stands for**, and what it's strict about has to come from the real thing. Both now refuse as S3 does.
+- Versity's was chosen for the trial: each copy is an ordinary file, and it used the least memory. RustFS didn't give back what had been noted with a file, when it was asked in the way this app does; why wasn't looked into.

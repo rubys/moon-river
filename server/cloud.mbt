@@ -31,6 +31,39 @@ fn signer(cloud : @cloud.Cloud) -> (String, String) -> String {
 }
 
 ///|
+/// Starts putting a file of `size` bytes at a signed address: what's in it is to be written, and the client closed.
+/// S3 refuses a file that it isn't told the size of, and the library leaves that out unless it's given for the request itself.
+async fn putting(
+  url : String,
+  size : Int64,
+  headers : Map[@http.CaseInsensitiveString, String],
+) -> @http.Client {
+  let (host, path) = match url.split("://").to_array() {
+    [scheme, rest] => {
+      guard rest.find("/") is Some(at) else { fail("no path in \{url}") }
+      ("\{scheme}://\{rest[:at]}", rest[at:].to_owned())
+    }
+    _ => fail("no address: \{url}")
+  }
+  let client = @http.Client(host, headers~)
+  errdefer client.close()
+  client.request(Put, path, extra_headers={ "Content-Length": size.to_string() })
+  client
+}
+
+///|
+/// Puts all of it there, and has the answer.
+async fn put(
+  url : String,
+  bytes : Bytes,
+  headers : Map[@http.CaseInsensitiveString, String],
+) -> @http.Response {
+  let client = putting(url, bytes.length().to_int64(), headers)
+  defer client.close()
+  client..write(bytes).end_request()
+}
+
+///|
 /// Sends what's only on this machine's disk to the cloud. What isn't sent will be tried again when there's
 /// next something to send.
 async fn upload(site : @app.Site, sign : (String, String) -> String) -> Unit {
@@ -38,9 +71,8 @@ async fn upload(site : @app.Site, sign : (String, String) -> String) -> Unit {
     guard @fs.exists(file.path) else { continue }
     let f = @fs.open(file.path, mode=ReadOnly)
     defer f.close()
-    let client = @http.put_stream(sign("PUT", file.key), headers={
+    let client = putting(sign("PUT", file.key), f.size(), {
       "Content-Type": file.kind,
-      "Content-Length": f.size().to_string(),
     })
     defer client.close()
     let response = client..write_reader(f).end_request()

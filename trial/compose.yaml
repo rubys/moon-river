@@ -1,0 +1,32 @@
+# A trial of Moon River on a machine of its own, with its own storage. See docs/DEVELOPING.md, "A trial that's all on one machine".
+# Nothing here is open to the world: Docker is set to publish ports on 127.0.0.1 only.
+name: trial
+services:
+  s3:
+    image: versity/versitygw:v1.12.0
+    # --fsync: what it says it has is on the disk, also if the power goes.
+    command: --port :7070 --health /health --quiet --access-log /dev/null posix --fsync /data
+    env_file: s3.env          # ROOT_ACCESS_KEY and ROOT_SECRET_KEY
+    volumes: [./s3:/data]
+    # Moon River asks a server that goes by a number for /BUCKET/KEY, and one with a name for BUCKET.NAME.
+    networks: { inside: { ipv4_address: 172.30.7.10 } }
+    restart: unless-stopped
+    healthcheck: { test: [CMD, wget, -qO-, "http://127.0.0.1:7070/health"], interval: 10s, timeout: 3s, retries: 6 }
+  moon-river:
+    image: moon-river
+    env_file: moon-river.env  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the same two
+    environment:
+      EVENTS_FROM: cloud
+      AWS_ENDPOINT_URL_S3: http://172.30.7.10:7070
+      AWS_REGION: us-east-1
+      BUCKET_NAME: showcase
+      RAILS_DB_VOLUME: /volume
+    volumes: [./volume:/volume]
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [inside]
+    depends_on: { s3: { condition: service_healthy } }
+    restart: unless-stopped
+    # Told to stop, it sends what it has first.
+    stop_grace_period: 30s
+networks:
+  inside: { ipam: { config: [{ subnet: 172.30.7.0/24 }] } }

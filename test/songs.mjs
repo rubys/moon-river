@@ -34,6 +34,7 @@ const cloud = createServer((q, r) => {
   const age = Date.now() - Date.parse(v("Date").replace(/(....)(..)(..)T(..)(..)(..)Z/, "$1-$2-$3T$4:$5:$6Z"));
   log.push(`${q.method} ${key}`);
   if (want !== v("Signature") || id !== "me" || u.pathname.split("/")[1] !== "songs" || age < -2000 || age > v("Expires") * 1000) { log.push("REFUSED"); r.writeHead(403, cors).end(); return; }
+  if (q.method === "PUT" && q.headers["content-length"] === undefined) return r.writeHead(411).end();
   if (q.method === "PUT") {
     const parts = []; q.on("data", d => parts.push(d)); q.on("end", () => { bucket.set(key, { data: Buffer.concat(parts), kind: q.headers["content-type"] }); r.writeHead(200).end(); }); return;
   }

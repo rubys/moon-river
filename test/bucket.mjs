@@ -37,6 +37,8 @@ export async function bucket(admin, port = 0) {
         return end(part ? 206 : 200, headers, part ? had.body.subarray(0, 1) : had.body);
       }
       if (q.method !== "PUT") return end(405);
+      // S3 wants to know how much is coming, and nothing in place of it.
+      if (q.headers["content-length"] === undefined) { log.push(`PUT ${key} 411`); return end(411); }
       const fault = it.faults.shift();
       if (fault === "refuse") { log.push(`PUT ${key} 503`); return end(503); }
       if (fault === "hang") return log.push(`PUT ${key} hangs`);

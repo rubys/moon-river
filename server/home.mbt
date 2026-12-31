@@ -443,8 +443,8 @@ async fn Home::put(
       headers["If-Match"] = due.note.from
     }
   }
-  let (response, _) = @async.with_timeout(60000, () => {
-    @http.put(self.address("PUT", key, headers=signed), bytes, headers~)
+  let response = @async.with_timeout(60000, () => {
+    put(self.address("PUT", key, headers=signed), bytes, headers)
   })
   if response.code == 200 && !whole {
     guard response.headers.get("etag") is Some(from) else {
@@ -493,8 +493,8 @@ async fn Home::enter(self : Home, due : Due, date~ : String? = None) -> Unit {
     date,
     due.note.stamp,
   )
-  let (response, _) = @async.with_timeout(20000, () => {
-    @http.put(self.address("PUT", key), @utf8.encode(entry), headers={
+  let response = @async.with_timeout(20000, () => {
+    put(self.address("PUT", key), @utf8.encode(entry), {
       "Content-Type": "application/json",
     })
   })
