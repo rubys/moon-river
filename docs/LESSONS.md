@@ -563,3 +563,12 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - A page of heats came in 0.16 s from Fly.io and in 1.35 s from Finland, asked for from America. The same event, through the same front.
 - In an earlier run a form got a 503 that's in no host's log. It hasn't come again in 43 more, and isn't explained.
 - A test's script that can't read an answer says nothing about what it's testing: twice here it had changed nothing, or couldn't tell.
+
+## Cloudflare as a host (December 2026)
+
+- **An event goes between a server in Finland, Fly.io and Cloudflare while it's used.** On the real ones, an event that's made up moved six times while 8 people looked at it and one changed it: 802 pages and 34 changes, none refused, each change there for the next to see. A move took 3 to 5 s, with the time to ask for it. The slowest page took 2.1 s and the slowest change 2.9 s.
+- The rules are one piece of code for all of them (`moving/`). What differs is how each hears of news, and holds an event.
+- From America, on a connection that's open: a change takes 0.1 s on Cloudflare and 0.04 s on Fly.io, and the front adds next to nothing. Measured with a new connection each time it had looked like 0.9 s and 0.4 s.
+- Cloudflare asks for news once a minute, and the admin's machine took a host that had been quiet for a minute to be away. It would have refused some moves, now and then. No test is quiet for that long.
+- What's to run each minute there began 8 minutes after it was first deployed.
+- **Twenty faults were all "caught", and none was**: in a copy of the project the test failed for a reason of its own. A run with no fault has to be among them. With that, 14 of 20 were caught; two of the rest needed tests, and four do no harm or can't be seen here.
