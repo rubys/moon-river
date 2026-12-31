@@ -195,8 +195,9 @@ async fn Events::new(
   home~ : Home?,
   head~ : String,
 ) -> Events {
-  // A folder that's used as it is has its own.
-  if !@fs.exists("\{volume}/htpasswd") {
+  // A folder that's used as it is has its own. Otherwise it's as the index has it now, whatever was here before.
+  if !(from is Folder(folder) && folder == volume) ||
+    !@fs.exists("\{volume}/htpasswd") {
     let passwords = index
       .query("SELECT password FROM users WHERE password IS NOT NULL", [])
       .filter_map(row => if row is [Text(line)] { Some(line) } else { None })

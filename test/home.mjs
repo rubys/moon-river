@@ -24,9 +24,9 @@ const place = async (label, env = {}) => {
   const dir = `${run}/${label}`; mkdirSync(dir); const b = await bucket();
   b.put("db/index.sqlite3", readFileSync(run + "/index.sqlite3"));
   for (const name of all) b.put(`db/${name}.sqlite3`, readFileSync(event), { "x-amz-meta-last-modified": "2026-12-01 10:00:00.123456789 UTC" });
-  const start = async (more = {}) => {
+  const start = async (more = {}, how = ["--no-login"]) => {
     const port = next++, clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_|HOST$|WEBHOOK)/.test(k)));
-    const s = spawn(process.env.MOON_RIVER || repo + "bin/moon-river", ["--no-login"], { cwd: repo, env: { ...clean, PORT: port, LOG: "problems", EVENTS_FROM: "cloud", RAILS_DB_VOLUME: dir + "/volume", BUCKET_NAME: "events", AWS_ACCESS_KEY_ID: "me", AWS_SECRET_ACCESS_KEY: "secret", AWS_ENDPOINT_URL_S3: b.url,
+    const s = spawn(process.env.MOON_RIVER || repo + "bin/moon-river", how, { cwd: repo, env: { ...clean, PORT: port, LOG: "problems", EVENTS_FROM: "cloud", RAILS_DB_VOLUME: dir + "/volume", BUCKET_NAME: "events", AWS_ACCESS_KEY_ID: "me", AWS_SECRET_ACCESS_KEY: "secret", AWS_ENDPOINT_URL_S3: b.url,
       HOST: "here", SEND_AFTER: 200, LATE_AFTER: 1000, RETRY_AFTER: 50, ...env, ...more } });
     servers.add(s); s.said = ""; s.stdout.on("data", d => s.said += d); s.stderr.on("data", d => s.said += d); s.ended = new Promise(done => s.on("exit", code => { servers.delete(s); done(code); }));
     if (!await soon(() => /on http/.test(s.said) || s.exitCode !== null) || s.exitCode !== null) { s.failed = true; return s; }
@@ -133,6 +133,12 @@ const index = async () => {
   const before = p.b.files.get("db/index.sqlite3").body; p.b.put("db/index.sqlite3", readFileSync(newer)); p.b.put("db/2029-alpha.sqlite3", readFileSync(event));
   s = await p.start(); is("is there after the next start, one that's gone from it isn't, and what's here stays", `${(await s.get("2029-alpha")).status} ${(await s.get("2028-alpha")).status} ${p.here(one)}`, "200 404 6"); await s.stop("SIGTERM");
   s = await p.start({ AWS_ENDPOINT_URL_S3: "http://127.0.0.1:9" }); is("if the cloud can't be reached it starts with the one it has, and says so", `${(await s.get("2029-alpha")).status} ${(await s.get(one)).status} ${/the index can't be fetched/.test(s.said)}`, "200 200 true"); await s.stop("SIGKILL");
+  // Who may sign in, and with which password, is as the index has it now.
+  const says = async word => { const f = p.dir + "/who.sqlite3"; copyFileSync(newer, f); sql(f, `INSERT INTO users VALUES (1, 'ann', '${execFileSync("htpasswd", ["-nbm", "ann", word], { encoding: "utf8" }).trim()}', 'Alpha')`); p.b.put("db/index.sqlite3", readFileSync(f)); s = await p.start({}, []); };
+  const enter = async word => (await fetch(`http://127.0.0.1:${s.port}${path(one)}/people`, { headers: { Authorization: "Basic " + btoa("ann:" + word), "X-Forwarded-For": "192.0.2.1" } })).status;
+  await says("first"); is("someone new may sign in", `${await enter("first")} ${await enter("other")}`, "200 401"); await s.stop("SIGTERM");
+  await says("second"); is("a password that's changed is the one that counts", `${await enter("second")} ${await enter("first")}`, "200 401"); await s.stop("SIGTERM");
+  p.b.put("db/index.sqlite3", readFileSync(newer)); s = await p.start({}, []); is("and who's gone from it may not", await enter("second"), 401); await s.stop("SIGTERM");
   p.b.put("db/index.sqlite3", Buffer.from("not a database")); s = await p.start(); is("so it does if what comes isn't one", (await s.get("2029-alpha")).status, 200); await s.stop("SIGTERM"); await p.b.close();
 };
 await Promise.all([index(), trial(), usual(), wrong(), lost()]); await Promise.all([1, 2, 3, 4].map(chaos));
