@@ -1,7 +1,7 @@
-// Sending an event home from its object. What's sent, when, and what's refused are as in server/home.mbt, which says why.
+// Copies of an event in the cloud, from its object. What's sent, when, and under what name are as in server/home.mbt, which says why.
 // An alarm does it, so that it's done even if the object sleeps, or Cloudflare moves it, in between.
 import { Database } from './sqlite.mjs';
-import { address, after, inventory } from './object.js';
+import { address, after, copy, listing, newest } from './object.js';
 
 const CHANGED = 'x-amz-meta-last-modified', WRITER = 'x-amz-meta-writer', PATIENCE = 300_000;
 const q = s => '"' + s.replaceAll('"', '""') + '"';
@@ -37,11 +37,20 @@ export function file({ schema, rows }, all) {
 }
 
 export class Home {
-  /** `object`: the event's. What has to be known is kept with the event, and goes with it. */
+  /** `object`: the event's. What has to be known is kept with the event, and goes with it:
+   *  n        the last copy of this turn that's known to be in the cloud, or 0
+   *  stamp    when that says the event was changed
+   *  writer   what's signed with, to know its own if the answer to a sending is lost
+   *  count    how many changes there have been
+   *  changed  when the first was that isn't in the cloud, or 0; and since, the same, for the list
+   *  doubt    there was a copy that this didn't know of and didn't send
+   *  seq      goes up when what the list should say does; told is what it's known to say */
   constructor(object, ctx, env) {
     Object.assign(this, { object, ctx, env });
     this.all = sql => object.sql.exec(sql).raw().toArray();
-    this.soon = +(env.SEND_AFTER ?? 60_000); this.quiet = +(env.TELL_AFTER ?? 900_000); this.retry = +(env.RETRY_AFTER ?? 10_000);
+    this.soon = +(env.SEND_AFTER ?? 300_000); this.retry = +(env.RETRY_AFTER ?? 10_000);
+    // Until events can be moved, it's everyone's first turn.
+    this.turn = `1-${env.HOST ?? 'cloudflare'}`;
   }
 
   get note() { return this.ctx.storage.kv.get('home') ?? null; }
@@ -52,14 +61,11 @@ export class Home {
   changed() {
     const { note } = this, now = Date.now();
     if (!note) return;
-    this.set({ count: note.count + 1, last: now, changed: note.changed || now });
+    this.set({ count: note.count + 1, ...(note.changed ? {} : { changed: now, since: now, seq: note.seq + 1 }) });
   }
 
   /** When there's next something to do, or null. */
-  at({ changed, rest, last, next }) {
-    if (!changed && !rest) return null;
-    return Math.max(changed ? changed + this.soon : rest === 2 ? 0 : last + this.quiet, next);
-  }
+  at({ changed, next, seq, told }) { return changed ? Math.max(changed + this.soon, next) : seq > told ? next : null; }
 
   /** Has the alarm go off when it should. Without a pause after what it's for, the two are saved together. */
   plan() {
@@ -72,6 +78,19 @@ export class Home {
    * set again, for now: it finds out itself when there's something to do. (The same time again wouldn't count as a change.) */
   woken() { if (this.note && this.at(this.note) !== null) this.ctx.storage.setAlarm(Date.now() + 1); }
 
+  /** Has the list of what isn't in the cloud yet say how it is here. The list is one for all events, so that how
+   * they are can be asked without waking any. */
+  async tell() {
+    const { note } = this;
+    if (!note || note.told >= note.seq) return;
+    const { name, since, doubt, seq } = note;
+    await this.env.INDEX.get(this.env.INDEX.idFromName('index')).hear(name, since, doubt, seq);
+    if (this.note && this.note.told < seq) this.set({ told: seq });
+  }
+
+  /** The same, right after a change, when nothing waits for it: if it fails, the alarm does it. */
+  async try_to_tell() { try { await this.tell(); } catch (e) { console.error(`${this.note?.name} couldn't be listed: ${e.message}`); } }
+
   async alarm() {
     const { note } = this;
     this.planned = undefined;
@@ -79,92 +98,86 @@ export class Home {
     // (One that was set for an earlier change may be early.)
     if (this.at(note) <= Date.now()) {
       try {
-        if (note.changed) await this.send(); else if (note.rest === 2) await this.enter(); else await this.tell();
+        // First, as sending may fail.
+        await this.try_to_tell();
+        if (note.changed) await this.send();
+        await this.tell();
         if (this.note) this.set({ failures: 0, next: 0 });
       } catch (e) {
         const failures = (this.note?.failures ?? 0) + 1;
-        console.error(`${note.name} isn't home yet, try ${failures}: ${e.message}`);
+        console.error(`${note.name} isn't in the cloud yet, try ${failures}: ${e.message}`);
         if (this.note) this.set({ failures, next: Date.now() + Math.min(this.retry * 2 ** Math.min(failures - 1, 5), PATIENCE) });
       }
     }
     this.planned = undefined; this.plan();
   }
 
-  async ask(method, key, { signed = {}, headers = {}, body } = {}) {
+  async ask(method, key, { signed = {}, headers = {}, query = '[]', body } = {}) {
     const e = this.env, cloud = { endpoint: e.AWS_ENDPOINT_URL_S3 || 'https://fly.storage.tigris.dev', bucket: e.BUCKET_NAME, region: e.AWS_REGION || 'auto', id: e.AWS_ACCESS_KEY_ID, secret: e.AWS_SECRET_ACCESS_KEY };
-    return fetch(address(JSON.stringify(cloud), method, key, Math.floor(Date.now() / 1000), JSON.stringify(signed)), { method, headers: { ...signed, ...headers }, body, signal: AbortSignal.timeout(60_000) });
+    return fetch(address(JSON.stringify(cloud), method, key, Math.floor(Date.now() / 1000), JSON.stringify(signed), query), { method, headers: { ...signed, ...headers }, body, signal: AbortSignal.timeout(60_000) });
   }
 
-  /** The status of putting a file there: 412 if `whole` is false and it isn't the version this came from. */
-  async put(key, body, changed, whole = false) {
-    const { from, writer } = this.note;
-    const r = await this.ask('PUT', key, { signed: { [CHANGED]: changed, [WRITER]: writer }, headers: whole ? {} : { 'If-Match': from }, body });
-    await r.body?.cancel();
-    if (r.status === 200 && !whole) { if (!r.headers.get('etag')) throw new Error("the cloud doesn't say which version it now has"); this.set({ from: r.headers.get('etag') }); }
-    return r.status;
+  /** The number of the last copy after the `n`th that this turn has in the cloud, or `n` if there's none. */
+  async newest(name, n) {
+    for (;;) {
+      const r = await this.ask('GET', '', { query: listing(name, this.turn, n) }), said = await r.text();
+      if (!r.ok) throw new Error(`the cloud answered ${r.status} for what it has of ${name}`);
+      const [last, more] = JSON.parse(newest(said, name, this.turn));
+      if (!more) return Math.max(n, last);
+      if (last <= n) throw new Error(`the cloud has more of ${name}, and doesn't say what`);
+      n = last;
+    }
   }
 
-  /** Whether what's in the cloud was sent from here, by a try whose answer never came. This is then what comes after it. */
+  /** Whether a copy that's there was sent from here, by a try whose answer never came. */
   async own(key) {
     const r = await this.ask('GET', key, { headers: { Range: 'bytes=0-0' } }); await r.body?.cancel();
-    if (!r.ok || r.headers.get(WRITER) !== this.note.writer || !r.headers.get('etag')) return false;
-    this.set({ from: r.headers.get('etag'), stamp: r.headers.get(CHANGED) ?? '' });
-    return true;
+    if (!r.ok) throw new Error(`the cloud answered ${r.status} for ${key}`);
+    return r.headers.get(WRITER) === this.note.writer;
   }
 
   async send() {
     // Nothing waits between these, so the copy is of one moment.
-    const { name, count, apart } = this.note, data = this.object.dump(), date = this.object.date();
-    if (date === null) throw new Error("there's no event in it");
-    const body = file(data, this.all), key = `db/${name}.sqlite3`, now = Math.floor(Date.now() / 1000);
-    let stamp = after(now, this.note.stamp), status = apart ? 412 : await this.put(key, body, stamp);
-    if (status === 412 && !apart && await this.own(key)) { stamp = after(now, this.note.stamp); status = await this.put(key, body, stamp); }
-    // Only now is it known to be stored. What's changed meanwhile isn't.
-    const sent = () => this.note.count === count ? 0 : Date.now();
-    if (status === 412) {
-      this.set({ apart: true });
-      const aside = `apart/${name}.${this.note.writer}.sqlite3`; status = await this.put(aside, body, stamp, true);
-      if (status !== 200) throw new Error(`the cloud answered ${status}`);
-      console.error(`${name} was changed by someone else since it came here. What's here is kept apart, as ${aside}, and hasn't replaced theirs`);
-      return this.set({ changed: sent() });
+    const { name, count, writer, n: before, stamp: last } = this.note, data = this.object.dump();
+    if (this.object.date() === null) throw new Error("there's no event in it");
+    const body = file(data, this.all), stamp = after(Math.floor(Date.now() / 1000), last); let n = before + 1, key;
+    for (let tries = 1; ; tries++) {
+      key = copy(name, this.turn, n);
+      const r = await this.ask('PUT', key, { signed: { [CHANGED]: stamp, [WRITER]: writer }, headers: { 'If-None-Match': '*' }, body }); await r.body?.cancel();
+      if (r.status === 200) break;
+      if (r.status !== 412 || tries === 5) throw new Error(`the cloud answered ${r.status}`);
+      // There's one by that name. If it's this one's own, one more does no harm.
+      if (!await this.own(key) && !this.note.doubt) {
+        this.set({ doubt: true, seq: this.note.seq + 1 });
+        console.error(`${key} was there already, and this didn't send it. Something else has the event too, or what's here began from an older copy. Both are kept`);
+      }
+      n = await this.newest(name, n) + 1;
     }
-    if (status !== 200) throw new Error(`the cloud answered ${status}`);
-    this.set({ stamp, rest: 2, changed: sent() });
-    console.log(`sent ${name}: ${body.length} bytes`);
-    await this.enter();
+    // Only now is it known to be stored. What's changed meanwhile isn't.
+    if (!this.note) return;
+    const since = this.note.count === count ? 0 : Date.now();
+    this.set({ n, stamp, changed: since, since, seq: this.note.seq + 1 });
+    console.log(`sent ${key}: ${body.length} bytes`);
   }
 
-  async enter() {
-    const { name, from, stamp } = this.note, [key, entry] = JSON.parse(inventory(name, from, this.object.date() ?? '', stamp));
-    const r = await this.ask('PUT', key, { headers: { 'Content-Type': 'application/json' }, body: entry }); await r.body?.cancel();
-    if (r.status !== 200) throw new Error(`the cloud answered ${r.status} for ${key}`);
-    this.set({ rest: this.env.WEBHOOK ? 1 : 0 });
-  }
-
-  async tell() {
-    const { stamp, name } = this.note, r = await fetch(this.env.WEBHOOK, { signal: AbortSignal.timeout(120_000) }); await r.body?.cancel();
-    if (r.status !== 200) throw new Error(`the webhook answered ${r.status}`);
-    if (this.note?.stamp === stamp && this.note.rest === 1) this.set({ rest: 0 });
-    console.log(`told of ${name}`);
-  }
-
-  /** From now on it's sent home: if what's here is what's in the cloud, value for value, and so comes from that version. */
+  /** From now on it's copied to the cloud when it changes: if what's here is what's there, value for value, so that nothing's lost by going on from it. */
   async begin(name) {
-    if (this.note) return { error: 'it is sent home already' };
+    if (this.note) return { error: 'it is sent already' };
     if (!this.env.AWS_ACCESS_KEY_ID || !this.env.AWS_SECRET_ACCESS_KEY || !this.env.BUCKET_NAME) return { error: 'the Worker has no key to the cloud' };
-    const r = await this.ask('GET', `db/${name}.sqlite3`);
+    let n; try { n = await this.newest(name, 0); } catch (e) { return { error: e.message }; }
+    const r = await this.ask('GET', n ? copy(name, this.turn, n) : `db/${name}.sqlite3`);
     if (!r.ok) { await r.body?.cancel(); return { error: `the cloud answered ${r.status} for it` }; }
-    const from = r.headers.get('etag'), stamp = r.headers.get(CHANGED) ?? '', bytes = new Uint8Array(await r.arrayBuffer()); let theirs;
+    const stamp = r.headers.get(CHANGED) ?? '', bytes = new Uint8Array(await r.arrayBuffer()); let theirs;
     try { const db = new Database(bytes); try { theirs = values(sql => db.run(sql)); } finally { db.close(); } } catch (e) { return { error: `what's in the cloud can't be read: ${e.message}` }; }
     if (values(this.all) !== theirs) return { error: "what's here isn't what's in the cloud: load it again" };
-    if (!from) return { error: "the cloud doesn't say which version it has" };
-    this.set({ name, from, stamp, writer: `cloudflare-${crypto.randomUUID()}`, count: 0, changed: 0, last: 0, rest: 0, apart: false, failures: 0, next: 0 });
+    this.set({ name, n, stamp, writer: `cloudflare-${crypto.randomUUID()}`, count: 0, changed: 0, since: 0, doubt: false, seq: 1, told: 0, failures: 0, next: 0 });
+    this.plan(); await this.try_to_tell();
     return { home: true };
   }
 
   /** For whoever looks after it. */
   state() {
     const { note } = this;
-    return !note ? 'never sent home' : note.apart ? "kept apart: someone else changed it" : note.changed ? `not sent yet${note.failures ? `, after ${note.failures} tries` : ''}` : note.rest ? 'sent, and not copied on yet' : 'home';
+    return !note ? 'never sent' : `${note.changed ? `not sent yet${note.failures ? `, after ${note.failures} tries` : ''}` : note.n ? `sent, ${note.n} so far` : 'as it was in the cloud'}${note.doubt ? ', and there was a copy that something else sent' : ''}`;
   }
 }

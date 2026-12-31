@@ -1,27 +1,23 @@
-// Sending events home. What's changed in an event that's this host's to run is copied to the cloud about a minute later,
-// so that a machine that's lost takes no more than that with it. Once nothing has changed for a while, or when this
-// stops, whatever copies the cloud to the admin's machine is told (WEBHOOK).
+// Copies of events, in the cloud. An event of this host's that has changed is copied there a few minutes later, so that
+// a machine that's lost takes no more than that with it. Each copy is a new file, and none ever takes the place of
+// another: going back to before a mistake is choosing an older one. docs/PLAN.md, "Where an event is, and moving it".
 //
 // An event is only sent if the index says it's on this host (HOST). In a trial none is, so nothing's ever sent.
-// A copy is only ever put in the place of the one it came from. If someone else has changed that, this one is kept
-// apart, and the log says so: neither is lost.
 
 ///|
 /// What has to be known after a restart, in a file for each event.
 #derive(ToJson, FromJson)
 priv struct Note {
-  /// Which version in the cloud this copy came from, or was last sent as. "" if there was none.
-  mut from : String
-  /// When that says it was changed.
+  /// The last copy of this host's turn that's known to be in the cloud, or 0.
+  mut n : Int32
+  /// When that says the event was changed.
   mut stamp : String
-  /// What this copy signs with, to know its own again if it's not told that a sending worked.
+  /// What this copy signs with, to know its own if it's not told that a sending worked.
   writer : String
-  /// There may be something here that isn't there.
-  mut unsent : Bool
-  /// What's left to do for what was sent: 2 to have it copied on, 1 to tell that there's something to copy.
-  mut rest : Int32
-  /// Someone else changed the event.
-  mut apart : Bool
+  /// Since when there may be something here that isn't there, in milliseconds since 1970, or 0.
+  mut since : Int64
+  /// There was a copy that this didn't know of and didn't send. Something else is this host too, or this began from a copy that wasn't the last.
+  mut doubt : Bool
 }
 
 ///|
@@ -39,7 +35,6 @@ priv struct Due {
   /// The first change that hasn't been sent, in milliseconds, or 0, and the last one of all. Only a copy that's known to
   /// have been stored makes it 0: sending can end anywhere, as when this is told to stop, without a word.
   mut changed : Int64
-  mut last : Int64
   mut failures : Int32
   /// Not before this, after a failure.
   mut next : Int64
@@ -49,12 +44,13 @@ priv struct Due {
 priv struct Home {
   cloud : @cloud.Cloud
   host : String
-  hook : String?
+  /// This host's turn to have its events. Until they can be moved, it's the first.
+  turn : String
   volume : String
   /// Milliseconds from a change until it's sent.
   soon : Int64
-  /// How long nothing has to change before the admin's machine is told.
-  quiet : Int64
+  /// How long after a change it's a problem that it isn't there.
+  late : Int64
   /// The first wait after a failure.
   retry : Int64
   /// The databases that are this host's.
@@ -90,10 +86,10 @@ async fn Home::new(index : @db.Db, from : String, volume : String) -> Home? {
   let home : Home = {
     cloud,
     host,
-    hook: env("WEBHOOK"),
+    turn: "1-\{host}",
     volume,
-    soon: milliseconds("SEND_AFTER", 60_000),
-    quiet: milliseconds("TELL_AFTER", 900_000),
+    soon: milliseconds("SEND_AFTER", 300_000),
+    late: milliseconds("LATE_AFTER", 900_000),
     retry: milliseconds("RETRY_AFTER", 10_000),
     ours: Map([]),
     dues: Map([]),
@@ -107,15 +103,15 @@ async fn Home::new(index : @db.Db, from : String, volume : String) -> Home? {
   for name in names {
     if @fs.exists(home.note_of(name)) && @fs.exists("\{volume}/\{name}.sqlite3") {
       let due = home.known(name)
-      if due.note.unsent {
-        due.changed = @async.now()
+      if due.note.since > 0 {
+        // It has waited already.
+        due.changed = @async.now() - home.soon
         say("\{name} may have changes that weren't sent")
       }
-      due.last = @async.now()
     }
   }
   say(
-    "\{names.length()} events are this host's, \{host}, and sent home\{if home.hook is None { "; there's no WEBHOOK to tell" } else { "" }}",
+    "\{names.length()} events are this host's, \{host}, and copied to the cloud when they change",
   )
   Some(home)
 }
@@ -132,9 +128,10 @@ fn Home::address(
   meth : String,
   key : String,
   headers~ : Map[String, String] = Map([]),
+  query~ : Array[(String, String)] = [],
 ) -> String {
   let now = (@env.now() / 1000UL).reinterpret_as_int64()
-  self.cloud.address(meth, key, now~, lasting=300, headers~)
+  self.cloud.address(meth, key, now~, lasting=300, headers~, query~)
 }
 
 ///|
@@ -147,7 +144,6 @@ fn Home::add(self : Home, name : String, note : Note) -> Due {
     writing: 0,
     count: 0,
     changed: 0,
-    last: 0,
     failures: 0,
     next: 0,
   }
@@ -163,7 +159,7 @@ async fn Home::known(self : Home, name : String) -> Due {
   }
   guard @fs.exists(self.note_of(name)) else {
     fail(
-      "\{name} is this host's, but the copy here doesn't say which version it came from: it was copied before this host had it",
+      "\{name} is this host's, but the copy here doesn't say which it is: it was copied before this host had it",
     )
   }
   let note : Note = @json.from_json(
@@ -184,41 +180,65 @@ async fn Home::save(self : Home, due : Due) -> Unit {
 }
 
 ///|
-/// Copies an event of this host's here, unless it's here, and notes which version it is.
+/// The number of the last copy after the `n`th that this host's turn has in the cloud, or `n` if there's none.
+async fn Home::newest(self : Home, name : String, n : Int32) -> Int32 {
+  let folder = @cloud.folder(name, self.turn)
+  for n = n {
+    let (response, data) = @async.with_timeout(20000, () => {
+      let (response, data) = @http.get(
+        self.address("GET", "", query=@cloud.listing(name, self.turn, n)),
+      )
+      (response, data.binary())
+    })
+    if response.code != 200 {
+      fail("the cloud answered \{response.code} for what's in \{folder}")
+    }
+    let (last, more) = @cloud.newest(@utf8.decode_lossy(data), folder)
+    guard more else { break @cmp.maximum(n, last) }
+    guard last > n else { fail("\{folder} has more, and not what") }
+    continue last
+  }
+}
+
+///|
+/// Copies an event of this host's here, unless it's here: the last copy that this host sent or, before there's one,
+/// the event as it was when this host was given it.
 async fn Home::fetch(self : Home, name : String) -> Due {
   let file = "\{self.volume}/\{name}.sqlite3"
   if @fs.exists(file) {
     return self.known(name)
   }
   let started = @env.now()
+  let n = self.newest(name, 0)
+  let key = if n > 0 {
+    @cloud.copy(name, self.turn, n)
+  } else {
+    "db/\{name}.sqlite3"
+  }
   let (response, bytes) = @async.with_timeout(30000, () => {
-    let (response, data) = @http.get(self.address("GET", "db/\{name}.sqlite3"))
+    let (response, data) = @http.get(self.address("GET", key))
     (response, data.binary())
   })
   match response.code {
     200 => ()
-    404 => raise Missing(name)
-    code => fail("\{name}: the cloud answered \{code}")
-  }
-  guard response.headers.get("etag") is Some(from) else {
-    fail("\{name}: the cloud doesn't say which version it is")
+    404 if n == 0 => raise Missing(name)
+    code => fail("\{key}: the cloud answered \{code}")
   }
   if !bytes.has_prefix(b"SQLite format 3\x00") {
-    fail("\{name} isn't a database")
+    fail("\{key} isn't a database")
   }
   let due = self.add(name, {
-    from,
+    n,
     stamp: response.headers.get(@cloud.CHANGED).unwrap_or(""),
     writer: "\{self.host}-\{new_key()}",
-    unsent: false,
-    rest: 0,
-    apart: false,
+    since: 0,
+    doubt: false,
   })
   // Before the copy, so that there's never one without the other.
   self.save(due)
   @fs.write_file("\{file}.part", bytes, permission=0o600)
   @fs.rename("\{file}.part", file, replace=true)
-  say("fetched \{name}: \{bytes.length()} bytes, \{@env.now() - started} ms")
+  say("fetched \{key}: \{bytes.length()} bytes, \{@env.now() - started} ms")
   due
 }
 
@@ -228,11 +248,11 @@ async fn Home::before(self : Home, due : Due) -> Unit {
   due.writing += 1
   due.noting.acquire()
   defer due.noting.release()
-  if !due.note.unsent {
-    due.note.unsent = true
+  if due.note.since == 0 {
+    due.note.since = clock()
     self.save(due) catch {
       e => {
-        due.note.unsent = false
+        due.note.since = 0
         due.writing -= 1
         raise e
       }
@@ -247,26 +267,27 @@ fn Home::after(self : Home, due : Due, changed : Bool) -> Unit {
     let now = @async.now()
     if due.changed == 0 {
       due.changed = now
+      // (It may have been noted for something that changed nothing, long ago.)
+      if due.note.since > 0 {
+        due.note.since = clock()
+      }
     }
-    due.last = now
     due.count += 1
     self.ready.signal()
   }
 }
 
 ///|
+/// Milliseconds since 1970.
+fn clock() -> Int64 {
+  @env.now().reinterpret_as_int64()
+}
+
+///|
 /// When there's next something to do for an event, if there is.
 fn Due::at(self : Due, home : Home) -> Int64? {
-  let at = if self.changed > 0 {
-    self.changed + home.soon
-  } else if self.note.rest == 2 {
-    0
-  } else if self.note.rest == 1 {
-    self.last + home.quiet
-  } else {
-    return None
-  }
-  Some(@cmp.maximum(at, self.next))
+  guard self.changed > 0 else { return None }
+  Some(@cmp.maximum(self.changed + home.soon, self.next))
 }
 
 ///|
@@ -274,12 +295,12 @@ async fn Home::run(self : Home) -> Unit {
   for ;; {
     // What's changed by something that wasn't expected to isn't noted yet.
     for due in self.dues.values().collect() {
-      if due.changed > 0 && !due.note.unsent {
-        due.note.unsent = true
+      if due.changed > 0 && due.note.since == 0 {
+        due.note.since = clock()
         self.note_down(due) catch {
           e if @async.is_being_cancelled() => raise e
           e => {
-            due.note.unsent = false
+            due.note.since = 0
             note("ERROR", "\{due.name} can't be noted as changed: \{e}")
           }
         }
@@ -316,13 +337,7 @@ async fn Home::run(self : Home) -> Unit {
 /// Does what's next for an event. If that fails it's tried again, later each time.
 async fn Home::step(self : Home, due : Due) -> Unit {
   try {
-    if due.changed > 0 {
-      self.send(due)
-    } else if due.note.rest == 2 {
-      self.enter(due)
-    } else if due.note.rest == 1 {
-      self.tell()
-    }
+    self.send(due)
     due.failures = 0
     due.next = 0
   } catch {
@@ -334,7 +349,10 @@ async fn Home::step(self : Home, due : Due) -> Unit {
         PATIENCE,
       )
       due.next = @async.now() + wait
-      note("ERROR", "\{due.name} isn't home yet, try \{due.failures}: \{e}")
+      note(
+        "ERROR",
+        "\{due.name} isn't in the cloud yet, try \{due.failures}: \{e}",
+      )
     }
   }
 }
@@ -349,57 +367,44 @@ async fn Home::send(self : Home, due : Due) -> Unit {
   }
   // From here to the end of the copy nothing waits, so it's of one moment, and whatever's changed after is still unsent.
   let count = due.count
-  let date = {
+  {
     let db = open_database(due.file)
     defer db.sql.close()
     if db.count("SELECT count(*) FROM events", []) == 0 {
       fail("there's no event in it")
     }
-    let date = db.value("SELECT date FROM events", []).text()
     db.exec("VACUUM INTO ?", [Text(copy)])
-    date
   }
   let bytes = @fs.read_file(copy).binary()
   @fs.remove(copy)
-  let key = "db/\{due.name}.sqlite3"
   let now = (@env.now() / 1000UL).reinterpret_as_int64()
-  let mut changed = @cloud.after(now, due.note.stamp)
-  let mut code = if due.note.apart {
-    412
-  } else {
-    self.put(due, key, bytes, changed, whole=false)
-  }
-  // It may be this copy's own, from a try whose answer never came.
-  if code == 412 && !due.note.apart && self.is_own(due, key) {
-    changed = @cloud.after(now, due.note.stamp)
-    code = self.put(due, key, bytes, changed, whole=false)
-  }
-  match code {
-    200 => ()
-    412 => {
-      if !due.note.apart {
-        due.note.apart = true
-        self.note_down(due)
+  let stamp = @cloud.after(now, due.note.stamp)
+  let mut n = due.note.n + 1
+  for tries in 0..<5 {
+    let key = @cloud.copy(due.name, self.turn, n)
+    match self.put(due, key, bytes, stamp) {
+      200 => break
+      // There's one by that name. If it's this copy's own, from a try whose answer never came, one more does no harm.
+      412 if tries < 4 => {
+        if !self.is_own(due, key) && !due.note.doubt {
+          due.note.doubt = true
+          self.note_down(due)
+          note(
+            "ERROR",
+            "\{key} was there already, and this didn't send it. Something else is \{self.host} too, or what's here began from an older copy. Both are kept",
+          )
+        }
+        n = self.newest(due.name, n) + 1
       }
-      let key = "apart/\{due.name}.\{due.note.writer}.sqlite3"
-      let code = self.put(due, key, bytes, changed, whole=true)
-      if code != 200 {
-        fail("the cloud answered \{code}")
-      }
-      note(
-        "ERROR",
-        "\{due.name} was changed by someone else since it came here. What's here is kept apart, as \{key}, and hasn't replaced theirs",
-      )
-      self.sent(due, count)
-      return
+      code => fail("the cloud answered \{code}")
     }
-    code => fail("the cloud answered \{code}")
   }
-  due.note.stamp = changed
-  due.note.rest = 2
+  due.note.n = n
+  due.note.stamp = stamp
   self.sent(due, count)
-  say("sent \{due.name}: \{bytes.length()} bytes, \{@env.now() - started} ms")
-  self.enter(due, date~)
+  say(
+    "sent \{@cloud.copy(due.name, self.turn, n)}: \{bytes.length()} bytes, \{@env.now() - started} ms",
+  )
 }
 
 ///|
@@ -408,8 +413,10 @@ async fn Home::sent(self : Home, due : Due, count : Int32) -> Unit {
   due.noting.acquire()
   defer due.noting.release()
   due.changed = if due.count == count { 0 } else { @async.now() }
-  if due.changed == 0 && due.writing == 0 {
-    due.note.unsent = false
+  due.note.since = if due.changed == 0 && due.writing == 0 {
+    0
+  } else {
+    clock()
   }
   self.save(due)
 }
@@ -422,41 +429,28 @@ async fn Home::note_down(self : Home, due : Due) -> Unit {
 }
 
 ///|
-/// The answer to putting a file there: 412 if `whole` is false and it isn't the version this copy came from.
+/// The answer to putting a file there: 412 if there's one already.
 async fn Home::put(
   self : Home,
   due : Due,
   key : String,
   bytes : Bytes,
-  changed : String,
-  whole~ : Bool,
+  stamp : String,
 ) -> Int32 {
-  let signed = Map([(@cloud.CHANGED, changed), (@cloud.WRITER, due.note.writer)])
-  let headers : Map[@http.CaseInsensitiveString, String] = Map([])
+  let signed = Map([(@cloud.CHANGED, stamp), (@cloud.WRITER, due.note.writer)])
+  let headers : Map[@http.CaseInsensitiveString, String] = {
+    "If-None-Match": "*",
+  }
   for name, value in signed {
     headers[name] = value
   }
-  if !whole {
-    if due.note.from == "" {
-      headers["If-None-Match"] = "*"
-    } else {
-      headers["If-Match"] = due.note.from
-    }
-  }
-  let response = @async.with_timeout(60000, () => {
+  @async.with_timeout(60000, () => {
     put(self.address("PUT", key, headers=signed), bytes, headers)
-  })
-  if response.code == 200 && !whole {
-    guard response.headers.get("etag") is Some(from) else {
-      fail("the cloud doesn't say which version it now has")
-    }
-    due.note.from = from
-  }
-  response.code
+  }).code
 }
 
 ///|
-/// Whether what's in the cloud was sent from this copy. If so, this copy is what comes after it, and has to say so.
+/// Whether a copy that's there was sent from here.
 async fn Home::is_own(self : Home, due : Due, key : String) -> Bool {
   let response = @async.with_timeout(20000, () => {
     let (response, client) = @http.get_stream(self.address("GET", key), headers={
@@ -465,65 +459,40 @@ async fn Home::is_own(self : Home, due : Due, key : String) -> Bool {
     client.close()
     response
   })
-  guard response.code is (200 | 206) &&
-    response.headers.get(@cloud.WRITER) is Some(writer) &&
-    writer == due.note.writer &&
-    response.headers.get("etag") is Some(from) else {
-    return false
-  }
-  due.note.from = from
-  due.note.stamp = response.headers.get(@cloud.CHANGED).unwrap_or("")
-  true
-}
-
-///|
-/// Has what was sent copied on, when that's next done.
-async fn Home::enter(self : Home, due : Due, date~ : String? = None) -> Unit {
-  let date = match date {
-    Some(_) => date
-    None => {
-      let db = open_database(due.file)
-      defer db.sql.close()
-      db.value("SELECT date FROM events", []).text()
-    }
-  }
-  let (key, entry) = @cloud.inventory(
-    due.name,
-    due.note.from,
-    date,
-    due.note.stamp,
-  )
-  let response = @async.with_timeout(20000, () => {
-    put(self.address("PUT", key), @utf8.encode(entry), {
-      "Content-Type": "application/json",
-    })
-  })
-  if response.code != 200 {
+  if !(response.code is (200 | 206)) {
     fail("the cloud answered \{response.code} for \{key}")
   }
-  due.note.rest = if self.hook is None { 0 } else { 1 }
-  self.note_down(due)
+  response.headers.get(@cloud.WRITER) is Some(writer) &&
+  writer == due.note.writer
 }
 
 ///|
-/// Tells that there's something in the cloud to copy, which does for every event that's there.
-async fn Home::tell(self : Home) -> Unit {
-  guard self.hook is Some(hook) else { return }
-  let told = self.dues.values().filter(due => due.note.rest == 1).collect()
-  let stamps = told.map(due => due.note.stamp)
-  // It answers once it's all been copied.
-  let (response, _) = @async.with_timeout(120_000, () => @http.get(hook))
-  if response.code != 200 {
-    fail("the webhook answered \{response.code}")
+/// How it's going, for whoever looks after this: without names, as anyone may ask. `ok` is false if something that was
+/// changed should have been in the cloud by now, or if there's a doubt. An event that hasn't changed isn't counted, however long that is.
+fn Home::health(self : Home) -> Map[String, Json] {
+  let now = clock()
+  let waiting = self.dues.values().filter(due => due.changed > 0).collect()
+  let oldest = waiting
+    .iter()
+    .fold(init=0L, (most, due) => {
+      // (Noted a moment later, if it wasn't expected.)
+      let since = if due.note.since > 0 { due.note.since } else { now }
+      @cmp.maximum(most, now - since)
+    })
+  let overdue = waiting
+    .filter(due => due.note.since > 0 && now - due.note.since > self.late)
+    .length()
+  let doubts = self.dues.values().filter(due => due.note.doubt).count()
+  let number = (n : Int64) => Json::number(n.to_double())
+  {
+    "ok": Json::boolean(overdue == 0 && doubts == 0),
+    "host": Json::string(self.host),
+    "events": number(self.ours.length().to_int64()),
+    "unsent": number(waiting.length().to_int64()),
+    "oldest": number(oldest / 1000),
+    "overdue": number(overdue.to_int64()),
+    "doubts": number(doubts.to_int64()),
   }
-  for i, due in told {
-    // (One may have been sent since.)
-    if due.note.rest == 1 && due.note.stamp == stamps[i] {
-      due.note.rest = 0
-      self.note_down(due)
-    }
-  }
-  say("told of \{told.length()} events")
 }
 
 ///|
@@ -531,39 +500,29 @@ async fn Home::tell(self : Home) -> Unit {
 async fn Home::stop(self : Home) -> Unit {
   for due in self.dues.values().collect() {
     // Something was asked of it that changed nothing.
-    if due.note.unsent && due.changed == 0 {
+    if due.note.since > 0 && due.changed == 0 {
       self.sent(due, due.count)
     }
   }
-  let left = self.dues.values().filter(due => due.at(self) is Some(_)).collect()
+  let left = self.dues.values().filter(due => due.changed > 0).collect()
   if left.is_empty() {
     return
   }
   @async.with_timeout(STOPPING, () => {
-    for tries in 0..<2 {
+    for _ in 0..<2 {
       for due in left {
-        if due.changed > 0 || due.note.rest == 2 {
+        if due.changed > 0 {
           self.step(due)
         }
-      }
-      if left.any(due => due.note.rest == 1) {
-        self.tell() catch {
-          e => note("ERROR", "not told, try \{tries + 1}: \{e}")
-        }
-      }
-      if left.iter().all(due => due.changed == 0 && due.note.rest == 0) {
-        break
       }
     }
   }) catch {
     _ => ()
   }
-  let names = left
-    .filter(due => due.changed > 0 || due.note.rest > 0)
-    .map(due => due.name)
+  let names = left.filter(due => due.changed > 0).map(due => due.name)
   if names.is_empty() {
-    say("everything is home")
+    say("everything is in the cloud")
   } else {
-    note("ERROR", "stopping, and not home yet: \{names.join(", ")}")
+    note("ERROR", "stopping, and not in the cloud yet: \{names.join(", ")}")
   }
 }

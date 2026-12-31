@@ -15,6 +15,7 @@ pub(all) struct Cloud {
 ///|
 /// An address for a file: `meth` is GET or PUT, `now` seconds since 1970, and `lasting` how many it's good for.
 /// `headers`: those that have to come with the request, just as they are here. Their names are in small letters.
+/// `query`: what else is asked, in the order of their names, which are in small letters too. A `key` of "" is the bucket.
 pub fn Cloud::address(
   self : Cloud,
   meth : String,
@@ -22,6 +23,7 @@ pub fn Cloud::address(
   now~ : Int64,
   lasting~ : Int32,
   headers~ : Map[String, String] = Map([]),
+  query~ : Array[(String, String)] = [],
 ) -> String {
   let (scheme, host) = match self.endpoint.split("://").to_array() {
     [scheme, host] => (scheme.to_owned(), host.trim_end(chars="/").to_owned())
@@ -40,12 +42,14 @@ pub fn Cloud::address(
   let signed = [("host", host), ..headers.to_array()]
   signed.sort_by((a, b) => a.0.lexical_compare(b.0))
   let names = signed.map(h => h.0).join(";")
+  // (Capitals come first.)
   let query = [
       ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
       ("X-Amz-Credential", "\{self.id}/\{scope}"),
       ("X-Amz-Date", at),
       ("X-Amz-Expires", lasting.to_string()),
       ("X-Amz-SignedHeaders", names),
+      ..query,
     ]
     .map(q => "\{q.0}=\{encoded(q.1)}")
     .join("&")

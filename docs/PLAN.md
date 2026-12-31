@@ -7,9 +7,9 @@
 ## Next
 
 6. **The index**: locations, users, events and hosts. It includes moving events between hosts, and every host knowing where each event is.
-   - Sending events home, from a server and from Cloudflare: built, and tried only with events and a cloud that are made up. Next it's tried with the real cloud, as far as the admin's machine and back, with an event that doesn't matter.
+   - Copies of events in the cloud, and hosts that say how that's going, from a server and from Cloudflare: built, as in "Where an event is, and moving it", below. Tried only with events that are made up, and not switched on for any real one. What was built before this, where one copy replaced another, is gone.
    - A model in Quint of moving an event between hosts that run this app: done, in `models/moving.qnt`. showcase isn't in it yet: its sync replaces what's in the cloud without looking.
-   - Then copies, health and moving as in "Where an event is, and moving it", below, in place of the part of what's built that replaces one copy with another.
+   - Then moving, tried between two hosts on a machine of its own, with storage of its own. Then what the admin's machine does: asking hosts how they are, telling someone, fetching copies and writing `db/`.
    - Then what moving needs in the schema and at showcase, in both apps.
    - Then the admin's pages, designed again and not copied. The first is the calendar: how many events there were last weekend, how many there are next weekend, and which aren't home yet. Then events, hosts, studios and people. An event can be put on any host, with either app. What's still as in showcase is compared with it. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
    - Also what's left of an event: some JSON pages, emailing invoices, waking the print server.

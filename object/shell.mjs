@@ -46,7 +46,7 @@ export class Event extends DurableObject {
     } catch (e) { if (!(e instanceof Undo)) throw e; }
     for (const { stream, data } of answer.updates) this.tell(stream, data);
     // (Before the answer, so that nobody's told that a change is saved that won't be sent.)
-    if (this.wrote && !this.undo) this.home.plan();
+    if (this.wrote && !this.undo) { this.home.plan(); this.ctx.waitUntil(this.home.try_to_tell()); }
     if (this.env.UPDATES && answer.updates.length) this.ctx.waitUntil((async () => {
       for (const u of answer.updates) await fetch(this.env.UPDATES, { method: 'POST', body: JSON.stringify(u), headers: { 'Content-Type': 'application/json' } });
     })());
@@ -167,14 +167,17 @@ export class Event extends DurableObject {
 }
 class Undo extends Error { }
 
-/** Which events are here, and those who may be let in to each: they came with it, and go with it. */
+/** Which events are here, and those who may be let in to each: they came with it, and go with it. And which of them have
+ * something that isn't in the cloud yet, or don't answer, so that nobody has to ask them all. */
 export class Index extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.known = new Map(); this.make(); }
 
   make() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (name TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, locale TEXT NOT NULL, logo TEXT NOT NULL, open INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS event_users (event TEXT NOT NULL, id INTEGER, userid TEXT, password TEXT, sites TEXT);
-      CREATE TABLE IF NOT EXISTS event_locations (event TEXT NOT NULL, name TEXT, sisters TEXT, user_id INTEGER, trust_level INTEGER)`);
+      CREATE TABLE IF NOT EXISTS event_locations (event TEXT NOT NULL, name TEXT, sisters TEXT, user_id INTEGER, trust_level INTEGER);
+      CREATE TABLE IF NOT EXISTS sending (event TEXT PRIMARY KEY, since INTEGER NOT NULL, doubt INTEGER NOT NULL, seq INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS failing (event TEXT PRIMARY KEY)`);
   }
 
   events() { return this.sql.exec('SELECT name, path FROM events ORDER BY path').toArray(); }
@@ -199,8 +202,28 @@ export class Index extends DurableObject {
       this.sql.exec('DELETE FROM events WHERE name = ?', name);
       this.sql.exec('DELETE FROM event_users WHERE event = ?', name);
       this.sql.exec('DELETE FROM event_locations WHERE event = ?', name);
+      this.sql.exec('DELETE FROM sending WHERE event = ?', name); this.sql.exec('DELETE FROM failing WHERE event = ?', name);
     });
     this.known.clear();
+  }
+
+  /** An event says since when it has something that isn't in the cloud, or 0. What it said earlier may come later: `seq` tells. */
+  hear(name, since, doubt, seq) {
+    if (this.sql.exec('SELECT 1 FROM events WHERE name = ?', name).toArray().length)
+      this.sql.exec('INSERT INTO sending VALUES (?, ?, ?, ?) ON CONFLICT (event) DO UPDATE SET since = excluded.since, doubt = excluded.doubt, seq = excluded.seq WHERE excluded.seq > seq', name, since, doubt ? 1 : 0, seq);
+  }
+
+  /** An event didn't answer, or does again. */
+  fails(name, does) { this.sql.exec(does ? 'INSERT OR IGNORE INTO failing SELECT name FROM events WHERE name = ?' : 'DELETE FROM failing WHERE event = ?', name); }
+
+  /** What Home::health in server/home.mbt says, for all the events here. Only those that didn't answer are asked anything. */
+  async health() {
+    await Promise.all(this.sql.exec('SELECT event FROM failing').toArray().map(async ({ event }) => {
+      try { await this.env.EVENT.get(this.env.EVENT.idFromName(event)).state(); this.fails(event, false); } catch { /* Still. */ }
+    }));
+    const now = Date.now(), all = this.sql.exec('SELECT since, doubt FROM sending').toArray(), waits = all.filter(e => e.since).map(e => now - e.since), late = +(this.env.LATE_AFTER ?? 900_000);
+    const overdue = waits.filter(w => w > late).length, doubts = all.filter(e => e.doubt).length, failing = this.sql.exec('SELECT event FROM failing').toArray().length;
+    return { ok: !overdue && !doubts && !failing, host: this.env.HOST ?? 'cloudflare', events: all.length, unsent: waits.length, oldest: Math.floor(Math.max(0, ...waits) / 1000), overdue, doubts, failing };
   }
 
   /** The event that a path is in, and what it needs to know of whoever is asking. null if there's no such event. */
@@ -272,6 +295,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url), path = url.pathname;
     if (path.startsWith('/_moon/')) return manage(request, env, path);
+    // For whoever looks after this. There are no names in it, as anyone may ask.
+    if (['GET', 'HEAD'].includes(request.method) && path === '/health') {
+      let health; try { health = await env.INDEX.get(env.INDEX.idFromName('index')).health(); } catch (e) { console.error(`health: ${e.message}`); health = { ok: false }; }
+      return Response.json(health, { status: health.ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
+    }
     // What goes wrong in a browser. showcase's pages have the one address for it, wherever they are.
     if (request.method === 'POST' && path === '/showcase/events/console') {
       if (!['same-origin', 'none'].includes(request.headers.get('sec-fetch-site'))) return plain(403, 'Forbidden');
@@ -289,6 +317,12 @@ export default {
     // Where the page is, which it's told for its WebSocket: not for whoever asks to say.
     headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
     headers.delete('x-forwarded-host');
-    return env.EVENT.get(env.EVENT.idFromName(found.event.name)).fetch(new Request(request, { headers }));
+    const { name } = found.event;
+    try { return await env.EVENT.get(env.EVENT.idFromName(name)).fetch(new Request(request, { headers })); } catch (e) {
+      console.error(`${name} didn't answer: ${e.message}`);
+      try { await env.INDEX.get(env.INDEX.idFromName('index')).fails(name, true); } catch { /* Whoever asks how it is finds out that way. */ }
+      // (It may be only this that failed: what's saved against the database's own rules is taken back, and ends the object. Asked how it is, it starts again.)
+      return plain(500, 'Something went wrong.');
+    }
   }
 };

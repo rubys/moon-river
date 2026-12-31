@@ -280,6 +280,7 @@ pub fn address(
   key : String,
   now : Double,
   headers : String,
+  query : String,
 ) -> String {
   try {
     let of : Map[String, String] = @json.from_json(@json.parse(cloud))
@@ -297,6 +298,7 @@ pub fn address(
       now=now.to_int64(),
       lasting=300,
       headers=@json.from_json(@json.parse(headers)),
+      query=@json.from_json(@json.parse(query)),
     )
   } catch {
     _ => ""
@@ -311,23 +313,22 @@ pub fn after(now : Double, before : String) -> String {
 }
 
 ///|
-/// Where the entry goes that has a database copied on, and the entry, as JSON.
-#export_name("inventory")
-pub fn inventory(
-  name : String,
-  etag : String,
-  date : String,
-  changed : String,
-) -> String {
-  let (key, entry) = @cloud.inventory(
-    name,
-    etag,
-    if date == "" {
-      None
-    } else {
-      Some(date)
-    },
-    changed,
-  )
-  Json::array([Json::string(key), Json::string(entry)]).stringify()
+/// The name of the `n`th copy of an event in a host's turn.
+#export_name("copy")
+pub fn copy(name : String, turn : String, n : Int32) -> String {
+  @cloud.copy(name, turn, n)
+}
+
+///|
+/// What to ask the bucket for, to have those after the `n`th listed: names and values, as JSON.
+#export_name("listing")
+pub fn listing(name : String, turn : String, n : Int32) -> String {
+  ToJson::to_json(@cloud.listing(name, turn, n)).stringify()
+}
+
+///|
+/// The number of the last in a listing, and whether there are more to list, as JSON.
+#export_name("newest")
+pub fn newest(listing : String, name : String, turn : String) -> String {
+  ToJson::to_json(@cloud.newest(listing, @cloud.folder(name, turn))).stringify()
 }

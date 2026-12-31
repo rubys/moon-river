@@ -637,6 +637,28 @@ async fn main {
         conn.end_response()
         return
       }
+      if request.meth is (Get | Head) &&
+        (path == "/health" || path == "\{assets}/health") {
+        asked.quiet = true
+        let health : Map[String, Json] = match home {
+          Some(home) => home.health()
+          // A trial has nothing to send.
+          None => { "ok": true, "host": null }
+        }
+        health["build"] = Json::string(BUILD)
+        let status = if health["ok"] is True { 200 } else { 503 }
+        let said = Json::object(health).stringify()
+        asked.sent(status, said.length().to_int64())
+        conn.send_response(status, "", extra_headers={
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        })
+        if request.meth is Get {
+          conn.write_string(said)
+        }
+        conn.end_response()
+        return
+      }
       if request.meth is Get &&
         static_file(assets, path) is Some((file, kind)) &&
         @fs.exists(file) {

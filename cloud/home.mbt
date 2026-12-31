@@ -60,22 +60,47 @@ pub fn after(now : Int64, before : String) -> String {
 }
 
 ///|
-/// The entry that has a database copied on from the bucket. Without one, nobody looks at it. Each event has a file of
-/// its own, as two hosts can't both change one.
-pub fn inventory(
+/// Where a host puts its copies of an event, for as long as it's that host's turn to have it. `turn` is its number and the
+/// host, such as 1-iad. Nothing here is ever replaced, so a host whose turn is over can't be in the way of the next.
+pub fn folder(name : String, turn : String) -> String {
+  "history/\{name}/\{turn}/"
+}
+
+///|
+/// The `n`th copy there. They're listed in this order.
+pub fn copy(name : String, turn : String, n : Int32) -> String {
+  "\{folder(name, turn)}\{n.to_string().pad_start(6, '0')}.sqlite3"
+}
+
+///|
+/// What to ask the bucket for, to have a folder's copies after the `n`th listed.
+pub fn listing(
   name : String,
-  etag : String,
-  date : String?,
-  changed : String,
-) -> (String, String) {
-  let about : Map[String, Json] = {
-    "etag": Json::string(etag),
-    "date": match date {
-      Some(date) => Json::string(date)
-      None => Json::null()
-    },
-    "last_modified": Json::string(changed),
+  turn : String,
+  n : Int32,
+) -> Array[(String, String)] {
+  let folder = folder(name, turn)
+  let query = [("list-type", "2"), ("prefix", folder)]
+  if n > 0 {
+    query.push(("start-after", copy(name, turn, n)))
   }
-  let entry : Map[String, Json] = Map([("\{name}.sqlite3", Json::object(about))])
-  ("inventory/\{name}.json", Json::object(entry).stringify())
+  query
+}
+
+///|
+/// The number of the last copy in a listing, or 0, and whether there's more to list.
+pub fn newest(listing : String, folder : String) -> (Int32, Bool) {
+  let mut last = 0
+  for part in listing.split("<Key>").drop(1) {
+    guard part.find("</Key>") is Some(end) &&
+      part[:end].strip_prefix(folder) is Some(rest) &&
+      rest.strip_suffix(".sqlite3") is Some(digits) &&
+      digits.length() == 6 &&
+      digits.iter().all(c => c is ('0'..<='9')) else {
+      continue
+    }
+    let n = digits.iter().fold(init=0, (n, c) => n * 10 + c.to_int() - 48)
+    last = @cmp.maximum(last, n)
+  }
+  (last, listing.contains("<IsTruncated>true<"))
 }

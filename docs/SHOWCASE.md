@@ -56,11 +56,11 @@ These are meant, and allowed for in the comparison.
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
 
-### Sending events home
+### Copies of events in the cloud
 
-- An event is sent about a minute after it changes. Showcase sends it once it's been quiet for 15 minutes, or its machine stops. The admin's machine is told when showcase would tell it.
-- A copy only replaces the one that it came from. Showcase replaces whatever is there.
-- Each event has an inventory file of its own (`inventory/NAME.json`), where showcase has one for a region, so no two hosts write the same one. What reads them takes them all.
+- An event is copied within five minutes of a change. Showcase does it once it's been quiet for 15 minutes, or its machine stops, so an event that's being danced isn't copied until there's a pause.
+- Each copy is a new file, in `history/`. Showcase replaces the one that's in `db/`, whatever is there. **Showcase doesn't see these copies.** The admin's machine is to put the last one in `db/`, for the events that are here.
+- A host says at `/health` whether anything is late. Showcase doesn't say.
 
 ### Live updates
 

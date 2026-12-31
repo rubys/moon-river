@@ -3,7 +3,7 @@
 //   bin/cloudflare key                          makes a key, in .cloudflare/key. The Worker needs the same one
 //   bin/cloudflare list
 //   bin/cloudflare load 2026/boston [DIR]       from DIR's databases (~/git/showcase/db), which are only read
-//   bin/cloudflare home 2026/boston [DIR]       from now on it's sent home when it changes, if DIR's index says it's on Cloudflare
+//   bin/cloudflare home 2026/boston [DIR]       from now on it's copied to the cloud when it changes, if DIR's index says it's on Cloudflare
 //   bin/cloudflare download 2026-boston FILE
 //   bin/cloudflare compare FILE FILE            how two databases differ
 //   bin/cloudflare erase 2026-boston FILE       if FILE is a copy of it as it is now
@@ -45,9 +45,9 @@ const commands = {
     need(1);
     const [path, dir = homedir() + '/git/showcase/db'] = args, on = hosted(`${dir}/index.sqlite3`, path);
     // Anywhere else, this would only be a trial's copy, and mustn't take the place of the event.
-    if (on !== 'cloudflare') throw new Error(`the index doesn't have ${path} on Cloudflare, so it isn't to be sent home from there`);
+    if (on !== 'cloudflare') throw new Error(`the index doesn't have ${path} on Cloudflare, so it isn't to be sent from there`);
     await ask('POST', `/${path.replaceAll('/', '-')}/home`);
-    console.log(`${path} is as it is in the cloud, and is sent there from now on when it changes`);
+    console.log(`${path} is as it is in the cloud, and is copied there from now on when it changes`);
   },
   async download() {
     need(2);

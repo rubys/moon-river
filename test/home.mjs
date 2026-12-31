@@ -1,5 +1,5 @@
-// Sending events home, from a server: what's sent and when, and that no change is lost and nobody else's replaced,
-// whatever goes wrong. Where they're sent is made up (bucket.mjs).
+// Copies of events in the cloud, from a server: what's sent and when, that no change is lost and no copy replaced, whatever
+// goes wrong, and what it says of its health. The cloud is made up (bucket.mjs).
 //   node home.mjs DATABASE      works on copies
 import { execFileSync, spawn } from "node:child_process"; import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"; import { connect } from "node:net"; import { tmpdir } from "node:os";
 import { differences } from "../object/event.mjs"; import { bucket } from "./bucket.mjs";
@@ -21,105 +21,109 @@ sql(run + "/index.sqlite3", `CREATE TABLE users (id integer, userid varchar, pas
 const all = ["2027-alpha", "2027-beta-spring", "2027-beta-fall", "2028-alpha"], path = name => "/" + name.replace(/^(\d+)-(\w+)-?/, "$1/$2/").replace(/\/$/, "");
 /** A bucket with every event in it, and a server of them. */
 const place = async (label, env = {}) => {
-  const dir = `${run}/${label}`; mkdirSync(dir); const b = await bucket(dir + "/admin");
+  const dir = `${run}/${label}`; mkdirSync(dir); const b = await bucket();
   b.put("db/index.sqlite3", readFileSync(run + "/index.sqlite3"));
   for (const name of all) b.put(`db/${name}.sqlite3`, readFileSync(event), { "x-amz-meta-last-modified": "2026-12-01 10:00:00.123456789 UTC" });
   const start = async (more = {}) => {
     const port = next++, clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_|HOST$|WEBHOOK)/.test(k)));
     const s = spawn(process.env.MOON_RIVER || repo + "bin/moon-river", ["--no-login"], { cwd: repo, env: { ...clean, PORT: port, LOG: "problems", EVENTS_FROM: "cloud", RAILS_DB_VOLUME: dir + "/volume", BUCKET_NAME: "events", AWS_ACCESS_KEY_ID: "me", AWS_SECRET_ACCESS_KEY: "secret", AWS_ENDPOINT_URL_S3: b.url,
-      HOST: "here", WEBHOOK: b.url + "/webhook", SEND_AFTER: 200, TELL_AFTER: 900, RETRY_AFTER: 50, ...env, ...more } });
+      HOST: "here", SEND_AFTER: 200, LATE_AFTER: 1000, RETRY_AFTER: 50, ...env, ...more } });
     servers.add(s); s.said = ""; s.stdout.on("data", d => s.said += d); s.stderr.on("data", d => s.said += d); s.ended = new Promise(done => s.on("exit", code => { servers.delete(s); done(code); }));
     if (!await soon(() => /on http/.test(s.said) || s.exitCode !== null) || s.exitCode !== null) { s.failed = true; return s; }
     s.port = port;
     s.get = (name, page = "/public/counter") => fetch(`http://127.0.0.1:${port}${path(name)}${page}`).then(async r => ({ status: r.status, text: await r.text() }));
     s.heat = (name, n) => fetch(`http://127.0.0.1:${port}${path(name)}/event/start_heat`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `heat=${n}` }).then(r => r.status);
+    s.health = async () => { const r = await fetch(`http://127.0.0.1:${port}/health`); return { status: r.status, text: await r.text() }; };
+    s.is = async (...what) => { const { status, text } = await s.health(), said = JSON.parse(text); return [status, ...what.map(w => said[w])].join(" "); };
     s.stop = signal => { s.kill(signal); return s.ended; };
     return s;
   };
   const heat = file => existsSync(file) ? sql(file, "SELECT current_heat FROM events") : "nothing";
-  const kept = (key, query = "SELECT current_heat FROM events") => { const f = `${dir}/look.sqlite3`; writeFileSync(f, b.files.get(key).body); return sql(f, query); };
-  return { dir, b, start, kept, home: name => heat(`${dir}/admin/${name}.sqlite3`), volume: name => `${dir}/volume/${name}.sqlite3`, admin: name => `${dir}/admin/${name}.sqlite3`, puts: () => b.log.filter(l => l.startsWith("PUT")) };
+  const kept = key => { if (!b.files.has(key)) return "nothing"; const f = `${dir}/look.sqlite3`; writeFileSync(f, b.files.get(key).body); return heat(f); };
+  return { dir, b, start, kept, last: name => kept(b.copies(name).at(-1)), volume: name => `${dir}/volume/${name}.sqlite3`, here: name => heat(`${dir}/volume/${name}.sqlite3`), empty: () => rmSync(dir + "/volume", { recursive: true }), puts: b.puts };
 };
 const [one, two, theirs] = all;
 
+const copy = (name, n) => `history/${name}/1-here/${String(n).padStart(6, "0")}.sqlite3`;
+
 const trial = async () => {
   const p = await place("trial"), s = await p.start({ HOST: "" });
-  is("a trial: what's changed is saved here", `${await s.heat(one, 7)} ${sql(p.volume(one), "SELECT current_heat FROM events")}`, "204 7");
-  await sleep(600); await s.stop("SIGTERM");
-  is("and never sent, even when it stops", `${p.puts().length} ${p.b.told}`, "0 0");
+  is("a trial: what's changed is saved here", `${await s.heat(one, 7)} ${p.here(one)}`, "204 7");
+  await sleep(600); is("it's healthy, with nothing to send", await s.is("ok", "events"), "200 true "); await s.stop("SIGTERM");
+  is("and never sent, even when it stops", p.puts().length, 0);
   const wrong = await p.start({ HOST: "nowhere" }); is("a host that the index doesn't have", `${wrong.failed} ${/no such host/.test(wrong.said)}`, "true true");
   const other = await p.start({ HOST: "iad" }); is("one that's showcase's", other.failed, true);
-  const folder = await p.start({ EVENTS_FROM: p.dir + "/admin" }); is("events that aren't from the cloud", folder.failed, true);
+  const folder = await p.start({ EVENTS_FROM: p.dir + "/volume" }); is("events that aren't from the cloud", folder.failed, true);
   await p.b.close();
 };
 const usual = async () => {
-  const p = await place("usual"), s = await p.start();
+  const p = await place("usual"); let s = await p.start();
   is("looking changes nothing", `${(await s.get(one)).status} ${(await s.get(one, "/heats")).status} ${(await s.get(theirs)).status}`, "200 200 200");
   is("its own events don't say that they're a trial, and others do", `${/This is a trial/.test((await s.get(one)).text)} ${/This is a trial/.test((await s.get(theirs)).text)}`, "false true");
-  await sleep(500); is("so nothing is sent", p.puts().length, 0);
-  await s.heat(one, 5); await s.heat(theirs, 5);
-  is("a change is sent", await soon(() => p.b.files.has(`inventory/${one}.json`)), true);
-  is("as it is here", `${p.kept(`db/${one}.sqlite3`)} ${differences(p.volume(one), (writeFileSync(p.dir + "/sent.sqlite3", p.b.files.get(`db/${one}.sqlite3`).body), p.dir + "/sent.sqlite3")).length}`, "5 0");
-  is("the admin's machine isn't told yet", `${p.b.told} ${existsSync(p.admin(one))}`, "0 false");
+  await sleep(500); is("so nothing is sent, and that's no problem", `${p.puts().length} ${await s.is("ok", "events", "unsent", "oldest")}`, "0 200 true 2 0 0");
+  await s.heat(one, 5); await s.heat(theirs, 5); is("a change waits for a while", `${p.puts().length} ${await s.is("ok", "unsent")}`, "0 200 true 1");
+  is("then there's a copy of it, as it is here", `${await soon(() => p.last(one) === "5")} ${p.b.copies(one)} ${differences(p.volume(one), (writeFileSync(p.dir + "/sent.sqlite3", p.b.files.get(copy(one, 1)).body), p.dir + "/sent.sqlite3")).length}`, `true ${copy(one, 1)} 0`);
+  await soon(async () => await s.is("unsent") === "200 0"); is("and nothing's left to send", await s.is("ok", "unsent", "oldest"), "200 true 0 0");
   for (let i = 0; i < 8; i++) { await s.heat(one, 10 + i); await sleep(150); }
-  is("nor while there are changes, which are sent a few at a time", `${p.b.told} ${p.puts().filter(l => l.includes("db/")).length < 8}`, "0 true");
-  is("once it's quiet, it is", await soon(() => p.b.told > 0), true);
-  is("and has the event as it is here", `${p.home(one)} ${differences(p.volume(one), p.admin(one)).length}`, "17 0");
-  await sleep(1200); is("once", p.b.told, 1);
-  is("an event that's another host's isn't sent", p.puts().some(l => l.includes(theirs)), false);
-  await s.heat(two, 3); is("told to stop, it sends what's left first, and tells", `${await s.stop("SIGTERM")} ${p.home(two)} ${/everything is home/.test(s.said)}`, `${s.exitCode} 3 true`);
-  await p.b.close();
+  await soon(() => p.last(one) === "17"); const all = p.b.copies(one);
+  is("many changes are a few copies, one after another", `${all.length > 2 && all.length < 8} ${all.every((k, i) => k === copy(one, i + 1))} ${p.kept(all[0])} ${p.kept(all.at(-1))}`, "true true 5 17");
+  await sleep(500); is("then no more", p.b.copies(one).length, all.length);
+  is("the event that it began from is as it was, and so is one that's another host's", `${p.kept(`db/${one}.sqlite3`)} ${p.puts().some(l => l.includes(theirs) || l.includes("db/"))}`, "1 false");
+  await s.heat(two, 3); is("told to stop, it sends what's left first", `${await s.stop("SIGTERM")} ${p.last(two)} ${/everything is in the cloud/.test(s.said)}`, `${s.exitCode} 3 true`);
+  // More copies than are listed at once.
+  p.empty(); p.b.most = 2; s = await p.start(); await s.get(one); await s.get(two); is("a new machine starts from the last copies", `${p.here(one)} ${p.here(two)}`, "17 3");
+  await s.heat(one, 18); await soon(() => p.last(one) === "18"); is("and goes on from there", `${p.b.copies(one).at(-1)} ${await s.is("doubts")}`, `${copy(one, all.length + 1)} 200 0`);
+  const { text } = await s.health(); is("what it says of its health has no names", /alpha|beta|2027/.test(text), false);
+  await s.stop("SIGTERM"); is("no copy was ever replaced", p.b.log.some(l => l.startsWith("REPLACED")), false); await p.b.close();
 };
 const wrong = async () => {
-  const p = await place("wrong"), s = await p.start({ TELL_AFTER: 300 });
-  p.b.faults = ["refuse", "drop", "refuse"]; p.b.deaf = 2; await s.heat(one, 21);
-  is("if the cloud fails, it's tried again until it works, and so is telling", `${await soon(() => p.b.told > 0)} ${p.home(one)}`, "true 21");
-  p.b.faults = ["lose"]; await s.heat(one, 22);
-  is("if the answer's lost, it knows its own", `${await soon(() => p.home(one) === "22")} ${p.b.log.some(l => l.includes("apart/"))}`, "true false");
-  // Someone else's change.
-  const f = p.dir + "/other.sqlite3"; writeFileSync(f, p.b.files.get(`db/${one}.sqlite3`).body); sql(f, "UPDATE events SET current_heat = 99"); p.b.put(`db/${one}.sqlite3`, readFileSync(f), { "x-amz-meta-last-modified": "2026-12-31 10:00:00 UTC" });
-  await s.heat(one, 23); await soon(() => /changed by someone else/.test(s.said));
-  const apart = [...p.b.files.keys()].find(k => k.startsWith("apart/"));
-  is("someone else's change isn't replaced, and this one is kept apart", `${p.kept(`db/${one}.sqlite3`)} ${apart && p.kept(apart)} ${/changed by someone else/.test(s.said)}`, "99 23 true");
-  await s.heat(one, 24); is("and later ones too", await soon(() => p.kept(apart) === "24"), true); is("theirs still is", p.kept(`db/${one}.sqlite3`), "99");
-  await s.stop("SIGTERM"); await p.b.close();
+  const p = await place("wrong"); let s = await p.start();
+  p.b.faults = ["refuse", "drop", "refuse"]; await s.heat(one, 21); is("if the cloud fails, it's tried again until it works", await soon(() => p.last(one) === "21"), true);
+  p.b.faults = ["lose"]; await s.heat(one, 22); await soon(() => p.b.copies(one).length === 3); await sleep(100);
+  is("if the answer's lost, there's one more copy, and no doubt", `${p.b.copies(one).map(p.kept)} ${await s.is("ok", "doubts")}`, "21,22,22 200 true 0");
+  p.b.faults = Array(200).fill("refuse"); await s.heat(one, 23); await s.heat(two, 23); await soon(async () => await s.is("overdue") === "503 2");
+  is("if it goes on failing, it's not healthy", (await s.is("ok", "unsent", "overdue")), "503 false 2 2"); is("and says for how long", JSON.parse((await s.health()).text).oldest >= 1, true);
+  p.b.faults = []; await soon(() => p.last(one) === "23" && p.last(two) === "23"); is("until it works", `${await soon(async () => (await s.health()).status === 200)} ${await s.is("ok", "unsent", "overdue")}`, "true 200 true 0 0");
+  p.b.faults = ["slow"]; await s.heat(two, 24); await soon(() => p.last(two) === "24"); await s.heat(two, 25); is("what changes while it's being sent is sent too", await soon(() => p.last(two) === "25"), true);
+  // Something else that is this host too.
+  const f = p.dir + "/other.sqlite3"; writeFileSync(f, p.b.files.get(copy(one, 4)).body); sql(f, "UPDATE events SET current_heat = 99"); p.b.put(copy(one, 5), readFileSync(f), { "x-amz-meta-writer": "someone" }); p.b.put(copy(one, 6), readFileSync(f), { "x-amz-meta-writer": "someone" });
+  await s.heat(one, 24); await soon(() => p.b.copies(one).length === 7); await soon(async () => await s.is("unsent") === "503 0");
+  is("a copy that something else sent isn't replaced, both are kept, and it's not healthy", `${p.b.copies(one).slice(4).map(p.kept)} ${await s.is("ok", "doubts")} ${/didn't send it/.test(s.said)}`, "99,99,24 503 false 1 true");
+  await s.stop("SIGTERM"); s = await p.start(); is("which isn't forgotten", await s.is("doubts"), "503 1"); await s.stop("SIGTERM"); await p.b.close();
 };
 const lost = async () => {
   const p = await place("lost"); let s = await p.start({ SEND_AFTER: 60_000 });
   await s.heat(one, 31); await s.stop("SIGKILL"); is("a machine that ends at once hasn't sent it", p.puts().length, 0);
-  s = await p.start(); is("but does when it's back, without being asked", `${await soon(() => p.b.told > 0)} ${p.home(one)}`, "true 31");
+  s = await p.start({ SEND_AFTER: 5000 }); is("but does when it's back, without being asked or waiting again", await soon(() => p.last(one) === "31", 3000), true); await s.stop("SIGTERM"); s = await p.start();
   // Told to stop in the middle of sending.
   p.b.faults = ["hang"]; await s.heat(one, 32); await soon(() => p.b.log.some(l => l.includes("hangs"))); await s.stop("SIGTERM");
-  is("stopped while it's sending, it sends that again before it ends", p.home(one), "32");
+  is("stopped while it's sending, it sends that again before it ends", p.last(one), "32");
   // One that's still coming in while an earlier change is sent, and then the machine ends at once.
   s = await p.start({ SEND_AFTER: 400 }); await s.heat(one, 33); const slow = connect(s.port, "127.0.0.1"), many = p.puts().length;
   slow.write(`POST ${path(one)}/event/start_heat HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 7\r\n\r\nhea`);
-  await soon(() => p.puts().length >= many + 2); await sleep(50); slow.write("t=34"); await new Promise(done => slow.once("data", done)); await s.stop("SIGKILL"); slow.destroy();
-  is("(what came in last wasn't sent)", p.kept(`db/${one}.sqlite3`), "33");
-  s = await p.start(); is("a change that was on its way in while another was sent is sent later", await soon(() => p.kept(`db/${one}.sqlite3`) === "34"), true); await s.stop("SIGTERM");
-  // Showcase's clock was ahead, so each time that's written is a second after the one before.
-  const ahead = { "x-amz-meta-last-modified": "2099-01-01 10:00:00 UTC" }; p.b.put(`db/${two}.sqlite3`, readFileSync(event), ahead); s = await p.start({ TELL_AFTER: 100 });
-  p.b.faults = ["lose"]; const quick = p.b.told; await s.heat(two, 41); await soon(() => p.b.log.some(l => l.includes("lost"))); await s.stop("SIGKILL");
-  p.b.put(`inventory/${two}.json`, JSON.stringify({ [`${two}.sqlite3`]: { last_modified: p.b.files.get(`db/${two}.sqlite3`).meta["x-amz-meta-last-modified"] } })); p.b.copy();
-  s = await p.start({ TELL_AFTER: 100 }); await s.heat(two, 42); await soon(() => p.b.told > quick); await sleep(300);
-  is("a time that was stored, unknown to it, isn't used twice", p.home(two), "42");
+  await soon(() => p.puts().length >= many + 1); await sleep(50); slow.write("t=34"); await new Promise(done => slow.once("data", done)); await s.stop("SIGKILL"); slow.destroy();
+  is("(what came in last wasn't sent)", p.last(one), "33");
+  s = await p.start(); is("a change that was on its way in while another was sent is sent later", await soon(() => p.last(one) === "34"), true);
   await s.stop("SIGKILL"); const n = p.puts().length; s = await p.start(); await s.get(one); await sleep(500); is("what was sent isn't sent again", p.puts().length, n);
+  const noted = () => JSON.parse(readFileSync(`${p.dir}/volume/home/${one}.json`)).since > 0, before = noted(), part = connect(s.port, "127.0.0.1"); part.write(`POST ${path(one)}/event/start_heat HTTP/1.1\r\nHost: x\r\nContent-Length: 7\r\n\r\nhea`);
+  is("what may change an event is noted before it's done", `${before} ${await soon(noted, 2000)}`, "false true"); part.destroy();
+  // Its disk is lost, just after a copy whose answer was too.
+  p.b.faults = ["lose"]; await s.heat(one, 35); await soon(() => p.b.log.some(l => l.includes("lost"))); await s.stop("SIGKILL"); p.empty(); s = await p.start(); await s.get(one); is("a new disk has what was last stored", p.here(one), "35");
   await s.stop("SIGTERM"); await p.b.close();
 };
-// Changes, faults, and machines that end at once, in no order: what was answered for is there in the end.
+// Changes, faults, machines that end at once, and disks that are lost, in no order: what was answered for is there in the end, unless it was lost with a disk before it was sent.
 const chaos = async seed => {
-  const p = await place("chaos" + seed), random = () => (seed = seed * 48271 % 2147483647) / 2147483647, pick = list => list[Math.floor(random() * list.length)], last = {}; let s = await p.start({ TELL_AFTER: 150, SEND_AFTER: 40, RETRY_AFTER: 20 }), n = 100, kills = 0;
+  const p = await place("chaos" + seed), random = () => (seed = seed * 48271 % 2147483647) / 2147483647, pick = list => list[Math.floor(random() * list.length)], last = {}, quick = { SEND_AFTER: 40, RETRY_AFTER: 20 }; let s = await p.start(quick), n = 100, kills = 0, disks = 0;
   for (let i = 0; i < 90; i++) {
     const what = random(), name = pick([one, two]);
     if (what < 0.6) { const heat = ++n; if (await s.heat(name, heat) === 204) last[name] = String(heat); }
-    else if (what < 0.8) p.b.faults.push(pick(["refuse", "lose", "drop"]));
-    else if (what < 0.84) p.b.deaf++;
-    else if (what < 0.92) { kills++; await s.stop(pick(["SIGKILL", "SIGTERM"])); s = await p.start({ TELL_AFTER: 150, SEND_AFTER: 40, RETRY_AFTER: 20 }); }
+    else if (what < 0.82) p.b.faults.push(pick(["refuse", "lose", "drop"]));
+    else if (what < 0.88) { kills++; await s.stop(pick(["SIGKILL", "SIGTERM"])); s = await p.start(quick); }
+    else if (what < 0.91) { disks++; p.b.faults = []; await soon(async () => await s.is("unsent") === "200 0"); await s.stop("SIGKILL"); p.empty(); s = await p.start(quick); }
     else await sleep(random() * 120);
   }
-  p.b.faults = []; p.b.deaf = 0;
-  await soon(() => [one, two].every(name => p.home(name) === last[name]), 6000);
-  is(`${n - 100} changes, ${p.b.log.filter(l => /503|lost|dropped/.test(l)).length} faults and ${kills} ends: the last of each is on the admin's machine, and none was kept apart`, `${p.home(one)} ${p.home(two)} ${p.b.log.some(l => l.includes("apart/"))}`, `${last[one]} ${last[two]} false`);
+  p.b.faults = []; await soon(() => [one, two].every(name => p.last(name) === last[name]), 6000);
+  is(`${n - 100} changes, ${p.b.log.filter(l => /503|lost|dropped/.test(l)).length} faults, ${kills} ends and ${disks} disks lost: the last of each is there, none was replaced, and there's no doubt`, `${p.last(one)} ${p.last(two)} ${p.b.log.some(l => l.startsWith("REPLACED"))} ${await s.is("doubts")}`, `${last[one]} ${last[two]} false 200 0`);
   await s.stop("SIGTERM"); await p.b.close();
 };
 await Promise.all([trial(), usual(), wrong(), lost()]); await Promise.all([1, 2, 3, 4].map(chaos));

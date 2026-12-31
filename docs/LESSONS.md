@@ -502,3 +502,13 @@ Three S3 servers were tried on an empty machine, to have a trial that touches no
 
 - **Nothing that this app sent could have been stored, by any of them or most likely by Tigris.** S3 wants to be told a file's size first, and the HTTP library left that out: silently, even where it had been given. Events going home had passed every test, and songs too, as both stand-ins took whatever came. **A stand-in has to be as strict as what it stands for**, and what it's strict about has to come from the real thing. Both now refuse as S3 does.
 - Versity's was chosen for the trial: each copy is an ordinary file, and it used the least memory. RustFS didn't give back what had been noted with a file, when it was asked in the way this app does; why wasn't looked into.
+
+## Copies, and health (December 2026)
+
+Copies that are new files took the place of one that was replaced if nobody else had changed it. There was less to go wrong, and the code for it could go: no choice between two versions, no inventory, nobody to tell.
+
+- **An answer that never comes costs one more copy, and nothing else.** The host finds that the name is taken, sees that it was itself, and uses the next number.
+- 23 faults were put in, one at a time. Three weren't caught at first, and have tests now: on Cloudflare, a change that comes while an earlier one is being sent, and news that reaches the list late; on a server, an event that isn't noted as changed before it is.
+- Most of the server's seemed not to be caught either, as the tests had run the program from before. **A fault that nothing catches has two explanations. Look first at whether it was there.**
+- The list on Cloudflare says what events told it, and a list can be wrong. So it's never what decides whether something is sent, and what it can't be told now, the event tells it when it next tries.
+- Two comparisons failed on GitHub, with questions that got no answer. `bin/compare` finds a port that's free, lets it go, and starts the server there, and something else can take it in between. Doing that on purpose failed in the same way. It now waits for the server to say that it's there, and takes another port if it can't be.
