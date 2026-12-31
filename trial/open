@@ -2,14 +2,15 @@
 # Run on the trial's machine: has the proxy answer for each part, over HTTPS, by a name that ends in DOMAIN (.env). A name that isn't in
 # DNS yet is left for the next time. Certificates come from Let's Encrypt when a name is first asked for.
 set -eu; cd "$(dirname "$0")"; . ./.env
+# (It takes no name of one letter, so the containers' own.)
 while read -r service target host path; do
   getent ahosts "$host" >/dev/null || { echo "$host isn't in DNS yet"; continue; }
   # (What it says of who's asking is passed on, as the front says it. A host believes nothing because of it.)
   docker compose exec -T proxy kamal-proxy deploy "$service" --target "$target" --host "$host" --tls --forward-headers --health-check-path "$path" --target-timeout 120s </dev/null || echo "$service is left as it was"
 done <<END
 admin admin:3000 $DOMAIN /health
-a a:3000 a.$DOMAIN /robots.txt
-b b:3000 b.$DOMAIN /robots.txt
+a trial-a-1:3000 a.$DOMAIN /robots.txt
+b trial-b-1:3000 b.$DOMAIN /robots.txt
 s3 s3:7070 showcase.s3.$DOMAIN /health
 END
 docker compose exec -T proxy kamal-proxy list

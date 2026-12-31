@@ -545,3 +545,11 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - What was sent had to have a place in order. Two requests in the same millisecond, or a copy that's made between two, can't be told apart by the time.
 - Of 23 faults, 7 weren't caught at first. Four were on Cloudflare, where what went wrong in the stand-in always happened to the event's copy, which goes first, and never to the log. One seemed uncaught and was: the test ended because a line was cut in half, and never said FAIL.
 - A line that says that lines can't be written is one more that can't be. It's told once, and only where it's printed.
+
+## One address in front (December 2026)
+
+- **A move needn't be noticed.** On the trial's machine, an event moved four times while 8 people asked for its pages through the front: 180 pages, none refused, the slowest 2.4 s and half of them within 0.7 s. In the test here it's four moves during 2,300 requests, forms among them, with the slowest 54 ms.
+- What makes that simple is that a host says when it hasn't got an event, having done nothing. The front may then be wrong about where events are, for as long as it likes.
+- The way through the front takes longer: 1.8 s against 1.2 s for a page of 550 KB, from America to a machine in Finland. Events should be near those who use them.
+- The front's test said that all had passed while three lines said FAIL: it had a copy of the count from before it began. Of 12 faults, 4 weren't caught at first. One did no harm, and one showed something that wasn't needed.
+- `kamal-proxy` takes no name of one letter for where to send things.
