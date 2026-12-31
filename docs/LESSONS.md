@@ -553,3 +553,13 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - The way through the front takes longer: 1.8 s against 1.2 s for a page of 550 KB, from America to a machine in Finland. Events should be near those who use them.
 - The front's test said that all had passed while three lines said FAIL: it had a copy of the count from before it began. Of 12 faults, 4 weren't caught at first. One did no harm, and one showed something that wasn't needed.
 - `kamal-proxy` takes no name of one letter for where to send things.
+
+## Fly.io as a host (December 2026)
+
+- **A disk that stays found two faults that no check had.** A host kept the first index it ever fetched, and the first list of passwords. New events never reached it, and someone whose password had been changed, or who had been taken off, could still sign in with the old one, however often it was started again. The trials until then had no disk, or started with an empty one. What's fetched "unless it's here already" has to be asked: and when it's old?
+- They were found because the trial had an event that's made up, with a user of its own, added after the hosts were there.
+- An event moved eight times between Virginia and Finland while 8 people looked at it and one changed it: 817 pages and 33 changes, none refused, and each change was there for the next to see. The slowest change took 2.6 s.
+- Killed right after a change that no copy had, Fly.io's machine came back by itself with the change on its disk, and sent it. Someone who asked meanwhile waited 12 s for their page.
+- A page of heats came in 0.16 s from Fly.io and in 1.35 s from Finland, asked for from America. The same event, through the same front.
+- In an earlier run a form got a 503 that's in no host's log. It hasn't come again in 43 more, and isn't explained.
+- A test's script that can't read an answer says nothing about what it's testing: twice here it had changed nothing, or couldn't tell.
