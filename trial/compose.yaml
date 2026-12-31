@@ -1,6 +1,22 @@
 # A trial of Moon River on a machine of its own, with its own storage. See docs/DEVELOPING.md, "A trial that's all on one machine".
 # Nothing here is open to the world: Docker is set to publish ports on 127.0.0.1 only.
 name: trial
+# Two hosts, a and b, as if on two machines: each has events of its own (./hosts says which), and a folder of its own.
+x-host: &host
+  image: moon-river
+  env_file: moon-river.env  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the same two as in s3.env
+  networks: [inside]
+  depends_on: { s3: { condition: service_healthy } }
+  restart: unless-stopped
+  healthcheck: { test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/3000"], interval: 5s, timeout: 3s, retries: 6 }
+  # Told to stop, it sends what it has first.
+  stop_grace_period: 30s
+x-environment: &environment
+  EVENTS_FROM: cloud
+  AWS_ENDPOINT_URL_S3: http://172.30.7.10:7070
+  AWS_REGION: us-east-1
+  BUCKET_NAME: showcase
+  RAILS_DB_VOLUME: /volume
 services:
   s3:
     image: versity/versitygw:v1.12.0
@@ -12,22 +28,15 @@ services:
     networks: { inside: { ipv4_address: 172.30.7.10 } }
     restart: unless-stopped
     healthcheck: { test: [CMD, wget, -qO-, "http://127.0.0.1:7070/health"], interval: 10s, timeout: 3s, retries: 6 }
-  moon-river:
-    image: moon-river
-    env_file: moon-river.env  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the same two
-    environment:
-      EVENTS_FROM: cloud
-      AWS_ENDPOINT_URL_S3: http://172.30.7.10:7070
-      AWS_REGION: us-east-1
-      BUCKET_NAME: showcase
-      RAILS_DB_VOLUME: /volume
-    volumes: [./volume:/volume]
-    ports: ["127.0.0.1:3000:3000"]
-    networks: [inside]
-    depends_on: { s3: { condition: service_healthy } }
-    restart: unless-stopped
-    healthcheck: { test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/3000"], interval: 5s, timeout: 3s, retries: 6 }
-    # Told to stop, it sends what it has first.
-    stop_grace_period: 30s
+  a:
+    <<: *host
+    environment: { <<: *environment, HOST: a }
+    volumes: [./volumes/a:/volume]
+    ports: ["127.0.0.1:3001:3000"]
+  b:
+    <<: *host
+    environment: { <<: *environment, HOST: b }
+    volumes: [./volumes/b:/volume]
+    ports: ["127.0.0.1:3002:3000"]
 networks:
   inside: { ipam: { config: [{ subnet: 172.30.7.0/24 }] } }
