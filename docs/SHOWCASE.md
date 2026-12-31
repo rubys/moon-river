@@ -80,6 +80,7 @@ The same pages are live as in showcase, and the messages are the same. How they 
 
 - A line for each request and one for what goes wrong, by the names that Navigator and Rails use. Rails writes several for each request, and every query with the values in it.
 - Passwords, tokens and the links to students' recordings are left out of addresses.
+- What was sent is only in the log that's kept, and not where it's printed. Showcase prints it. No line is lost when there are many at once, as they're on the disk first.
 - What goes wrong in a browser is told once: showcase's page reports that a report couldn't be sent, over and over while there's no network. A promise that fails says why; showcase's says `{}`.
 
 ### The front page, and the index

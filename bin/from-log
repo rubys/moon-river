@@ -1,14 +1,16 @@
 #!/usr/bin/env ruby
-# Reads what was sent to an event from showcase's logs, so that it can be done again:
+# Reads what was sent to an event from the logs of showcase or Moon River, so that it can be done again:
 #
 #   bin/from-log EVENT LOG... > REQUESTS.json
 #   REPLAY=REQUESTS.json bin/compare replay -- EVENT.sqlite3      # as the event was before the first of them
 #
 # EVENT is as in the database's name, 2026-boston. Rails logs what each request sent, but for passwords and files. Queries are logged too, but thousands
 # in a few seconds don't all arrive, so what's done again is the requests. **What this writes is event data: keep it out of git.**
+# Moon River's are the ones that are kept (server/logs.mbt), .gz or not. A line's `order` says when it was answered, and AFTER=NUMBER leaves out all until that one.
 require 'json'
 require 'strscan'
 require 'uri'
+require 'zlib'
 
 # A Ruby value as `inspect` writes it. It's read and not run, as anyone can put anything in a log.
 module Written
@@ -73,10 +75,17 @@ if $PROGRAM_NAME == __FILE__
   event, *logs = ARGV
   abort 'usage: bin/from-log EVENT LOG... > REQUESTS.json' if logs.empty?
   asked = {}
+  ours = []
+  after = ENV.fetch('AFTER', '')
   logs.each do |log|
-    File.foreach(log, encoding: 'UTF-8') do |line|
+    (log.end_with?('.gz') ? Zlib::GzipReader.zcat(File.open(log, 'rb')) : File.read(log)).force_encoding('UTF-8').each_line do |line|
       line = line.scrub
       next unless line.include?(event)
+      if line.start_with?('{') && line.include?('"order"')
+        said = JSON.parse(line) rescue next
+        ours << said if said['uri'] && said['tenant'] == event && said['order'] && said['order'] > after
+        next
+      end
       # A line may have more than one message, and something else after them.
       line.split(/(?=\{"@timestamp")/).each do |part|
         next unless part.start_with?('{"@timestamp"') && part.match?(/Started |Processing by |Parameters: |Completed /)
@@ -110,6 +119,11 @@ if $PROGRAM_NAME == __FILE__
     sent = sent.except(r[:of].sub(/Controller\z/, '').gsub(/(?<=[a-z])(?=[A-Z])/, '_').downcase.delete_suffix('s')) if script
     { meth: r[:meth], path: r[:path].sub(root, ''), at: r[:at], status: r[:status], keep: true,
       **(script ? { body: JSON.generate(sent), type: 'application/json', accept: '*/*' } : { body: URI.encode_www_form(fields(nil, sent)), type: 'application/x-www-form-urlencoded' }) }
+  end
+  ours.uniq { |r| r['order'] }.sort_by { |r| r['order'] }.each do |r|
+    next if %w[GET HEAD OPTIONS].include?(r['method'])
+    left["left something out: #{r['left_out']}"] += 1 if r['left_out']
+    requests << { meth: r['method'], path: r['uri'].sub(root, ''), at: r['@timestamp'], order: r['order'], status: r['status'], keep: true, body: r['sent'] || '', type: r['sent_as'], accept: '*/*' }
   end
   left.each { |why, count| warn "#{count} #{why}" }
   warn "#{requests.length} requests, #{requests.first&.fetch(:at)} to #{requests.last&.fetch(:at)}"

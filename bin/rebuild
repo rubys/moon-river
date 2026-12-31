@@ -1,0 +1,59 @@
+#!/usr/bin/env ruby
+# Has what came after an event's last copy as well: asks again for everything that the log says was asked for since.
+#
+#   bin/rebuild COPY.sqlite3 history/2027-boston/1-a/000042.sqlite3 LOG...
+#
+# COPY is that copy, as it's in the cloud, and the logs are those from the folder `logs` there, of the host that had the event, .gz or not.
+# Writes COPY-rebuilt.sqlite3, and changes nothing else. Says what was answered differently this time, and what the log hasn't got (files): look at those.
+# What's made again has the time of now. **All of this is event data: keep it out of git.**
+require 'fileutils'
+require 'json'
+require 'net/http'
+require 'open3'
+require 'socket'
+require 'tmpdir'
+require 'zlib'
+
+copy, key, *logs = ARGV
+event = key.to_s[%r{\Ahistory/([\w-]+)/}, 1]
+abort 'usage: bin/rebuild COPY.sqlite3 history/EVENT/TURN/NUMBER.sqlite3 LOG...' if logs.empty? || !event
+repo = File.expand_path('..', __dir__)
+after = nil
+logs.each do |log|
+  (log.end_with?('.gz') ? Zlib::GzipReader.zcat(File.open(log, 'rb')) : File.read(log)).force_encoding('UTF-8').each_line do |line|
+    after = (JSON.parse(line.scrub)['order'] rescue nil) || after if line.include?(%("copy":"#{key}"))
+  end
+end
+abort "#{key} isn't in these logs, so nothing says what came after it. If it's the last copy, have the logs until it was sent as well" unless after
+said, err, ok = Open3.capture3({ 'AFTER' => after }, File.join(repo, 'bin/from-log'), event, *logs)
+abort err unless ok.success?
+requests = JSON.parse(said)
+warn err
+made = copy.sub(/(\.sqlite3)?\z/, '-rebuilt.sqlite3')
+abort "#{made} is there already" if File.exist?(made)
+differs = 0
+Dir.mktmpdir do |dir|
+  FileUtils.cp(copy, "#{dir}/#{event}.sqlite3")
+  port = TCPServer.open('127.0.0.1', 0) { |s| s.addr[1] }
+  env = ENV.keys.grep(/\A(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|HOST\z|ADMIN_|TURBO_)/).to_h { |k| [k, nil] }
+  server = spawn(env.merge('RAILS_DB_VOLUME' => dir, 'RAILS_APP_DB' => event, 'PORT' => port.to_s, 'LOG' => 'problems'), File.join(repo, 'bin/moon-river'), '--no-login', chdir: repo, out: "#{dir}/log", err: "#{dir}/log")
+  begin
+    200.times { break if (TCPSocket.new('127.0.0.1', port).close; true) rescue sleep 0.05 }
+    Net::HTTP.start('127.0.0.1', port, read_timeout: 60) do |http|
+      requests.each do |r|
+        ask = Net::HTTPGenericRequest.new(r['meth'], true, true, r['path'], 'Content-Type' => r['type'], 'Accept' => r['accept'])
+        ask.body = r['body']
+        status = http.request(ask).code.to_i
+        next if status == r['status']
+        differs += 1
+        puts "#{r['at']} #{r['meth']} #{r['path']}: #{status} now, and #{r['status']} then"
+      end
+    end
+  ensure
+    Process.kill('TERM', server); Process.wait(server)
+  end
+  # (What's still in its journal is part of it.)
+  system('sqlite3', "#{dir}/#{event}.sqlite3", 'PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check', exception: true)
+  FileUtils.cp("#{dir}/#{event}.sqlite3", made)
+end
+puts "#{made}: #{requests.length} requests asked for again, #{differs} answered differently"

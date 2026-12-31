@@ -36,6 +36,7 @@ Shell variables for these come from `. bin/env`.
 | A form | `bin/unchanged` for it: saving a form as it is must change nothing |
 | Who may do what | `bin/compare-access DATABASE` |
 | `placing/` | `bin/prove` |
+| The log, or `web/sent.mbt` | `node test/logs.mjs DATABASE`, `test/log.mjs` and `test/cloudflare-home.mjs` |
 | `moving/`, `server/moves.mbt` or `server/decide.mbt` | `node test/moves.mjs DATABASE`. If what can happen changes, `models/moving.qnt` first, and `ruby test/moving.rb` |
 | Before a push (build first: neither does) | `bin/ci alone` and `bin/ci showcase`, as CI does |
 | The end of an area | every live event: `bin/compare AREA -- $(bin/sample --all)` |

@@ -614,6 +614,9 @@ async fn main {
       @async.with_task_group(group => {
         group.spawn_bg(no_wait=true, () => log.run())
         home.stop()
+        if log.kept is Some(kept) {
+          kept.stop()
+        }
         // For the log to be written.
         @async.sleep(20)
       }) catch {
@@ -622,7 +625,7 @@ async fn main {
     }
   })
   @async.with_task_group() <| background => {
-    background.spawn_bg(no_wait=true, () => log.run())
+    log.start(background)
     if home is Some(home) {
       background.spawn_bg(no_wait=true, () => home.run())
       if home.admin is Some(admin) && sites is Many(events) {
@@ -653,6 +656,7 @@ async fn main {
           // A trial has nothing to send.
           None => { "ok": true, "host": null }
         }
+        log.health(health)
         health["build"] = Json::string(BUILD)
         let status = if health["ok"] is True { 200 } else { 503 }
         let said = Json::object(health).stringify()
@@ -1012,6 +1016,7 @@ async fn answer(
       ),
     )
   }
+  let whole = request
   let request = @web.Request::new(
     method_name(request.meth),
     // A PDF is made from what Typst needs for it, which is what the site knows.
@@ -1029,6 +1034,9 @@ async fn answer(
       asked.reason = what
       return plain(@web.Response::text("Bad request: \{what}", status=400))
     }
+  }
+  if log.kept is Some(_) && !(request.meth is "GET") {
+    asked.more = request.sent(@web.cut(whole.path, "?").1.unwrap_or(""))
   }
   let access : @app.Access = { user, here: from_here(asked.from, headers), }
   let site = { ..site, report: why => asked.problem(why), }

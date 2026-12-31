@@ -119,6 +119,7 @@ async fn Home::new(index : @db.Db, from : String, volume : String) -> Home? {
     ready: Cond(),
     stir: Cond(),
   }
+  log.kept = Some(Kept::new(cloud, host, volume))
   @fs.mkdir("\{volume}/home", recursive=true, allow_exist=true)
   if admin is Some(_) {
     home.remember()
@@ -512,6 +513,7 @@ async fn Home::send(self : Home, due : Due) -> Unit {
   }
   // From here to the end of the copy nothing waits, so it's of one moment, and whatever's changed after is still unsent.
   let count = due.count
+  let order = log.next()
   {
     let db = open_database(due.file)
     defer db.sql.close()
@@ -559,6 +561,11 @@ async fn Home::send(self : Home, due : Due) -> Unit {
   self.sent(due, count)
   say(
     "sent \{@cloud.copy(due.name, due.note.turn, n)}: \{bytes.length()} bytes, \{@env.now() - started} ms",
+    more={
+      "copy": Json::string(@cloud.copy(due.name, due.note.turn, n)),
+      "tenant": Json::string(due.name),
+      "order": Json::string(order),
+    },
   )
 }
 

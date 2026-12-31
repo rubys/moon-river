@@ -1,0 +1,4 @@
+#!/bin/bash
+# Run on the trial's machine: looks through the logs that were collected, as bin/logs does: ./logs find 2027/boston --changes
+set -eu; cd "$(dirname "$0")"; set -a; . ./moon-river.env; set +a
+export LOGS=$PWD/kept AWS_ENDPOINT_URL_S3=http://172.30.7.10:7070 AWS_REGION=us-east-1 BUCKET_NAME=showcase; exec python3 logs.py "$@"

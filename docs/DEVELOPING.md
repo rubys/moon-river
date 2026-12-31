@@ -114,6 +114,7 @@ test/image.sh moon-river                                      # with an event th
 | `./setup` | makes the storage, a key for it that's nowhere else, and an empty bucket |
 | `trial/deploy root@MACHINE` | from here: sends what's committed, builds the image there, does `setup`, and starts both hosts if there are events |
 | `./hosts` | adds the two hosts to the index in the trial's own storage, and gives each every other event. The other scripts do this too |
+| `./logs find 2027/boston` | looks through the logs of all of them, which `logs` collects each minute (`bin/logs`) |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
 
 `trial/move root@MACHINE 2027/boston b`, from here, moves an event there (see "Moving events").
@@ -146,6 +147,28 @@ Told to stop, it sends everything first, for up to 25 seconds, so Fly.io's `kill
 | `overdue` | how many of those are late |
 | `doubts` | how many found a copy that they hadn't sent. Something else is this host too, or began from an older copy. Both are kept, the log has an `ERROR`, and a person has to look |
 | `failing` | on Cloudflare: how many didn't answer someone, and still don't |
+
+### The log, kept
+
+A host that sends copies (above) also keeps its log: every line goes to its disk first, in `RAILS_DB_VOLUME/logs`, and to the cloud every five minutes and when it's told to stop, as `logs/iad/2027-01-30/153000123-KEY.jsonl.gz`. A file that's begun gets a name that nobody else has, and none is replaced. So does the admin's machine, as `admin`.
+
+These lines have more than what's printed: **what each request sent** (`sent`, `sent_as`), what of that was left out (`left_out`: secrets, files, and anything over 200,000 characters), and `order`, which only goes up. A line about a copy says up to which `order` that has everything. **They have people's names in them, and what they pay, so they need the same care as events.** What's printed doesn't have what was sent, as it may go elsewhere.
+
+| | |
+|---|---|
+| `LOG_AFTER` | milliseconds from a line until it's sent: 300000 |
+| `log` at `/health` | how old the oldest line is that isn't in the cloud, in seconds. It's 503 if that's more than `LOG_AFTER` and `LATE_AFTER` together |
+| the disk | up to 500 MB waits there while the cloud can't be reached. More than that isn't kept, and it says so |
+| on Cloudflare | each event keeps its own, in its object, and only for what may have changed something, as each line is a row written. The rest is in Cloudflare's logs. How late it is isn't told at `/health` yet |
+
+`bin/logs collect --every 60` fetches them to a machine that keeps them, with a key that can only read, and `bin/logs find` looks through them there. `bin/logs prune 30` removes files older than 30 days from the cloud, if the same are here, and needs a key that may.
+
+```sh
+bin/logs find 2027/boston --changes --since 2027-01-30T14:00     # who sent what, in order
+bin/logs find --problems --host iad                              # what went wrong
+```
+
+**If a host is lost with its disk**, an event's last copy may be five minutes old, and the log may have more. `bin/rebuild COPY.sqlite3 history/2027-boston/1-a/000042.sqlite3 logs/a/2027-01-30/*.gz` takes that copy and asks again for everything that came after it. It writes a new file, and says what was answered differently and what the log hasn't got. A person has to decide which of the two to go on with.
 
 ### Moving events
 
@@ -242,6 +265,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `node test/feedbacks.mjs DATABASE` | the editor of feedback buttons: naming, abbreviating, dragging, and what judges get, in Chromium |
 | `node test/docs.mjs DATABASE` | the documentation: every link in it and to it, without signing in, in Chromium |
 | `node test/log.mjs DATABASE` | what's logged, here and from browsers, what isn't, and that nobody has to be reading it |
+| `node test/logs.mjs DATABASE` | the log that's kept: what's in it and what isn't, that it all gets to the cloud whatever goes wrong, that it's fetched and searched, and that an event's last copy and the log make the event again |
 | `node test/moves.mjs DATABASE` | moving events between three hosts and the admin's machine, each a program with a disk of its own: planned, cancelled and by force, while the event is changed, and with programs, disks and storage failing in no order |
 | `node test/home.mjs DATABASE`, `node test/cloudflare-home.mjs DATABASE` | copies of events in a stand-in for the cloud (`test/bucket.mjs`): what's sent and when, that no change is lost and no copy replaced, with faults and ends in no order, and what's said of its health |
 | `node test/many.mjs DATABASE` | many events from one program: each answers as a program of its own would, while others are asked, and keeps its own changes; who may see which; and fetching from a stand-in for the cloud. `--from DIR` for every event in a folder, which is only read |

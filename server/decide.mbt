@@ -311,19 +311,21 @@ async fn Decider::look(self : Decider) -> Unit {
 
 ///|
 /// Without names, as anyone may ask.
-fn Decider::health(self : Decider) -> Json {
+fn Decider::health(self : Decider) -> Map[String, Json] {
   let now = clock()
   let oldest = self.began
     .values()
     .fold(init=0L, (most, at) => @cmp.maximum(most, now - at))
-  {
-    "ok": oldest <= self.slow && self.late.is_empty(),
-    "events": self.said.length().to_double(),
-    "moving": self.began.length().to_double(),
-    "oldest": (oldest / 1000).to_double(),
-    "late": self.late.length().to_double(),
-    "build": Json::string(BUILD),
+  let health : Map[String, Json] = {
+    "ok": Json::boolean(oldest <= self.slow && self.late.is_empty()),
+    "events": Json::number(self.said.length().to_double()),
+    "moving": Json::number(self.began.length().to_double()),
+    "oldest": Json::number((oldest / 1000).to_double()),
+    "late": Json::number(self.late.length().to_double()),
   }
+  log.health(health)
+  health["build"] = Json::string(BUILD)
+  health
 }
 
 ///|
@@ -393,12 +395,19 @@ async fn admin_main(address : @socket.Addr) -> Unit {
     )
   }
   let decider = Decider::new(volume)
+  log.kept = Some(Kept::new(decider.cloud, "admin", volume))
   let server = @http.Server(address, reuse_addr=true)
   say(
     "\{decider.said.length()} events, \{decider.hosts.length()} hosts, decision \{decider.version}, on http://\{address}/",
   )
+  // Told to stop, it sends the end of its log.
+  errdefer @async.protect_from_cancel(() => {
+    if log.kept is Some(kept) {
+      kept.stop()
+    }
+  })
   @async.with_task_group(background => {
-    background.spawn_bg(no_wait=true, () => log.run())
+    log.start(background)
     background.spawn_bg(no_wait=true, () => decider.look())
     run(server, background, (asked, body, conn) => {
       let request = asked.request
@@ -417,7 +426,14 @@ async fn admin_main(address : @socket.Addr) -> Unit {
       if request.meth is Get && path == "/health" {
         asked.quiet = true
         let health = decider.health()
-        answer(if health is { "ok": True, .. } { 200 } else { 503 }, health)
+        answer(
+          if health["ok"] is True {
+            200
+          } else {
+            503
+          },
+          Json::object(health),
+        )
         return
       }
       if !same(

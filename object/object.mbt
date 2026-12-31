@@ -187,13 +187,22 @@ pub fn handle(
   headers : String,
   body : Bytes,
 ) -> String {
+  // For the log, if it may have changed something.
+  let mut asked = Json::null()
   let answer : @app.Answer = try {
     let told : Told = @json.from_json(@json.parse(told))
     let headers : Map[String, String] = @json.from_json(@json.parse(headers))
-    site(db, told, head, started).handle(
-      @web.Request::new(meth, target, headers, body),
-      { user: told.user, here: told.open, },
-    )
+    let request = @web.Request::new(meth, target, headers, body)
+    if !(request.meth is "GET") {
+      let sent = request.sent(@web.cut(target, "?").1.unwrap_or(""))
+      sent["remote_user"] = Json::string(told.user.unwrap_or("-"))
+      sent["uri"] = Json::string(@web.clean(target))
+      asked = Json::object(sent)
+    }
+    site(db, told, head, started).handle(request, {
+      user: told.user,
+      here: told.open,
+    })
   } catch {
     e =>
       {
@@ -212,6 +221,7 @@ pub fn handle(
     // The shell can send those in public/. It has nothing to make PDFs with, yet.
     "file": answer.response.file.unwrap_or(""),
     "print": !answer.response.print.is_empty(),
+    "asked": asked,
     "updates": Json::array(answer.broadcasts.map(update)),
   }
   out.stringify()

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""The logs that hosts put in the cloud (server/logs.mbt): fetches them, looks through them, and takes old ones away there. Needs only Python.
+
+  bin/logs collect [--every SECONDS]     fetches what isn't here yet: once, or for as long as it runs
+  bin/logs find [2027/boston] [--host a] [--since 2027-01-30T14:00] [--until ...] [--who USERID] [--text WORDS] [--changes] [--problems] [--json]
+  bin/logs prune DAYS                    takes away, in the cloud, files from before that many days ago, if the same is here. The only one that needs a key that may do so
+
+They're in LOGS (./logs), by host and day, as they came. AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, BUCKET_NAME, AWS_ENDPOINT_URL_S3 and
+AWS_REGION say where from. Times are UTC, and a time that's cut short is its beginning. **What was sent is in them: names, and what people pay.**
+"""
+import argparse, datetime, gzip, hashlib, hmac, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as xml
+
+NAME = re.compile(r'logs/([a-z0-9-]+)/(\d{4}-\d\d-\d\d)/(\d{9}-[a-z0-9]+\.jsonl\.gz)')
+folder = os.environ.get('LOGS', 'logs')
+
+def address(method, key, query={}):
+    """Signed for a few minutes, as in cloud/cloud.mbt."""
+    end = os.environ.get('AWS_ENDPOINT_URL_S3', 'https://fly.storage.tigris.dev').rstrip('/')
+    now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    region, host = os.environ.get('AWS_REGION', 'auto'), end.split('://')[1]
+    scope = f'{now[:8]}/{region}/s3/aws4_request'
+    path = '/' + urllib.parse.quote(f"{os.environ['BUCKET_NAME']}/{key}")
+    asked = {**query, 'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': f"{os.environ['AWS_ACCESS_KEY_ID']}/{scope}", 'X-Amz-Date': now, 'X-Amz-Expires': '300', 'X-Amz-SignedHeaders': 'host'}
+    asked = '&'.join(f"{urllib.parse.quote(k, safe='')}={urllib.parse.quote(v, safe='')}" for k, v in sorted(asked.items()))
+    said = f'{method}\n{path}\n{asked}\nhost:{host}\n\nhost\nUNSIGNED-PAYLOAD'
+    signing = ('AWS4' + os.environ['AWS_SECRET_ACCESS_KEY']).encode()
+    for part in (now[:8], region, 's3', 'aws4_request'): signing = hmac.new(signing, part.encode(), hashlib.sha256).digest()
+    signature = hmac.new(signing, f'AWS4-HMAC-SHA256\n{now}\n{scope}\n{hashlib.sha256(said.encode()).hexdigest()}'.encode(), hashlib.sha256).hexdigest()
+    return f'{end}{path}?{asked}&X-Amz-Signature={signature}'
+
+def ask(method, key, query={}):
+    with urllib.request.urlopen(urllib.request.Request(address(method, key, query), method=method), timeout=60) as answer: return answer.read()
+
+def there():
+    """Every file in the cloud, and how large it is."""
+    after = ''
+    while True:
+        said = xml.fromstring(ask('GET', '', {'list-type': '2', 'prefix': 'logs/', **({'start-after': after} if after else {})}))
+        space = said.tag.split('}')[0] + '}' if said.tag.startswith('{') else ''
+        found = said.findall(space + 'Contents')
+        for one in found:
+            key = one.find(space + 'Key').text
+            # (A name says where it's put here, so it has to be one of these.)
+            if NAME.fullmatch(key): yield key, int(one.find(space + 'Size').text)
+        if said.findtext(space + 'IsTruncated') != 'true' or not found: return
+        after = found[-1].find(space + 'Key').text
+
+def here(key): return os.path.join(folder, key.removeprefix('logs/'))
+
+def collect():
+    count = 0
+    for key, size in list(there()):
+        path = here(key)
+        if os.path.exists(path): continue
+        data = ask('GET', key)
+        gzip.decompress(data)  # It's whole, or this fails.
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        with os.fdopen(os.open(path + '.part', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'wb') as f: f.write(data)
+        os.rename(path + '.part', path); count += 1
+    return count
+
+def prune(days):
+    before = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)).strftime('%Y-%m-%d'); gone = kept = 0
+    for key, size in list(there()):
+        if NAME.fullmatch(key)[2] >= before: continue
+        if os.path.exists(here(key)) and os.path.getsize(here(key)) == size: ask('DELETE', key); gone += 1
+        else: kept += 1
+    return gone, kept
+
+def lines(args):
+    since, until = args.since or '', args.until or '~'
+    first = (datetime.date.fromisoformat(since[:10]) - datetime.timedelta(days=1)).isoformat() if len(since) >= 10 else since[:4]  # A file is in the day that it was begun.
+    for host in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if args.host and host != args.host: continue
+        for day in sorted(os.listdir(os.path.join(folder, host))):
+            if day < first or day > until: continue
+            for file in sorted(os.listdir(os.path.join(folder, host, day))):
+                if not file.endswith('.gz'): continue
+                for text in gzip.open(os.path.join(folder, host, day, file), 'rt', encoding='utf-8', errors='replace'):
+                    try: line = json.loads(text)
+                    except ValueError: continue  # The end of one that was being written when its host ended.
+                    if since <= line.get('@timestamp', '') < until: yield {**line, 'host': host}
+
+def find(args):
+    event = args.event and args.event.strip('/').replace('/', '-'); found = []
+    for line in lines(args):
+        if event and line.get('tenant') != event and event not in line.get('message', ''): continue
+        if args.who and line.get('remote_user') != args.who: continue
+        if args.changes and line.get('method', 'GET') in ('GET', 'HEAD'): continue
+        if args.problems and not (line.get('severity') in ('WARN', 'ERROR') or line.get('status', 0) >= 500): continue
+        # (As it was typed, too: a form's are as in an address.)
+        if args.text and args.text.lower() not in (json.dumps(line, ensure_ascii=False) + urllib.parse.unquote_plus(line.get('sent', ''))).lower(): continue
+        found.append(line)
+    for line in sorted(found, key=lambda line: line['@timestamp']):
+        if args.json: print(json.dumps(line, ensure_ascii=False)); continue
+        sent = line.get('sent', ''); sent = sent if line.get('sent_as') == 'application/json' else urllib.parse.unquote_plus(sent)
+        what = f"{line['method']} {line['uri']} {line['status']} {line.get('remote_user', '-')}" if 'uri' in line else f"{line.get('severity', '')} {line.get('message', '')}"
+        print(' '.join(filter(None, [line['@timestamp'], line['host'], what, sent, line.get('left_out') and f"[left out: {line['left_out']}]", line.get('reason') and f"({line['reason']})"])))
+
+ways = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); some = ways.add_subparsers(dest='what', required=True)
+some.add_parser('collect').add_argument('--every', type=float); some.add_parser('prune').add_argument('days', type=int); look = some.add_parser('find'); look.add_argument('event', nargs='?')
+for name in ('host', 'since', 'until', 'who', 'text'): look.add_argument('--' + name)
+for name in ('changes', 'problems', 'json'): look.add_argument('--' + name, action='store_true')
+args = ways.parse_args(); os.umask(0o077)
+if args.what == 'find':
+    try: find(args)
+    except BrokenPipeError: os._exit(0)
+elif args.what == 'prune': print('%d taken away, and %d left there that are not here' % prune(args.days))
+elif not args.every: print(f'{collect()} new')
+else:
+    while True:
+        try:
+            count = collect()
+            if count: print(f'{count} new', flush=True)
+        except Exception as e: print(f'not collected: {e}', flush=True)
+        time.sleep(args.every)

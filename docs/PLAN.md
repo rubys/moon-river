@@ -36,7 +36,7 @@
 - **An event isn't moved to a host until that host has been seen to send events home**, to the admin's machine, at the latest once the event has been quiet for a while.
 - **No event is moved, and nothing large is changed, while it's under way.**
 - What a new admin needs in the schema or in how showcase works goes into both apps until showcase is retired. Everything else is only done here.
-- An event is recovered from a copy that's a few minutes old, not from a log or a journal of what was asked for. Those were for when copies were made once a day. See the next part.
+- An event is recovered from a copy that's a few minutes old. The log has what was sent since, and `bin/rebuild` can ask for that again, but nothing depends on it. See the next part.
 - In the end every host knows where every event is, serves its own, and sends the rest on.
 - Servers are deployed to with Kamal, Cloudflare with `wrangler`. There's a Dockerfile. Kamal also needs a clean stop when it's told to, and a switchover that's been tried.
 - PDFs are made by Typst, spreadsheets by `xlsx/`. No Chrome.

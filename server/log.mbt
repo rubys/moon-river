@@ -20,6 +20,9 @@ priv struct Log {
   /// What browsers have told of in this minute.
   mut minute : Int64
   mut told : Int32
+  /// Where it's kept as well (logs.mbt), once that's known, and the last number that a request was given.
+  mut kept : Kept?
+  mut order : Int64
 }
 
 ///|
@@ -35,6 +38,8 @@ let log : Log = {
   region: env("FLY_REGION").unwrap_or(""),
   minute: 0,
   told: 0,
+  kept: None,
+  order: 0,
 }
 
 ///|
@@ -50,11 +55,14 @@ const SLOW = 1000L
 const TOLD = 60
 
 ///|
-fn Log::write(self : Log, line : Map[String, Json]) -> Unit {
-  if self.lines.length() >= KEPT {
-    self.lost += 1
-    return
-  }
+/// `printed` and `kept` say where it goes, and `more` is only for the log that's kept.
+fn Log::write(
+  self : Log,
+  line : Map[String, Json],
+  printed~ : Bool = true,
+  kept~ : Bool = true,
+  more~ : Map[String, Json] = Map([]),
+) -> Unit {
   let whole : Map[String, Json] = {
     "@timestamp": Json::string(stamp(@env.now().reinterpret_as_int64())),
   }
@@ -67,8 +75,35 @@ fn Log::write(self : Log, line : Map[String, Json]) -> Unit {
   if self.region != "" {
     whole["region"] = Json::string(self.region)
   }
-  self.lines.push(Json::object(whole).stringify())
-  self.ready.signal()
+  if printed {
+    if self.lines.length() >= KEPT {
+      self.lost += 1
+    } else {
+      self.lines.push(Json::object(whole).stringify())
+      self.ready.signal()
+    }
+  }
+  if kept && self.kept is Some(kept) {
+    for name, value in more {
+      if !(value is String("")) {
+        whole[name] = value
+      }
+    }
+    if kept.lines.length() >= KEPT {
+      kept.no_room([""], "there's too much at once")
+    } else {
+      kept.lines.push(Json::object(whole).stringify())
+      kept.ready.signal()
+    }
+  }
+}
+
+///|
+/// The next number for something that's done to an event. They only go up, also after a restart, so what was asked can be
+/// asked again in the order that it was answered in, and a copy of an event says which of it it has. Microseconds, as a rule.
+fn Log::next(self : Log) -> String {
+  self.order = @cmp.maximum(self.order + 1, clock() * 1000)
+  self.order.to_string().pad_start(16, '0')
 }
 
 ///|
@@ -102,8 +137,12 @@ fn stamp(now : Int64) -> String {
 
 ///|
 /// Something about the server itself.
-fn note(severity : String, message : String) -> Unit {
-  log.write({
+fn note(
+  severity : String,
+  message : String,
+  more~ : Map[String, Json] = Map([]),
+) -> Unit {
+  log.write(more~, {
     "severity": Json::string(severity),
     "message": Json::string(message),
     "source": "moon-river",
@@ -111,8 +150,8 @@ fn note(severity : String, message : String) -> Unit {
 }
 
 ///|
-fn say(message : String) -> Unit {
-  note("INFO", message)
+fn say(message : String, more~ : Map[String, Json] = Map([])) -> Unit {
+  note("INFO", message, more~)
 }
 
 ///|
@@ -126,37 +165,9 @@ fn clipped(text : String, most : Int32) -> String {
 }
 
 ///|
-/// An address, without what would let someone else in.
+/// An address, without what would let someone else in, and no longer than belongs in a log.
 fn clean(address : String) -> String {
-  let (path, query) = @web.cut(address, "?")
-  // The link to a student's recordings is all that's needed to hear them.
-  let path = match @web.cut(path, "/recordings/student/") {
-    (before, Some(rest)) => {
-      let more = @web.cut(rest, "/").1.map(more => "/" + more).unwrap_or("")
-      "\{before}/recordings/student/-\{more}"
-    }
-    _ => path
-  }
-  let query = match query {
-    None => ""
-    Some(query) =>
-      "?" +
-      query
-      .split("&")
-      .map(part => {
-        let (name, _) = @web.cut(part.to_owned(), "=")
-        let lower = name.to_lower()
-        if ["pass", "token", "secret", "signature", "credential"]
-          .iter()
-          .any(word => lower.contains(word)) {
-          "\{name}=-"
-        } else {
-          part.to_owned()
-        }
-      })
-      .join("&")
-  }
-  clipped(path + query, 1000)
+  clipped(@web.clean(address), 1000)
 }
 
 ///|
@@ -176,6 +187,8 @@ priv struct Asked {
   mut querying : Double
   /// It's not worth a line if it went well: a script, say.
   mut quiet : Bool
+  /// What it sent, for the log that's kept, and its place among what was answered.
+  mut more : Map[String, Json]
 }
 
 ///|
@@ -205,6 +218,7 @@ fn Asked::new(from : @socket.Addr, request : @http.Request) -> Asked {
     queries: 0,
     querying: 0,
     quiet: false,
+    more: Map([]),
   }
 }
 
@@ -217,6 +231,7 @@ fn Asked::sent(self : Asked, status : Int32, size : Int64) -> Unit {
 ///|
 /// Has the app answer, and counts what it asks of databases. Nothing else runs meanwhile, so it's all for this request.
 fn Asked::answered(self : Asked, f : () -> @app.Answer) -> @app.Answer {
+  self.more["order"] = Json::string(log.next())
   let (queries, querying) = (log.queries, log.querying)
   let answer = f()
   self.queries += log.queries - queries
@@ -277,12 +292,12 @@ fn Asked::done(self : Asked) -> Unit {
       severity="WARN",
     )
   }
-  if !log.requests || (self.quiet && self.status < 400) {
+  if self.quiet && self.status < 400 {
     return
   }
   let header = name => self.request.headers.get(name).unwrap_or("")
   let from = header("x-forwarded-for")
-  log.write({
+  log.write(printed=log.requests, more=self.more, {
     "client_ip": Json::string(
       if from == "" {
         self.from.to_string()
@@ -389,7 +404,7 @@ impl @db.Sql for Logged with fn query(self, sql, args) {
     self.sql.query(sql, args)
   }
   if log.sql {
-    log.write({
+    log.write(kept=false, {
       "severity": "DEBUG",
       "message": Json::string(
         "SQL (\{micro(took)} s, \{rows.length()} rows) \{sql}",

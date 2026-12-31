@@ -26,6 +26,17 @@ services:
     environment: { <<: *environment }
     volumes: [./volumes/admin:/volume]
     ports: ["127.0.0.1:3003:3000"]
+  # Fetches the logs that the others put in the storage, and keeps them: ./logs says how to look through them.
+  logs:
+    image: python:3.14-alpine
+    command: [python3, /logs.py, collect, --every, "60"]
+    env_file: moon-river.env
+    environment: { AWS_ENDPOINT_URL_S3: "http://172.30.7.10:7070", AWS_REGION: us-east-1, BUCKET_NAME: showcase, LOGS: /kept }
+    volumes: [./logs.py:/logs.py:ro, ./kept:/kept]
+    networks: [inside]
+    depends_on: { s3: { condition: service_healthy } }
+    restart: unless-stopped
+    init: true
   s3:
     image: versity/versitygw:v1.12.0
     # --fsync: what it says it has is on the disk, also if the power goes.

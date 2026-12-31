@@ -9,6 +9,7 @@ import {
   "moonbitlang/async",
   "moonbitlang/async/cond_var",
   "moonbitlang/async/fs",
+  "moonbitlang/async/gzip",
   "moonbitlang/async/http",
   "moonbitlang/async/io",
   "moonbitlang/async/process",

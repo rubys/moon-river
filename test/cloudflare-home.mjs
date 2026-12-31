@@ -1,6 +1,6 @@
 // Copies of events in the cloud, from Cloudflare, in its own runtime on this machine. The cloud is made up (bucket.mjs).
 //   node cloudflare-home.mjs DATABASE      after bin/build-object; works on copies
-import { execFile, execFileSync } from "node:child_process"; import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"; import { createServer } from "node:http"; import { tmpdir } from "node:os";
+import { execFile, execFileSync } from "node:child_process"; import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"; import { createServer } from "node:http"; import { tmpdir } from "node:os"; import { gunzipSync } from "node:zlib";
 import { differences } from "../object/event.mjs"; import { KEY, run as begin } from "../object/run.mjs"; import { bucket } from "./bucket.mjs";
 const repo = new URL("..", import.meta.url).pathname, given = process.argv[2]; if (!given) { console.log("usage: node cloudflare-home.mjs DATABASE"); process.exit(2); }
 const run = mkdtempSync(tmpdir() + "/moon-river-cloudflare-home-"); let bad = 0;
@@ -40,6 +40,26 @@ const place = async (label, env = {}, module) => {
   p.health = async () => { const r = await fetch(p.url + "/health"); return { status: r.status, text: await r.text() }; };
   p.is = async (...what) => { const { status, text } = await p.health(), said = JSON.parse(text); return [status, ...what.map(w => said[w])].join(" "); };
   await p.begin(); return p;
+};
+const logs = async () => {
+  const p = await place("logs", { LOG_AFTER: "300" }), files = () => [...p.b.files.keys()].filter(k => k.startsWith("logs/")).sort(), lines = () => files().flatMap(k => gunzipSync(p.b.files.get(k).body).toString().split("\n").filter(Boolean).map(l => JSON.parse(l)));
+  const ask = (page, body, type = "application/x-www-form-urlencoded") => fetch(`${p.url}/2027/alpha${page}`, { method: body === undefined ? "GET" : "POST", redirect: "manual", body, headers: { Authorization: "Basic " + Buffer.from("host:right").toString("base64"), "Content-Type": type } }).then(async r => { await r.text(); return r.status; });
+  for (const name of names) await p.tool("load", name.replace("-", "/"), run); await p.heat(one, 2); await p.heat(one, 1); const f = p.dir + "/now.sqlite3"; await p.tool("download", one, f); p.b.put(`db/${one}.sqlite3`, readFileSync(f));
+  await sleep(500); is("no log is kept of an event that isn't sent", files().length, 0); await p.tool("home", "2027/alpha", run);
+  await p.heat(one, 5); await ask("/studios?token=sesame", new URLSearchParams({ "studio[name]": "Zanzibar & é", password: "sesame" })); await ask("/people");
+  is("what may have changed something is in the log", await soon(() => lines().filter(l => l.uri).length >= 2), true); const [heat, form] = lines().filter(l => l.uri);
+  is("as from a server", `${heat.method} ${heat.uri} ${heat.sent} ${heat.status} ${heat.remote_user} ${heat.tenant} ${heat.order < form.order} ${/^\d{16}$/.test(heat.order)}`, `POST /2027/alpha/event/start_heat heat=5 204 host ${one} true true`);
+  is("but for what's secret", `${form.uri} ${form.sent} ${form.left_out}`, "/2027/alpha/studios?token=- studio%5Bname%5D=Zanzibar%20%26%20%C3%A9&password=- what's secret");
+  is("a copy says which of that it has", await soon(() => lines().some(l => l.copy === copy(one, 1) && l.order > heat.order)), true);
+  await sleep(700); const { length } = files(); await sleep(700); is("then it's quiet", files().length, length); rmSync(f); await p.tool("download", one, f); is("the event has none of it", execFileSync("sqlite3", [f, ".dump"], { encoding: "utf8", maxBuffer: 1e8 }).includes("heat=5"), false);
+  // (A copy is sent first, so what goes wrong comes to that too.)
+  p.b.faults = ["refuse", "lose", "refuse", "drop", "lose"]; for (let n = 11; n < 17; n++) { await p.heat(one, n); await sleep(120); } const heats = () => lines().filter(l => l.uri?.endsWith("/start_heat")).map(l => l.sent.slice(5)).join();
+  is("whatever goes wrong, each line is there once", `${await soon(() => heats().endsWith("16"))} ${heats()}`, "true 5,11,12,13,14,15,16");
+  // The same, when it's the log that isn't taken, and with changes that come while it's sent.
+  p.b.log_faults = ["refuse", "lose"]; await p.heat(one, 17); await soon(() => heats().endsWith("17")); await sleep(700); p.b.log_faults = ["slow"]; await p.heat(one, 170); await soon(() => !p.b.log_faults.length); await p.heat(one, 18); is("and if it's only the log", `${await soon(() => heats().endsWith("18"))} ${heats()}`, "true 5,11,12,13,14,15,16,17,170,18");
+  const had = p.b.copies(one).length; await sleep(700); p.b.faults = ["slow"]; await p.heat(one, 19); await soon(() => p.b.copies(one).length > had && !p.b.faults.length); await p.heat(one, 20);
+  is("a change that comes while a copy is sent is after it", await soon(() => { const c = lines().find(l => l.copy === p.b.copies(one)[had]), h = lines().find(l => l.sent === "heat=20"); return c && h && c.order < h.order; }), true); await soon(() => heats().endsWith("20"));
+  await p.heat(one, 21); await p.stop(); await p.begin(); await ask("/people"); is("also if it stops first", `${await soon(() => heats().endsWith("21"))} ${heats()}`, "true 5,11,12,13,14,15,16,17,170,18,19,20,21"); is("no file was put in the place of another", p.b.log.some(l => l.startsWith("REPLACED")), false); await p.stop(); await p.b.close();
 };
 const usual = async () => {
   const p = await place("usual"); for (const name of names) await p.tool("load", name.replace("-", "/"), run);
@@ -106,5 +126,5 @@ const chaos = async seed => {
   is(`${n - 100} changes, ${p.b.log.filter(l => /503|lost|dropped/.test(l)).length} faults and ${ends} ends: the last is there, none was replaced, and there's no doubt`, `${p.last(one)} ${p.b.log.some(l => l.startsWith("REPLACED"))} ${await p.is("ok", "unsent", "doubts")}`, `${last} false 200 true 0 0`);
   await p.stop(); await p.b.close();
 };
-await Promise.all([usual(), wrong(), ...[1, 2, 3].map(chaos)]);
+await Promise.all([usual(), wrong(), logs(), ...[1, 2, 3].map(chaos)]);
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

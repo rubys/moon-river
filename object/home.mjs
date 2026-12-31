@@ -44,13 +44,14 @@ export class Home {
    *  count    how many changes there have been
    *  changed  when the first was that isn't in the cloud, or 0; and since, the same, for the list
    *  doubt    there was a copy that this didn't know of and didn't send
+   *  logged   when the first line of its log was written that isn't in the cloud, or 0
    *  seq      goes up when what the list should say does; told is what it's known to say */
   constructor(object, ctx, env) {
     Object.assign(this, { object, ctx, env });
     this.all = sql => object.sql.exec(sql).raw().toArray();
-    this.soon = +(env.SEND_AFTER ?? 300_000); this.retry = +(env.RETRY_AFTER ?? 10_000);
+    this.soon = +(env.SEND_AFTER ?? 300_000); this.log_soon = +(env.LOG_AFTER ?? 300_000); this.order = 0; this.retry = +(env.RETRY_AFTER ?? 10_000);
     // Until events can be moved, it's everyone's first turn.
-    this.turn = `1-${env.HOST ?? 'cloudflare'}`;
+    this.host = env.HOST ?? 'cloudflare'; this.turn = `1-${this.host}`;
   }
 
   get note() { return this.ctx.storage.kv.get('home') ?? null; }
@@ -65,7 +66,42 @@ export class Home {
   }
 
   /** When there's next something to do, or null. */
-  at({ changed, next, seq, told }) { return changed ? Math.max(changed + this.soon, next) : seq > told ? next : null; }
+  at({ changed, next, seq, told, logged }) {
+    const all = [changed && changed + this.soon, seq > told && 1, logged && logged + this.log_soon].filter(Boolean);
+    return all.length ? Math.max(Math.min(...all), next) : null;
+  }
+
+  /** The next number for something that's done to the event: server/log.mbt says what they're for. */
+  after() { this.order = Math.max(this.order + 1, Date.now() * 1000); return String(this.order).padStart(16, '0'); }
+
+  /** Keeps a line of the log with the event, until it's in the cloud. As on a server (server/logs.mbt), but only for what may have
+   * changed something: each is a row written. What's only looked at is in Cloudflare's own logs. It isn't in the event's tables, so no copy has it. */
+  log(line, order = this.after()) {
+    const { note } = this;
+    if (!note) return;
+    const whole = { '@timestamp': new Date().toISOString(), ...line, tenant: note.name, order };
+    this.ctx.storage.kv.put(`log ${order}`, JSON.stringify(Object.fromEntries(Object.entries(whole).filter(([, v]) => v !== ''))));
+    if (!note.logged) this.set({ logged: Date.now() });
+    this.plan();
+  }
+
+  /** Puts what there is of the log in the cloud, as a new file. */
+  async send_log() {
+    const kv = this.ctx.storage.kv;
+    // It has the same name if it's tried again, and the same lines.
+    const { file, last } = this.note.log ?? (() => {
+      const at = new Date().toISOString(), log = { file: `logs/${this.host}/${at.slice(0, 10)}/${at.slice(11, 23).replace(/[:.]/g, '')}-${crypto.randomUUID().replaceAll('-', '')}.jsonl.gz`, last: [...kv.list({ prefix: 'log ' })].at(-1)[0] };
+      this.set({ log }); return log;
+    })();
+    const lines = [...kv.list({ prefix: 'log ', end: `${last}~` })];
+    const body = await new Response(new Blob([lines.map(([, line]) => line + '\n').join('')]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    const r = await this.ask('PUT', file, { headers: { 'If-None-Match': '*' }, body }); await r.body?.cancel();
+    if (![200, 412].includes(r.status)) throw new Error(`the cloud answered ${r.status} for the log`);
+    if (!this.note) return;
+    for (const [key] of lines) kv.delete(key);
+    const more = [...kv.list({ prefix: 'log ', limit: 1 })].length;
+    this.set({ log: null, logged: more ? Date.now() : 0 });
+  }
 
   /** Has the alarm go off when it should. Without a pause after what it's for, the two are saved together. */
   plan() {
@@ -100,8 +136,10 @@ export class Home {
       try {
         // First, as sending may fail.
         await this.try_to_tell();
-        if (note.changed) await this.send();
+        if (note.changed && note.changed + this.soon <= Date.now()) await this.send();
         await this.tell();
+        // (After the copy, so that it says which that has.)
+        if (this.note?.logged && this.note.logged + this.log_soon <= Date.now()) await this.send_log();
         if (this.note) this.set({ failures: 0, next: 0 });
       } catch (e) {
         const failures = (this.note?.failures ?? 0) + 1;
@@ -138,7 +176,7 @@ export class Home {
 
   async send() {
     // Nothing waits between these, so the copy is of one moment.
-    const { name, count, writer, n: before, stamp: last } = this.note, data = this.object.dump();
+    const { name, count, writer, n: before, stamp: last } = this.note, data = this.object.dump(), order = this.after();
     if (this.object.date() === null) throw new Error("there's no event in it");
     const body = file(data, this.all), stamp = after(Math.floor(Date.now() / 1000), last); let n = before + 1, key;
     for (let tries = 1; ; tries++) {
@@ -158,6 +196,7 @@ export class Home {
     const since = this.note.count === count ? 0 : Date.now();
     this.set({ n, stamp, changed: since, since, seq: this.note.seq + 1 });
     console.log(`sent ${key}: ${body.length} bytes`);
+    this.log({ severity: 'INFO', message: `sent ${key}: ${body.length} bytes`, copy: key }, order);
   }
 
   /** From now on it's copied to the cloud when it changes: if what's here is what's there, value for value, so that nothing's lost by going on from it. */

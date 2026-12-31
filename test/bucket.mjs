@@ -9,10 +9,12 @@ export async function bucket(port = 0) {
     most: 1000,
     /** What goes wrong next with a file that's sent: a list of "refuse" (503), "lose" (keep it, and never answer), "drop" (cut off before it's kept), "hang" (never answered), or "slow" (kept, and answered a little later). */
     faults: [],
+    /** The same, for the log's files only. */
+    log_faults: [],
     put(key, body, meta = {}) { const etag = `"${createHash("md5").update(body).digest("hex")}"`; files.set(key, { body, etag, meta }); return etag; },
     /** An event's copies, in order. */
     copies: name => [...files.keys()].filter(k => k.startsWith(`history/${name}/`)).sort(),
-    puts: () => log.filter(l => l.startsWith("PUT")),
+    puts: () => log.filter(l => l.startsWith("PUT") && !l.startsWith("PUT logs/")),
   };
   const server = createServer((q, r) => {
     // Versity's gateway says that a name is taken as soon as it knows, and hangs up on whoever is still sending. S3 may do that too.
@@ -35,10 +37,11 @@ export async function bucket(port = 0) {
         const headers = { ETag: had.etag, ...had.meta }, part = q.headers.range === "bytes=0-0";
         return end(part ? 206 : 200, headers, part ? had.body.subarray(0, 1) : had.body);
       }
+      if (q.method === "DELETE") { log.push(`DELETE ${key}`); files.delete(key); return end(204); }
       if (q.method !== "PUT") return end(405);
       // S3 wants to know how much is coming, and nothing in place of it.
       if (q.headers["content-length"] === undefined) { log.push(`PUT ${key} 411`); return end(411); }
-      const fault = it.faults.shift();
+      const fault = (key.startsWith("logs/") && it.log_faults.length ? it.log_faults : it.faults).shift();
       if (fault === "refuse") { log.push(`PUT ${key} 503`); return end(503); }
       if (fault === "hang") return log.push(`PUT ${key} hangs`);
       if (fault === "drop") { log.push(`PUT ${key} dropped`); return r.destroy(); }

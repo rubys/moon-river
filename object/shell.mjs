@@ -45,6 +45,7 @@ export class Event extends DurableObject {
       });
     } catch (e) { if (!(e instanceof Undo)) throw e; }
     for (const { stream, data } of answer.updates) this.tell(stream, data);
+    if (answer.asked) this.home.log({ client_ip: request.headers.get('cf-connecting-ip') ?? '', method: request.method, status: answer.status, request_id: request.headers.get('cf-ray') ?? '', ...answer.asked });
     // (Before the answer, so that nobody's told that a change is saved that won't be sent.)
     if (this.wrote && !this.undo) { this.home.plan(); this.ctx.waitUntil(this.home.try_to_tell()); }
     if (this.env.UPDATES && answer.updates.length) this.ctx.waitUntil((async () => {
