@@ -4,6 +4,8 @@
 set -eu; cd "$(dirname "$0")"; . ./.env
 # (It takes no name of one letter, so the containers' own.)
 while read -r service target host path; do
+  # (It may be on another machine: see trial/deploy.)
+  if [ "$service" = admin ] && [ -s admin-elsewhere ]; then docker compose exec -T proxy kamal-proxy remove admin </dev/null 2>/dev/null || true; continue; fi
   # (What it says of who's asking is passed on, as the front says it. A host believes nothing because of it.)
   docker compose exec -T proxy kamal-proxy deploy "$service" --target "$target" --host "$host" --tls --forward-headers --health-check-path "$path" --target-timeout 120s </dev/null || echo "$service is left as it was"
 done <<END

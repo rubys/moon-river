@@ -1,0 +1,22 @@
+<%! studio_access(studio : String, key : String, members : Array[Helper], invited : Array[String], who : String, name : String, notice : String?, problem : String?) %>
+<% if problem is Some(text) { %><p class="wrong" role="alert"><%= text %></p><% } %>
+<% if notice is Some(text) { %><p class="done" role="status"><%= text %></p><% } %>
+<p>These people can use every event of <strong><%= studio %></strong>, past and future: see everything in it, and change it.</p>
+<form method="post" action="<%= "/studios/\{@web.percent(key)}/auth" %>">
+  <% for member in members { %>
+  <label class="check"><input type="hidden" name="<%= "may[\{member.userid}]" %>" value="0"><input type="checkbox" name="<%= "may[\{member.userid}]" %>" value="1"<% if member.may { %> checked<% } %>>
+    <%= member.userid %><% if member.name != "" && member.name != member.userid { %> (<%= member.name %>)<% } %><% if member.owner { %>, the owner<% } %><% if invited.contains(member.userid) { %>, invited<% } %></label>
+  <% } %>
+  <p>Uncheck someone to take their access away. The owner can always come back to this page.</p>
+  <button name="do" value="save">Save</button>
+</form>
+<h2>Add someone</h2>
+<form method="post" action="<%= "/studios/\{@web.percent(key)}/auth" %>">
+  <label>Their email address, or their user id
+    <input name="who" value="<%= who %>" required maxlength="100" autocomplete="off" autocapitalize="none"></label>
+  <label>Their name, if they're new
+    <input name="name" value="<%= name %>" maxlength="100" autocomplete="off"></label>
+  <button name="do" value="add">Add</button>
+</form>
+<p>Someone who has no account yet is sent an email, with a link to choose a password.</p>
+<p><a href="<%= "/studios/\{@web.percent(key)}/" %>">Back to the studio</a></p>

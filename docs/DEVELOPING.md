@@ -118,6 +118,7 @@ The image starts as root to give Moon River its disk, which Fly.io makes root's,
 | `trial/deploy root@MACHINE` | from here: sends what's committed, builds the image there, does `setup`, and starts both hosts if there are events |
 | `./hosts` | adds the hosts to the index in the trial's own storage, and gives `a` and `b` every other event. The other scripts do this too |
 | `./open` | has `proxy` answer for each part over HTTPS, by a name in DNS: the admin's machine at `MACHINE`, `a.MACHINE`, `b.MACHINE`, and the storage at `showcase.s3.MACHINE`. `trial/deploy` does this too |
+| `admin-elsewhere` | a file with the address of the admin's machine, if that's another one (`admin/`). Then it isn't started here, and the hosts here ask that one |
 | `./user NAME` | makes a key to the storage for a machine that's elsewhere, and writes it out: it can read everything, and add copies and logs, but change nothing else |
 | `./logs find 2027/boston` | looks through the logs of all of them, which `logs` collects each minute (`bin/logs`) |
 | `./refresh` | fetches everything from the cloud, and **starts the trial over**. It needs `tigris.env`, with a key that can only read: `FROM_ID=`, `FROM_SECRET=` and `FROM_BUCKET=`, a line each |
@@ -204,17 +205,24 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 **Passwords** are changed on the admin's machine too (`POST /passwords`, with its key). It keeps the change, tells the hosts with the rest of the news, and puts it in the index in the cloud for those that start later. Cloudflare is told as it is of moves, and has it count for the events that were moved there, not for one that was put there by hand.
 
-**Someone who forgot theirs** is shown the way to `/password/reset` when they can't sign in. They say who they are, are sent a link by email, and choose a new one with it. The front passes `/password/reset`, `/password/verify` and the page that makes an event (below) on to the admin's machine, and nothing else of it.
+**Someone who forgot theirs** is shown the way to `/password/reset` when they can't sign in. They say who they are, are sent a link by email, and choose a new one with it. The front passes `/password/reset`, `/password/verify` and the pages for a studio's owner (below) on to the admin's machine, and nothing else of it.
 A link works once, for an hour. What's kept of it can't be used. Nobody is sent more than one a minute, or five an hour.
 
 | Setting | For the admin's machine |
 |---|---|
-| `MAIL_DIR` | a folder where each email is put, as a file (`.eml`). Nothing is really sent yet. Whoever can read them can use the links that are in them. Without it there are no emails |
-| `MAIL_ONLY` | the user ids that may be written to, with commas between, or `*` for everyone. It has to be there if `MAIL_DIR` is |
-| `MAIL_FROM` | who they're from |
+| `MAIL_SERVER` | `HOST` or `HOST:PORT` (465): a mail server that emails are handed to, over TLS from the start, with `MAIL_USER` and `MAIL_PASSWORD`. It's tried three times |
+| `MAIL_DIR` | instead of that, a folder where each email is put, as a file (`.eml`), and nothing is sent. Whoever can read them can use the links that are in them. Without either there are no emails |
+| `MAIL_ONLY` | the user ids that may be written to, with commas between, or `*` for everyone. It has to be there if there are emails |
+| `MAIL_FROM` | who they're from: `NAME <ADDRESS>`. It has to be there with `MAIL_SERVER` |
+| `MAIL_REPLY_TO` | an address that answers go to, if not there |
+| `MAIL_TRUST` | a file of certificates to go by, in place of the system's, for a mail server that has its own |
 
 **Events are made** on the admin's machine as well, by a studio's owner: `/studios/KEY/request`, which the front passes on. They sign in with their own password there. What's asked for is kept, an empty database (`public/demo.db`, with its name and day) is put in `db/`, the index in the cloud has the event, and then it's decided that `NEW_EVENTS_ON` has it. If that's interrupted it goes on when the admin's machine starts again. Without `NEW_EVENTS_ON`, a host in the index, there's no such page.
 Hosts are told that the index is another one, fetch it, and go on with what it says: events, and who may come in. What something else has changed in it counts from then on too.
+
+**Who has access to a studio's events**, its owner says at `/studios/KEY/auth`, in the same way. It counts for all of them. Someone who has an account is added by user id or email address. Someone who hasn't gets one, with their address in small letters as the user id and a password that nobody knows, and is sent a link to choose their own, which works for a week (`MAIL_DIR` and `MAIL_ONLY` as above). What's changed is kept, and then it's in the index in the cloud, with what's changed of passwords and events. Servers hear of it as of any other index. Cloudflare has each of its events look who may come in now (`hear_index`).
+
+**It can run on a machine at home**, and move between two of those: `admin/` has what that needs. `admin/deploy USER@MACHINE` builds it there, `admin/hand-over USER@FROM USER@TO` stops it on one and starts it on the other with everything it knows, and `admin/site.conf` is for the Apache that the world reaches, in front of it. Two must never run at once, as each would say who has an event, so a folder that was handed over is marked, and the program doesn't start from it. Events go on meanwhile.
 
 Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for the rest of this.
 
@@ -277,6 +285,8 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
+| `node test/mail.mjs DATABASE` | handing emails to a mail server that's made up: what's said there, trying again, and that the password only goes to the right one |
+| `node test/access.mjs DATABASE` | a studio's owner says who may use its events: who may say so, people who are known and new, that it counts on servers and on Cloudflare, and what's interrupted. After `bin/build-object` |
 | `node test/create.mjs DATABASE` | a studio's owner makes an event: who may, what it starts as, that it's there at once wherever it's asked for, and what's interrupted. After `bin/build-object` |
 | `node test/pages.mjs DATABASE` | what the front answers by itself: the same as a host has, new when the index is, and there when nothing else can be reached. After `bin/build-object` |
 | `node test/resets.mjs DATABASE` | someone who forgot their password: the link, who may have one and for how long, and that it counts on a server and on Cloudflare. After `bin/build-object` |

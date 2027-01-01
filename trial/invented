@@ -4,7 +4,7 @@
 # (./refresh starts over without it.) Hosts elsewhere have to be started again to know of it.
 set -eu; machine=${1:?usage: trial/invented root@MACHINE DATABASE}; file=${2:?usage: trial/invented root@MACHINE DATABASE}
 [ "$(sqlite3 "$file" 'PRAGMA integrity_check')" = ok ]
-ssh "$machine" 'set -eu; umask 077; cd /srv/trial; . ./rclone.sh; d=$(mktemp -d); trap "rm -rf $d" EXIT; cat >$d/event.sqlite3
+ssh "$machine" 'set -eu; umask 077; cd /srv/trial; [ ! -s admin-elsewhere ] || { echo "the admin program is on another machine (admin/). Stop it there first, and remove /srv/trial/admin-elsewhere" >&2; exit 1; }; . ./rclone.sh; d=$(mktemp -d); trap "rm -rf $d" EXIT; cat >$d/event.sqlite3
   rclone cat here:showcase/db/index.sqlite3 >$d/index.sqlite3; sql() { sqlite3 -bail $d/index.sqlite3 "$1"; }
   [ "$(sql "SELECT count(*) FROM locations WHERE key = \"invented\"")" = 0 ] || { echo "it is there already"; exit; }
   STDIN=1 rclone rcat here:showcase/db/2027-invented.sqlite3 <$d/event.sqlite3

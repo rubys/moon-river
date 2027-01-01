@@ -2,6 +2,7 @@
 # From here to the trial's machine: `trial/move root@MACHINE 2027/boston b`, and the rest of what bin/move does, for the trial's admin's machine.
 set -eu; cd "$(dirname "$0")/.."; machine=${1:?usage: trial/move root@MACHINE [EVENT [HOST]]}; shift
 d=$(mktemp -d); trap 'ssh -S "$d/s" -O exit "$machine" 2>/dev/null; rm -rf "$d"' EXIT
-port=${PORT:-3903}; ssh -M -S "$d/s" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:3003" "$machine"
-ADMIN_KEY=$(ssh -S "$d/s" "$machine" "sed -n 's/^ADMIN_KEY=//p' /srv/trial/moon-river.env"); export ADMIN_KEY ADMIN_URL=http://127.0.0.1:$port
+port=${PORT:-3903}; export ADMIN_URL=http://127.0.0.1:$port; ssh -M -S "$d/s" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:3003" "$machine"
+ADMIN_KEY=$(ssh -S "$d/s" "$machine" "sed -n 's/^ADMIN_KEY=//p' /srv/trial/moon-river.env"); export ADMIN_KEY
+elsewhere=$(ssh -S "$d/s" "$machine" "cat /srv/trial/admin-elsewhere 2>/dev/null || true"); [ -z "$elsewhere" ] || ADMIN_URL=$elsewhere
 bin/move "$@"

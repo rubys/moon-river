@@ -2,6 +2,7 @@
 # Run on the trial's machine: starts the trial over, with everything as it is in the cloud now. **What was changed in the trial is gone.**
 # It only ever goes this way: tigris.env has a key that can read, as FROM_ID, FROM_SECRET and FROM_BUCKET (and FROM_ENDPOINT, if it isn't Tigris).
 set -eu; cd "$(dirname "$0")"
+[ ! -s admin-elsewhere ] || { echo "the admin's program is on another machine (admin/). Stop it there first, and remove /srv/trial/admin-elsewhere" >&2; exit 1; }
 [ -f tigris.env ] || { echo "no tigris.env: see refresh" >&2; exit 1; }
 . ./tigris.env; . ./rclone.sh
 export RCLONE_CONFIG_FROM_TYPE=s3 RCLONE_CONFIG_FROM_PROVIDER=Other RCLONE_CONFIG_FROM_ENDPOINT=${FROM_ENDPOINT:-https://fly.storage.tigris.dev} RCLONE_CONFIG_FROM_REGION=${FROM_REGION:-auto}

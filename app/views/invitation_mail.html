@@ -1,0 +1,11 @@
+<%! invitation_mail(studio : String, userid : String, address : String) %>
+<!DOCTYPE html>
+<html lang="en">
+  <body style="font: 16px/1.5 sans-serif; color: #1e1e2d; max-width: 600px; margin: 0 auto; padding: 24px">
+    <h1 style="font-size: 26px">Welcome to Showcase</h1>
+    <p><%= studio %> has given you access to its events in Showcase. Your user id is <code><%= userid %></code>.</p>
+    <p><a href="<%= address %>" style="background: #2563eb; color: #fff; padding: 12px 24px; border-radius: 8px; text-decoration: none; display: inline-block">Choose a password</a></p>
+    <p>The link works once, for a week.</p>
+    <p>If you don't know what this is about, you needn't do anything.</p>
+  </body>
+</html>

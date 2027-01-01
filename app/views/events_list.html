@@ -64,7 +64,8 @@ can click on it to see helpful hints.</li>
     left corner of this page to see helpful hints.</p>
 
 <% if key is Some(key) && site.creates { %>
-<p class="my-4"><a class="btn-green" href="<%= "\{site.root}/studios/\{@web.percent(key)}/request" %>">New Event</a></p>
+<p class="my-4"><a class="btn-green" href="<%= "\{site.root}/studios/\{@web.percent(key)}/request" %>">New Event</a>
+<a class="btn-blue" href="<%= "\{site.root}/studios/\{@web.percent(key)}/auth" %>">Who has access</a></p>
 <% } %>
 
 <%= see_also(site) %>

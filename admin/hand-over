@@ -1,0 +1,19 @@
+#!/bin/bash
+# From here: `admin/hand-over USER@FROM USER@TO` stops the admin's program on one machine, and starts it on another with everything it knows. Events go on meanwhile.
+# The two never run at once: each would decide where events go. So the first is stopped and its folder is marked, and it doesn't start from that again. The other starts only
+# once all of it has come, as it was. If this ends in between, run it again. First `admin/deploy USER@TO`. Afterwards the site in front has to pass requests on to TO.
+# FROM may be the trial's machine: CONTAINER=trial-admin-1 FROM_FOLDER=/srv/trial/volumes/admin SETTINGS=no (TO has its own admin.env then.)
+set -euo pipefail; from=${1:?usage: admin/hand-over USER@FROM USER@TO}; to=${2:?usage: admin/hand-over USER@FROM USER@TO}
+[ "$from" != "$to" ]; at=${FOLDER:-/data/moon-river-admin}; old=${FROM_FOLDER:-$at/volume}; container=${CONTAINER:-moon-river-admin}
+sum='find . -type f ! -name handed-over -print0 | sort -z | xargs -0 sha256sum | sha256sum'
+ssh "$to" "set -e; docker image inspect moon-river-admin >/dev/null; [ -x $at/start ]; [ -z \"\$(docker ps -q -f name=^moon-river-admin\$)\" ] || { echo 'it runs there already' >&2; exit 1; }"
+if [ "${SETTINGS:-}" != no ]; then ssh "$from" "cat $at/admin.env" | ssh "$to" "umask 077; cat >$at/admin.env"; fi
+ssh "$to" "[ -s $at/admin.env ]"
+ssh "$from" "set -e; cd $old; [ -s moving.sqlite3 ]; docker update --restart no $container >/dev/null; docker stop -t 30 $container >/dev/null; echo 'to ${to#*@}' >handed-over"
+# What's there from an earlier time is kept, beside it.
+ssh "$to" "set -e; cd $at; if [ -e volume ]; then mv volume volume-until-\$(date +%Y%m%d-%H%M%S); fi; rm -rf coming; mkdir -m 700 coming"
+ssh "$from" "cd $old && tar -czf - --exclude=./handed-over ." | ssh "$to" "tar -xzf - -C $at/coming"
+one=$(ssh "$from" "cd $old && $sum"); two=$(ssh "$to" "cd $at/coming && $sum")
+[ "$one" = "$two" ] || { echo "what came isn't what was sent. Nothing was started" >&2; exit 1; }
+ssh "$to" "set -e; cd $at; mv coming volume; ./start"
+echo "it's on ${to#*@} now. Have the site in front pass requests on to it"

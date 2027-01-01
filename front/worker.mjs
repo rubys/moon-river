@@ -60,7 +60,7 @@ async function shared(request, url, env, ctx) {
 }
 
 /** What's the admin's machine's to answer, and not a host's. Everything else there is only for whoever runs this. */
-const ITS_OWN = /^\/password\/(reset|verify)$|^\/studios\/[^/]+\/request$/;
+const ITS_OWN = /^\/password\/(reset|verify)$|^\/studios\/[^/]+\/(request|auth)$/;
 
 /** Has it answer. Its key says that this is the front: a link in an email has the address that people came to, and only this says what that is. */
 async function of_admin(request, url, env, ctx) {

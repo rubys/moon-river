@@ -197,7 +197,7 @@ async fn Decider::new_event(
     return @web.ask_to_sign_in()
   }
   let back = "/studios/\{@web.percent(key)}/"
-  if !@app.may_create(index, user, studio) {
+  if !@app.runs_studio(index, user, studio) {
     return @web.Response::html(
       @app.password_said(
         "Only for the studio's owner",

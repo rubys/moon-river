@@ -77,8 +77,12 @@ pub fn studio_by(index : @db.Db, key : String) -> (Int64, String)? raise {
 }
 
 ///|
-/// Whether someone may make events for a studio, as in showcase: who owns it, or one that it's a sister of, and who may do everything.
-pub fn may_create(index : @db.Db, user : String, studio : String) -> Bool raise {
+/// Whether someone may make events for a studio and say who may use them, as in showcase: who owns it, or one that it's a sister of, and who may do everything.
+pub fn runs_studio(
+  index : @db.Db,
+  user : String,
+  studio : String,
+) -> Bool raise {
   owned(index, user).contains(studio) ||
   sites(index, user).unwrap_or("").split(",").any(site => site == "index")
 }

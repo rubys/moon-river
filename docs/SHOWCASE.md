@@ -43,7 +43,8 @@ Until then both run, as separate apps, and each event is in one or the other: th
 | The documentation, at `/docs/` | showcase's own, made by Rails when `bin/assets` is run: every page compared, and every link followed. A change there is here once that's run again |
 | Choosing a new password by email | redesigned, on the admin's machine (below) |
 | A studio's owner makes an event | redesigned, on the admin's machine (below) |
-| Studios' and users' accounts, regions, and the rest of the index | not yet |
+| A studio's owner says who has access to its events | redesigned, on the admin's machine (below) |
+| Studios' and users' accounts otherwise, regions, and the rest of the index | not yet |
 
 ## Differences
 
@@ -67,6 +68,16 @@ These are meant, and allowed for in the comparison.
 - It says where to go afterwards, which can only be a page here. Showcase's can be any address.
 - The new password is asked for twice, and nothing else about the person can be changed there. It counts within seconds, so there's no progress to show.
 - The email has no logo.
+
+### Who has access to a studio
+
+- It counts within seconds, and no event is interrupted.
+- Someone is added by a user id or email address. Showcase has a list of every user of every studio to choose from.
+- Someone who has no account gets one, and an email with a link to choose a password. In showcase an account has to be made first, by someone who may do everything.
+- Adding someone saves it. In showcase they're put on the list, and then it has to be saved.
+- The page has who may come in, and the owner. Showcase adds owners of studios that take part in any of its events, to be checked.
+- A form only changes who's on the page. Showcase takes any user's number.
+- Anyone may try an address and see whether there's an account by it, if they own a studio.
 
 ### Making an event
 

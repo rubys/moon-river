@@ -145,6 +145,7 @@ export class Event extends DurableObject {
   managed() { return !!this.home.note?.said; }
 
   settle(said, listed) { return this.home.settle(said, listed); }
+  people() { return this.home.people(); }
 
   load({ schema, rows }) {
     if (this.sql.exec(tables).toArray().length) return { error: 'this event is here already: erase it first' };
@@ -211,7 +212,7 @@ export class Index extends DurableObject {
   follow() {
     this.more = true;
     return this.following ??= (async () => {
-      try { while (this.more) { this.more = false; try { await this.hear_news(); } catch (e) { console.error(`the admin's machine can't be asked, so this goes on with what it was told: ${e.message}`); } await this.settle_all(); } } finally { this.following = null; }
+      try { while (this.more) { this.more = false; try { await this.hear_index(await this.hear_news()); } catch (e) { console.error(`the admin's machine can't be asked, so this goes on with what it was told: ${e.message}`); } await this.settle_all(); } } finally { this.following = null; }
     })();
   }
 
@@ -227,10 +228,34 @@ export class Index extends DurableObject {
   }
 
   async hear_news() {
-    const host = this.env.HOST ?? 'cloudflare', version = this.ctx.storage.kv.get('version') ?? 0, people = this.ctx.storage.kv.get('people') ?? 0, told = await tell_admin(this.env, `/hosts?host=${host}&after=${version}&wait=0&people=${people}`);
+    const host = this.env.HOST ?? 'cloudflare', version = this.ctx.storage.kv.get('version') ?? 0, people = this.ctx.storage.kv.get('people') ?? 0, told = await tell_admin(this.env, `/hosts?host=${host}&after=${version}&wait=0&people=${people}&index=${this.ctx.storage.kv.get('index') ?? ''}`);
     if (told.version < version) throw new Error(`it has decided ${told.version} times, and this host knows of ${version}`);
     // (With the alarm, so that it's done even if this ends now.)
     this.ctx.storage.transactionSync(() => { for (const said of told.events) this.keep(said); this.ctx.storage.kv.put('version', told.version); if (told.people) this.hear_passwords(told.people); this.wake(); });
+    return told.index;
+  }
+
+  /** The index has changed, and with it may have who's let in to the events that came by being moved here. If one can't be asked, all are again the next time. */
+  async hear_index(index) {
+    if (!index) return;
+    const events = this.sql.exec('SELECT name FROM events WHERE name IN (SELECT event FROM moving)').toArray();
+    for (const { name } of events) {
+      const people = await this.env.EVENT.get(this.env.EVENT.idFromName(name)).people();
+      this.ctx.storage.transactionSync(() => {
+        // (It may have left meanwhile.)
+        if (this.sql.exec('SELECT 1 FROM events WHERE name = ?', name).toArray().length) this.let_in(name, people);
+      });
+    }
+    this.ctx.storage.kv.put('index', index);
+  }
+
+  /** Lets these people in to an event, and nobody else. A password that was changed in the last hour may not have been in the index yet. Later it is, and may have been changed there since. */
+  let_in(name, people) {
+    this.sql.exec('DELETE FROM event_users WHERE event = ?', name); this.sql.exec('DELETE FROM event_locations WHERE event = ?', name);
+    for (const u of people.users) this.sql.exec('INSERT INTO event_users VALUES (?, ?, ?, ?, ?)', name, ...u);
+    for (const l of people.locations) this.sql.exec('INSERT INTO event_locations VALUES (?, ?, ?, ?, ?)', name, ...l);
+    this.sql.exec('UPDATE event_users SET password = (SELECT line FROM passwords p WHERE p.userid = event_users.userid) WHERE event = ? AND userid IN (SELECT userid FROM passwords WHERE at > ?)', name, Date.now() - 3_600_000);
+    this.known.clear();
   }
 
   /** Passwords that were changed. They count for the events that came by being moved here, and not for what was put here by hand. */
@@ -263,10 +288,7 @@ export class Index extends DurableObject {
       const event = this.env.EVENT.get(this.env.EVENT.idFromName(name)), listed = this.sql.exec('SELECT 1 FROM events WHERE name = ?', name).toArray().length > 0;
       const { list, told, left, forget } = await event.settle(said, listed);
       if (list) {
-        this.remove(name); this.add(list.event, list.people);
-        // One that was changed while it came may not have been in the index yet. An hour later it is, and may have been changed there since.
-        this.sql.exec('UPDATE event_users SET password = (SELECT line FROM passwords p WHERE p.userid = event_users.userid) WHERE event = ? AND userid IN (SELECT userid FROM passwords WHERE at > ?)', name, Date.now() - 3_600_000);
-        this.known.clear();
+        this.remove(name); this.add(list.event, list.people); this.let_in(name, list.people);
       }
       else if (told) { if (!this.keep(told)) later(Date.now() + Math.min(retry, 10_000)); }
       else if (left) {

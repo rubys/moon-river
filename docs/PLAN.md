@@ -13,12 +13,11 @@
    - Then a way in that knows where every event is, so that addresses stay the same, and moving to and from Cloudflare.
    - Then what moving needs in the schema and at showcase, in both apps.
    - Then the admin's pages, designed again and not copied. The first is the calendar: how many events there were last weekend, how many there are next weekend, and which aren't home yet. Then events, hosts, studios and people. An event can be put on any host, with either app. What's still as in showcase is compared with it. There's one index database, so sample its locations, users and events, and compare the configuration that's made from it.
-   - What a studio's owner can do by themselves, on the admin's machine. Making an event is done. To do, in this order:
-     1. Who has access to the studio: `/studios/KEY/auth`. It's for all of a studio's events, not one by one, for now. Someone is added by their email address, and not from a list of everyone as in showcase, and is invited if they have no account. Hosts on Cloudflare have to hear of it too.
-     2. Starting an event from another, as part of making it, and while it's still empty. Then Clone goes, as it overwrites what's there and needs both events on one host.
-     3. An event's name and dates, in the event and in the index together. Its address stays. And a second event in a year where the only one is called Showcase, whose address stays as well.
-     4. Cancelling an event, which takes it off the lists and keeps its data, and bringing it back.
-     5. Going back to an earlier copy: a move to a new turn that starts from that copy, after the event as it is has been kept, so that this can be undone too. `models/moving.qnt` first. To settle before that: scores that were given offline, and arrive after it.
+   - What a studio's owner can do by themselves, on the admin's machine. Making an event is done, and saying who has access to a studio: to all of its events, and not one by one, for now. To do, in this order:
+     1. Starting an event from another, as part of making it, and while it's still empty. Then Clone goes, as it overwrites what's there and needs both events on one host.
+     2. An event's name and dates, in the event and in the index together. Its address stays. And a second event in a year where the only one is called Showcase, whose address stays as well.
+     3. Cancelling an event, which takes it off the lists and keeps its data, and bringing it back.
+     4. Going back to an earlier copy: a move to a new turn that starts from that copy, after the event as it is has been kept, so that this can be undone too. `models/moving.qnt` first. To settle before that: scores that were given offline, and arrive after it.
    - Also what's left of an event: some JSON pages, emailing invoices, waking the print server.
 7. **Checks of its own**, as comparing with showcase will say less once pages change:
 

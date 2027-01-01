@@ -1,17 +1,39 @@
-// Email, from the admin's machine only. For now each is put in a folder, as a file that a mail program can open.
+// Email, from the admin's machine only. It's handed to a mail server (smtp.mbt), or put in a folder, as a file that a mail program can open.
 
 ///|
 priv struct Mailer {
-  folder : String
+  to : Out
   from : String
+  /// Where answers go, if not there.
+  reply : String?
   /// The only user ids that are written to, or None for everyone.
   only : Array[String]?
 }
 
 ///|
+/// Where emails go.
+priv enum Out {
+  Folder(String)
+  Server(Post)
+}
+
+///|
 /// As the environment has it. MAIL_ONLY has to be there: a trial may have the addresses of people who know nothing of it.
 fn mailer() -> Mailer? raise {
-  guard env("MAIL_DIR") is Some(folder) else { return None }
+  let out = match (post(), env("MAIL_DIR")) {
+    (Some(post), None) => Server(post)
+    (None, Some(folder)) => Folder(folder)
+    (None, None) => return None
+    (Some(_), Some(_)) =>
+      fail(
+        "MAIL_SERVER and MAIL_DIR are both set: emails go to one or the other",
+      )
+  }
+  let from = match (out, env("MAIL_FROM")) {
+    (_, Some(from)) if is_address(bare(from)) => from
+    (Folder(_), None) => "Showcase <showcase@localhost>"
+    _ => fail("MAIL_FROM has to be an email address, or NAME <ADDRESS>")
+  }
   let only = match env("MAIL_ONLY") {
     Some("*") => None
     Some(names) =>
@@ -19,11 +41,11 @@ fn mailer() -> Mailer? raise {
     None =>
       fail("MAIL_ONLY isn't set: the user ids that may be written to, or *")
   }
-  Some({
-    folder,
-    only,
-    from: env("MAIL_FROM").unwrap_or("Showcase <showcase@localhost>"),
-  })
+  let reply = env("MAIL_REPLY_TO")
+  if reply is Some(address) && !is_address(address) {
+    fail("MAIL_REPLY_TO has to be an email address")
+  }
+  Some({ to: out, only, from, reply, })
 }
 
 ///|
@@ -92,8 +114,12 @@ fn Mailer::write(
     "--\{id}\r\nContent-Type: \{kind}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\{in_lines(said)}\r\n"
   }
   [
-    "From: \{self.from}",
+    "From: \{in_header(@web.strip(@web.cut(self.from, "<").0))} <\{bare(self.from)}>",
     "To: <\{to}>",
+    ..match self.reply {
+      Some(reply) => ["Reply-To: <\{reply}>"]
+      None => []
+    },
     "Subject: \{in_header(subject)}",
     "Date: \{mail_date(clock() / 1000)}",
     "Message-ID: <\{id}@moon-river>",
@@ -120,16 +146,21 @@ async fn Mailer::send(
   }
   // (Its name isn't the secret that's in it.)
   let id = secret()
-  @fs.mkdir(self.folder, recursive=true, allow_exist=true, permission=0o700)
-  let file = "\{self.folder}/\{id}"
+  let email = self.write(to, subject, text, page, id)
+  let folder = match self.to {
+    Folder(folder) => folder
+    Server(post) => {
+      post.send(self.from, to, email)
+      return
+    }
+  }
+  @fs.mkdir(folder, recursive=true, allow_exist=true, permission=0o700)
+  let file = "\{folder}/\{id}"
   @fs.write_file(
     file,
-    @utf8.encode(self.write(to, subject, text, page, id)),
+    @utf8.encode(email),
     create_mode=CreateOrTruncate,
     permission=0o600,
   )
-  @fs.rename(
-    file,
-    "\{self.folder}/\{@cloud.moment(clock() / 1000)}-\{id[:8]}.eml",
-  )
+  @fs.rename(file, "\{folder}/\{@cloud.moment(clock() / 1000)}-\{id[:8]}.eml")
 }

@@ -38,6 +38,12 @@ fn own_place(link : String?) -> String {
 }
 
 ///|
+/// The address that people came to, which only the front knows.
+fn came_to(request : @web.Request) -> String {
+  "\{request.header("x-forwarded-proto").unwrap_or("https")}://\{request.header("x-forwarded-host").unwrap_or("")}"
+}
+
+///|
 /// The user ids, and their addresses, that go with what someone says they are.
 fn Decider::called(
   self : Decider,
@@ -114,10 +120,14 @@ async fn Decider::send_link(
 /// Whose link it is, and where to go then, if it still works.
 fn Decider::sent_to(self : Decider, token : String) -> (String, String)? raise {
   match
-    self.db.query("SELECT userid, link FROM resets WHERE hash = ? AND at > ?", [
-      Text(kept_of(token)),
-      @db.int(clock() - LINK),
-    ]) {
+    self.db.query(
+      "SELECT userid, link FROM resets WHERE hash = ?1 AND at > ?2 UNION ALL SELECT userid, link FROM invitations WHERE hash = ?1 AND at > ?3",
+      [
+        Text(kept_of(token)),
+        @db.int(clock() - LINK),
+        @db.int(clock() - INVITATION),
+      ],
+    ) {
     [[Text(userid), Text(link)], ..] if self.knows(userid) =>
       Some((userid, link))
     _ => None
@@ -150,7 +160,7 @@ fn Decider::password_pages(
           status=422,
         )
       }
-      let origin = "\{request.header("x-forwarded-proto").unwrap_or("https")}://\{request.header("x-forwarded-host").unwrap_or("")}"
+      let origin = came_to(request)
       for user in self.called(who) {
         background.spawn_bg(no_wait=true, allow_failure=true, () => {
           self.send_link(user.0, user.1, link, origin) catch {
@@ -174,7 +184,7 @@ fn Decider::password_pages(
         return @web.Response::html(
           @app.password_said(
             "This link doesn't work any more",
-            "A link works once, for one hour. You can ask for another.",
+            "A link works once: for one hour, or for a week if it's an invitation. You can ask for another.",
             ("/password/reset", "Ask for another"),
           ),
           status=410,
@@ -202,7 +212,9 @@ fn Decider::password_pages(
       }
       // Its links are gone with it: also one that someone else asked for.
       self.db.transaction(() => {
-        self.db.exec("DELETE FROM resets WHERE userid = ?", [Text(userid)])
+        for table in ["resets", "invitations"] {
+          self.db.exec("DELETE FROM \{table} WHERE userid = ?", [Text(userid)])
+        }
         self.set_password(userid, "\{userid}:\{@web.apr1(word, salt())}")
       })
       say("someone chose a new password")
@@ -245,10 +257,15 @@ async fn Decider::for_front(
     _ => return @web.Response::text("That can't be read.\n", status=400)
   }
   if asked.path.split("/").map(part => part.to_owned()).collect()
-    is ["", "studios", key, "request"] {
-    return self
-      .new_event(asked, @web.unescape(key, plus=false))
-      .with_header("Cache-Control", "no-store")
+    is ["", "studios", key, "request" | "auth" as what] {
+    let key = @web.unescape(key, plus=false)
+    return own_page(
+      if what == "auth" {
+        self.access(asked, key, background)
+      } else {
+        self.new_event(asked, key)
+      },
+    )
   }
   if !asked.path.has_prefix("/password/") {
     if asked.meth != "GET" {
@@ -256,8 +273,13 @@ async fn Decider::for_front(
     }
     return self.shared_page(asked)
   }
-  self
-  .password_pages(asked, background)
+  own_page(self.password_pages(asked, background))
+}
+
+///|
+/// A page that's for one person, and isn't to be kept, or shown inside another.
+fn own_page(page : @web.Response) -> @web.Response {
+  page
   .with_header("Cache-Control", "no-store")
   // The address of this page is a secret, and nothing from elsewhere is in it.
   .with_header("Referrer-Policy", "no-referrer")

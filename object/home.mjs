@@ -282,6 +282,14 @@ export class Home {
     return { done: true };
   }
 
+  /** Who may sign in to it, as the index has it now. */
+  async people() {
+    const { event: { name } } = this.ctx.storage.kv.get('about'), r = await this.ask('GET', 'db/index.sqlite3'), body = new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(`the cloud answered ${r.status} for the index`);
+    const who = new Database(body); let about; try { about = known(sql => who.run(sql), this.all, path => path.replaceAll('/', '-') === name, name); } finally { who.close(); }
+    this.ctx.storage.kv.put('about', about);
+    return about.people;
+  }
+
   /** Puts the copy here that it's to go on from. */
   async fetch(said, { act, copy: key, folder, next }) {
     const { name } = said;

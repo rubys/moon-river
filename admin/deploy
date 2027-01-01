@@ -1,0 +1,9 @@
+#!/bin/bash
+# From here to a machine at home that runs the admin's program: `admin/deploy USER@MACHINE`. What's committed is sent, with public/ and head.html (bin/assets, bin/build-offline), and built there.
+# It's started if it's that machine's to run: its folder is there (admin/hand-over), with its settings in admin.env, and hasn't been handed on. Needs Docker there.
+set -eu; cd "$(dirname "$0")/.."; machine=${1:?usage: admin/deploy USER@MACHINE}; at=${FOLDER:-/data/moon-river-admin}
+build=$(git describe --always --dirty --exclude '*')
+case $build in *-dirty) echo "not everything is committed" >&2; exit 1;; esac
+{ git ls-files; find public head.html -type f; } | COPYFILE_DISABLE=1 tar -czf - --no-xattrs -T - |
+  ssh "$machine" "set -e; d=\$(mktemp -d); trap 'rm -rf \$d' EXIT; tar -xzf - -C \$d; docker build -q --build-arg BUILD=$build -t moon-river-admin \$d; mkdir -p -m 700 $at; cp \$d/admin/start $at/; chmod +x $at/start
+    if [ -e $at/volume/moving.sqlite3 ] && [ ! -e $at/volume/handed-over ]; then $at/start; else echo 'it is built, and not started: this machine has not been handed it'; fi"

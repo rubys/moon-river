@@ -18,7 +18,7 @@ x-environment: &environment
   AWS_REGION: us-east-1
   BUCKET_NAME: showcase
   RAILS_DB_VOLUME: /volume
-  ADMIN_URL: http://admin:3000
+  ADMIN_URL: ${ADMIN_URL:-http://admin:3000}
 services:
   admin:
     <<: *host

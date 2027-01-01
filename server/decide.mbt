@@ -89,6 +89,9 @@ async fn Decider::new(volume : String) -> Decider {
       "CREATE INDEX IF NOT EXISTS decisions_name ON decisions (name, version)", "CREATE TABLE IF NOT EXISTS forced (name TEXT NOT NULL, turn TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (name, turn))",
       "CREATE TABLE IF NOT EXISTS passwords (n INTEGER PRIMARY KEY, userid TEXT NOT NULL UNIQUE, line TEXT NOT NULL, sent INTEGER NOT NULL)",
       "CREATE TABLE IF NOT EXISTS created (name TEXT PRIMARY KEY, path TEXT NOT NULL, year INTEGER NOT NULL, location INTEGER NOT NULL, key TEXT NOT NULL, title TEXT NOT NULL, date TEXT NOT NULL, host TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, made INTEGER NOT NULL, sent INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS invited (userid TEXT PRIMARY KEY, name TEXT NOT NULL, line TEXT NOT NULL, studio TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, sent INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS invitations (hash TEXT PRIMARY KEY, userid TEXT NOT NULL, link TEXT NOT NULL, at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS access (n INTEGER PRIMARY KEY AUTOINCREMENT, userid TEXT NOT NULL, studio TEXT NOT NULL, may INTEGER NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, sent INTEGER NOT NULL, UNIQUE (userid, studio))",
       "CREATE TABLE IF NOT EXISTS resets (hash TEXT PRIMARY KEY, userid TEXT NOT NULL, link TEXT NOT NULL, at INTEGER NOT NULL)",
     ] {
     db.exec(sql, [])
@@ -184,8 +187,9 @@ async fn Decider::new(volume : String) -> Decider {
 }
 
 ///|
-/// Passwords that aren't in the cloud's index yet count here all the same.
+/// What was changed of people, and isn't in the cloud's index yet, counts here all the same.
 fn Decider::put_back(self : Decider) -> Unit raise {
+  self.changed().put_in(self.common.db)
   for
     row in self.db.query("SELECT line, userid FROM passwords WHERE sent = 0", []) {
     self.common.db.exec("UPDATE users SET password = ? WHERE userid = ?", row)
@@ -321,13 +325,13 @@ async fn Decider::hosts(
 /// that nothing's lost if this fails.
 async fn Decider::stir(self : Decider) -> Unit {
   guard !self.stirred.is_empty() else { return }
-  let mut told = (-1, -1)
+  let mut told = (-1, -1, "")
   for ;; {
-    if told == (self.version, self.people) {
+    if told == (self.version, self.people, self.index) {
       self.ready.wait()
       continue
     }
-    told = (self.version, self.people)
+    told = (self.version, self.people, self.index)
     for host in self.stirred {
       let at = self.hosts[host].trim_end(chars="/")
       try {
@@ -398,7 +402,8 @@ async fn Decider::publish(self : Decider) -> Unit {
       [],
     )
     let events = self.created("sent = 0", [])
-    if lines.is_empty() && events.is_empty() {
+    let changed = self.changed()
+    if lines.is_empty() && events.is_empty() && changed.is_empty() {
       self.ready.wait()
       continue
     }
@@ -413,6 +418,7 @@ async fn Decider::publish(self : Decider) -> Unit {
       {
         defer index.sql.close()
         index.transaction(() => {
+          changed.put_in(index)
           for row in lines {
             guard row is [name, line] else { continue }
             index.exec(
@@ -439,16 +445,18 @@ async fn Decider::publish(self : Decider) -> Unit {
       self.db.exec("UPDATE passwords SET sent = 1 WHERE n <= ?", [
         @db.int(last.to_int64()),
       ])
+      self.sent(changed)
       adopt(self.common.db, file)
-      self.put_back()
+      // (As it is in the cloud, which is where hosts have it from: without what was changed here meanwhile.)
       self.index = digest_of(self.common.db)
+      self.put_back()
       self.pages = pages_of(self.common.db, self.made_with)
       for event in events {
         self.begin(event)
       }
       self.ready.broadcast()
       say(
-        "the index has \{lines.length()} new passwords and \{events.length()} new events",
+        "the index has \{lines.length()} new passwords, \{events.length()} new events, and \{changed.access.length()} changes of who has access",
       )
       failures = 0
     } catch {
@@ -695,6 +703,12 @@ async fn admin_main(address : @socket.Addr) -> Unit {
   guard env("RAILS_DB_VOLUME") is Some(volume) else {
     fail(
       "RAILS_DB_VOLUME isn't set: a folder that stays, for what's decided. Without that nobody would know who has an event",
+    )
+  }
+  // (admin/hand-over)
+  if @fs.exists("\{volume}/handed-over") {
+    fail(
+      "what's in \{volume} was handed over: another machine decides now. Two would each say who has an event",
     )
   }
   let decider = Decider::new(volume)

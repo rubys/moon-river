@@ -16,6 +16,7 @@ import {
   "moonbitlang/async/semaphore",
   "moonbitlang/async/socket",
   "moonbitlang/async/stdio",
+  "moonbitlang/async/tls",
   "moonbitlang/async/websocket",
   "moonbitlang/core/bench",
   "moonbitlang/core/cmp",
