@@ -11,6 +11,8 @@ export async function bucket(port = 0) {
     faults: [],
     /** The same, for the log's files only. */
     log_faults: [],
+    /** A promise: what's listed is as it was when it was asked for, and answered only then. `held` counts those. */
+    hold: null, held: 0,
     put(key, body, meta = {}) { const etag = `"${createHash("md5").update(body).digest("hex")}"`; files.set(key, { body, etag, meta }); return etag; },
     /** An event's copies, in order. */
     copies: name => [...files.keys()].filter(k => k.startsWith(`history/${name}/`)).sort(),
@@ -29,7 +31,9 @@ export async function bucket(port = 0) {
         if (v("list-type") !== "2") return end(400);
         log.push(`LIST ${v("prefix")}`);
         const all = [...files.keys()].filter(k => k.startsWith(v("prefix") ?? "") && k > (v("start-after") ?? "")).sort(), some = all.slice(0, it.most);
-        return end(200, { "Content-Type": "application/xml" }, `<?xml version="1.0" encoding="UTF-8"?>\n<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>events</Name><Prefix>${v("prefix")}</Prefix><KeyCount>${some.length}</KeyCount><IsTruncated>${some.length < all.length}</IsTruncated>${some.map(k => `<Contents><Key>${k}</Key><Size>${files.get(k).body.length}</Size></Contents>`).join("")}</ListBucketResult>`);
+        const list = `<?xml version="1.0" encoding="UTF-8"?>\n<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>events</Name><Prefix>${v("prefix")}</Prefix><KeyCount>${some.length}</KeyCount><IsTruncated>${some.length < all.length}</IsTruncated>${some.map(k => `<Contents><Key>${k}</Key><Size>${files.get(k).body.length}</Size></Contents>`).join("")}</ListBucketResult>`;
+        if (it.hold) { it.held++; return it.hold.then(() => end(200, { "Content-Type": "application/xml" }, list)); }
+        return end(200, { "Content-Type": "application/xml" }, list);
       }
       if (q.method === "GET") {
         log.push(`GET ${key}`);

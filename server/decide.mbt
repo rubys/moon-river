@@ -555,6 +555,11 @@ async fn Decider::look(self : Decider) -> Unit {
           continue
         }
       }
+      // Someone may have said meanwhile that they've looked.
+      let n = self.db.count(
+        "SELECT n FROM forced WHERE name = ? AND turn = ?",
+        [Text(name), Text(turn)],
+      )
       let copy = @cloud.copy(name, turn, last)
       if last.to_int64() > n && self.late.get("\{name}/\{turn}") != Some(copy) {
         self.late["\{name}/\{turn}"] = copy

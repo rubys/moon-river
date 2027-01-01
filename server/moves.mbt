@@ -248,6 +248,7 @@ async fn Events::renew(self : Events, home : Home, index : String) -> Unit {
 /// Asks for what's new, for as long as this runs. An answer comes when there's something, or after a while.
 async fn Home::follow(self : Home, admin : Admin, events : Events) -> Unit {
   let mut failures = 0
+  let mut forgot = false
   for ;; {
     try {
       let version = self.version
@@ -255,11 +256,16 @@ async fn Home::follow(self : Home, admin : Admin, events : Events) -> Unit {
         "/hosts?host=\{self.host}&after=\{version}&wait=\{WAITING}&people=\{self.people}&index=\{self.index_told}",
       )
       if told.version < version {
-        // As if it had been put back to how it was before: its next decisions would be taken for old ones.
-        fail(
-          "it has decided \{told.version} times, and this host knows of \{version}",
-        )
+        // As if it had been put back to how it was before: its next decisions would be taken for old ones. That doesn't pass
+        // by itself, so it's said at once, also if it couldn't be asked just before.
+        let why = "it has decided \{told.version} times, and this host knows of \{version}"
+        if !forgot {
+          forgot = true
+          note("ERROR", "the admin's machine has forgotten something: \{why}")
+        }
+        fail(why)
       }
+      forgot = false
       if told.people is Some(people) {
         self.meet(people)
       }

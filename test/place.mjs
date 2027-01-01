@@ -43,7 +43,9 @@ export const place = async (label, env = {}, more = () => "") => {
     return s;
   };
   p.here = (host, name) => { const f = `${dir}/${host}/${name}.sqlite3`; return existsSync(f) ? sql(f, "SELECT current_heat FROM events") : "nothing"; };
-  p.move = (...args) => new Promise(done => execFile(repo + "bin/move", args, { env: { ...process.env, ADMIN_URL: `http://127.0.0.1:${ports.admin}`, ADMIN_KEY: KEY }, encoding: "utf8" }, (e, out, err) => done(`${e?.code ?? 0} ${(out + err).trim()}`)));
+  const move = (...args) => new Promise(done => execFile(repo + "bin/move", args, { env: { ...process.env, ADMIN_URL: `http://127.0.0.1:${ports.admin}`, ADMIN_KEY: KEY }, encoding: "utf8" }, (e, out, err) => done(`${e?.code ?? 0} ${(out + err).trim()}`)));
+  // The admin's machine knows that it's there a moment before its host hears so, and until then that refuses changes.
+  p.move = async (...args) => { const said = await move(...args), h = said.match(/^0 .*: ([abc]) has it$/)?.[1]; if (h && args[1] !== "seen" && args[1] !== "cancel") await soon(async () => (await p[h].look(args[0].replaceAll("/", "-"))).status === 200); return said; };
   p.ask = async (method, at, key = KEY) => { const r = await fetch(`http://127.0.0.1:${ports.admin}${at}`, { method, headers: { Authorization: `Bearer ${key}` } }); return { status: r.status, ...await r.json() }; };
   p.said = async name => (await p.ask("GET", `/events/${name}`)).events[0]; p.owner = async name => { const s = await p.said(name); return s.to ? `${s.owner} to ${s.to}` : s.owner; };
   p.kept = key => { const f = dir + "/look.sqlite3"; writeFileSync(f, b.files.get(key).body); return sql(f, "SELECT current_heat FROM events"); };

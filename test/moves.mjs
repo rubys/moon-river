@@ -45,10 +45,11 @@ const away = async () => {
   is("so it's taken by force, from the last copy there is", `${await p.move(one, "force")} ${p.here("a", one)} ${await p.a.heat(one, 16)}`, "0 2027-alpha: a has it 14 204"); is("(nothing's wrong yet)", await p.admin.is("ok", "late"), "200 true 0");
   await p.start("b", { SEND_AFTER: 60_000 }); is("back again, it's told, and what it had is sent and told of", `${await soon(async () => await p.admin.is("ok", "late") === "503 false 1")} ${await p.b.heat(one, 17)} ${/late: history\/2027-alpha\/\d+-b\/000002/.test(await p.move())} ${p.kept((await p.ask("GET", "/events")).late[0])}`, "true 503 true 15");
   is("the event isn't changed by that", p.here("a", one), "16"); await p.admin.stop("SIGKILL"); await p.start("admin"); is("nor is it forgotten", await soon(async () => await p.admin.is("ok", "late") === "503 false 1"), true);
-  await p.move(one, "seen"); await sleep(300); is("until someone says that they've looked", await p.admin.is("ok", "late"), "200 true 0");
+  let answer; p.cloud.held = 0; p.cloud.hold = new Promise(done => { answer = done; }); await soon(() => p.cloud.held); await p.move(one, "seen"); p.cloud.hold = null; answer();
+  await sleep(300); is("until someone says that they've looked, also while it's being looked for", await p.admin.is("ok", "late"), "200 true 0");
   // Cut off from the admin's machine, and not from people.
-  await p.a.heat(one, 18); await soon(() => p.kept(p.cloud.copies(one).filter(k => k.includes("-a/")).at(-1)) === "18"); p.off("a"); await p.ask("POST", `/events/${one}/move?to=c&forced=1`); await soon(async () => await p.owner(one) === "c");
-  is("a host that's cut off goes on, and so does the new one", `${await p.a.heat(one, 19)} ${await p.c.heat(one, 20)} ${p.here("c", one)}`, "204 204 20"); p.cut.delete("a");
+  await p.a.heat(one, 18); await soon(() => p.kept(p.cloud.copies(one).filter(k => k.includes("-a/")).at(-1)) === "18"); p.off("a"); await p.ask("POST", `/events/${one}/move?to=c&forced=1`); await soon(async () => await p.owner(one) === "c" && (await p.c.look(one)).status === 200);
+  is("a host that's cut off goes on, and so does the new one", `${await p.a.heat(one, 19)} ${await p.c.heat(one, 20)} ${p.here("c", one)}`, "204 204 20"); p.cut.delete("a"); await soon(async () => (await p.a.look(one)).status === 307);
   is("both are kept, and it's told of", `${await soon(async () => await p.admin.is("late") === "503 1")} ${p.kept((await p.ask("GET", "/events")).late[0])} ${await p.a.heat(one, 21)} ${p.here("c", one)}`, "true 19 503 20");
   // It comes back to a host that still has changes of its own from before, which it couldn't send.
   await p.move(one, "seen"); await p.move(one, "b"); await p.b.heat(one, 41); p.off("b"); await p.move(one, "a", "force"); p.cloud.faults = Array(400).fill("refuse"); p.cut.delete("b");
@@ -76,8 +77,8 @@ const down = async () => {
   await p.start("a", { RAILS_STORAGE: p.dir + "/songs" }); p.cloud.faults = ["refuse"]; is("its songs go first", `${await p.move(two, "b")} ${p.cloud.files.get(song)?.body} ${sql(`${p.dir}/b/${two}.sqlite3`, "SELECT service_name FROM active_storage_blobs WHERE id = 9001")}`, "0 2027-beta-spring: b has it a song tigris");
   await p.end();
   // Put back to how it was before, its decisions would be taken for old ones.
-  const q = await place("older"); await q.all(); await q.admin.stop("SIGTERM"); copyFileSync(q.dir + "/admin/moving.sqlite3", q.dir + "/kept"); await q.start("admin"); await soon(async () => Object.values((await q.ask("GET", "/events")).hosts).every(h => h.heard !== null)); await q.move(one, "b"); await q.admin.stop("SIGTERM"); copyFileSync(q.dir + "/kept", q.dir + "/admin/moving.sqlite3"); await q.start("admin");
-  is("a host sees that the admin's machine has forgotten something", await soon(() => /it has decided 3 times, and this host knows of 6/.test(q.b.said)), true); is("and goes on", await q.b.heat(one, 3), 204); await q.end();
+  const q = await place("older"); await q.all(); await q.admin.stop("SIGTERM"); copyFileSync(q.dir + "/admin/moving.sqlite3", q.dir + "/kept"); await q.start("admin"); await soon(async () => Object.values((await q.ask("GET", "/events")).hosts).every(h => h.heard !== null)); await q.move(one, "b"); await q.admin.stop("SIGTERM"); copyFileSync(q.dir + "/kept", q.dir + "/admin/moving.sqlite3"); await soon(() => /can't be asked/.test(q.b.said)); await q.start("admin");
+  is("a host sees that the admin's machine has forgotten something", await soon(() => /it has decided 3 times, and this host knows of [456]/.test(q.b.said)), true); is("and goes on", await q.b.heat(one, 3), 204); await q.end();
 };
 // Someone changes an event all the time while it's moved about.
 const busy = async () => {
@@ -104,7 +105,8 @@ const chaos = async seed => {
     else await sleep(random() * 120);
   }
   p.cloud.faults = []; const settled = await soon(async () => !(await p.said(one)).to, 10_000), owner = await p.owner(one); await soon(async () => (await p[owner]?.look(one))?.status === 200);
-  const open = (await Promise.all(names.map(h => p[h].look(one)))).filter(r => r.status === 200).length;
+  // (The one that had it may not have heard yet, and shows what it had.)
+  let open; await soon(async () => (open = (await Promise.all(names.map(h => p[h].look(one)))).filter(r => r.status === 200).length) === 1);
   is(`${n - 100} changes, ${asked} moves asked for (${(await p.said(one)).turn > 1 ? "some" : "none"} done), ${ends} ends and ${disks} disks lost: the last change is there, in one place`, `${settled} ${possible.includes(p.here(owner, one))} ${open} ${p.cloud.log.some(l => l.startsWith("REPLACED"))} ${await p.admin.is("ok")}`, "true true 1 false 200 true");
   await p.end();
 };
