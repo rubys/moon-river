@@ -20,12 +20,14 @@ async function ask(env, ctx) {
     const said = await r.json(), before = known;
     if (said.events) {
       known = { ...said, at: Date.now() };
-      if (said.version !== before?.version) ctx.waitUntil(env.KEPT.put('where', JSON.stringify(said)).catch(e => console.log(`not kept: ${e.message}`)));
-    } else if (known) known = { ...known, pages: said.pages, at: Date.now() };
+      if (said.version !== before?.version || said.pages !== before?.pages) ctx.waitUntil(env.KEPT.put('where', JSON.stringify(said)).catch(e => console.log(`not kept: ${e.message}`)));
+    } else if (known) {
+      const news = said.pages !== known.pages; known = { ...known, pages: said.pages, at: Date.now() };
+      if (news) { const { at, ...all } = known; ctx.waitUntil(env.KEPT.put('where', JSON.stringify(all)).catch(e => console.log(`not kept: ${e.message}`))); }
+    }
     return true;
   } catch (e) {
     console.log(`the admin's machine can't be asked: ${e.message}`);
-    if (!known) { const kept = await env.KEPT.get('where', 'json').catch(() => null); if (kept) known = { ...kept, at: 0 }; }
     // Not again by the next request, if this one waited for nothing.
     if (known) known = { ...known, at: Date.now() - fresh(env) + 5000 };
     return false;
@@ -100,6 +102,8 @@ export default {
     const url = new URL(request.url), look = request.method === 'GET' || request.method === 'HEAD';
     if (url.pathname === '/health') { const now = await ask(env, ctx); return Response.json({ ok: now, version: known?.version ?? null }, { status: now ? 200 : 503 }); }
     if (ITS_OWN.test(url.pathname)) return of_admin(request, url, env);
+    // A copy that has only just started goes on with what another was told, and asks meanwhile: the admin's machine may be far away.
+    if (!known) { const kept = await env.KEPT.get('where', 'json').catch(() => null); if (kept && !known) known = { ...kept, at: 0 }; }
     if (!known) await ask(env, ctx); else if (Date.now() - known.at > fresh(env)) ctx.waitUntil(ask(env, ctx));
     if (look && url.pathname === '/') return new Response(null, { status: 302, headers: { Location: '/studios/' } });
     if (look && SHARED.test(url.pathname) && !(known && owner(url.pathname))) { const answer = await shared(request, url, env, ctx); if (answer) return answer; }

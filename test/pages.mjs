@@ -1,7 +1,7 @@
 // What's the same for everyone, the front answers by itself: files, the pages about all the events, and the documentation. They're as a
 // host has them, they're new once the index is, and they're there when nothing else is.
 //   node pages.mjs DATABASE      after bin/build-object and bin/assets; works on copies
-import { execFileSync } from "node:child_process"; import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process"; import { createServer } from "node:http"; import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 process.env.PORTS ??= "5990"; const hosts = await import("./place.mjs"), { KEY, is, one, path, place, repo, sleep, soon, sql, theirs } = hosts, { run: front } = await import("../front/run.mjs");
 const FRONT_KEY = execFileSync(repo + "bin/key", ["front"], { env: { ...process.env, ADMIN_KEY: KEY }, encoding: "utf8" }).trim();
 const p = await place("pages", {}, () => "INSERT INTO users VALUES (1, 'some one', 'none', 'Alpha')"), set = { ADMIN_URL: `http://127.0.0.1:${p.ports.admin}`, FRONT_KEY, FRESH_FOR: "200" }; await p.start("admin"); await p.start("a", { LOG: "" }); await soon(async () => (await p.a.look(one)).status === 200);
@@ -38,4 +38,7 @@ for (const page of pages) await at(page); await p.admin.stop("SIGTERM"); await s
 is("without the admin's machine they're there", (await Promise.all(pages.map(async q => (await at(q)).status))).join(), pages.map(() => 200).join()); is("one that was never asked for is a host's", `${(await at("/studios/alpha/")).status} ${asked("/studios/alpha/") > 0}`, "200 true");
 await p.a.stop("SIGTERM"); is("without the hosts too", (await Promise.all(pages.map(async q => (await at(q)).status))).join(), pages.map(() => 200).join()); is("and the files", (await at("/assets/" + css)).status, 200);
 await f.stop(); f = await front(set, p.dir + "/kept", undefined, p.ports.front, files); is("also from a front that has only just started", `${(await at("/studios/")).status} ${/Beta/.test((await at("/studios/")).text)}`, "200 true");
+// An admin's machine that's far away, or doesn't answer: nobody waits for it.
+const never = createServer(() => { }).listen(0, "127.0.0.1"); await f.stop(); f = await front({ ...set, ADMIN_URL: `http://127.0.0.1:${never.address().port}` }, p.dir + "/kept", undefined, p.ports.front, files);
+const from = Date.now(), quick = await at("/studios/"); is("one that has just started doesn't wait for the admin's machine", `${quick.status} ${Date.now() - from < 1500}`, "200 true"); never.closeAllConnections(); never.close();
 await f.stop(); await p.end(); console.log(hosts.bad ? `${hosts.bad} failed` : "all passed"); process.exit(hosts.bad ? 1 : 0);
