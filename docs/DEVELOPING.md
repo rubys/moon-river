@@ -202,7 +202,16 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 `/health` on the admin's machine is 503 if a move takes longer than `MOVE_LATE_AFTER` (300000 ms), or if there are late copies, which it looks for every `LOOK_AGAIN_AFTER` (60000 ms).
 
-**Passwords** are changed on the admin's machine too (`POST /passwords`, with its key). It keeps the change, tells the hosts with the rest of the news, and puts it in the index in the cloud for those that start later. Hosts on Cloudflare don't hear of it yet: what they know of who may sign in came with the event. There's no page for it yet.
+**Passwords** are changed on the admin's machine too (`POST /passwords`, with its key). It keeps the change, tells the hosts with the rest of the news, and puts it in the index in the cloud for those that start later. Cloudflare is told as it is of moves, and has it count for the events that were moved there, not for one that was put there by hand.
+
+**Someone who forgot theirs** is shown the way to `/password/reset` when they can't sign in. They say who they are, are sent a link by email, and choose a new one with it. The front passes `/password/reset` and `/password/verify` on to the admin's machine, and nothing else of it.
+A link works once, for an hour. What's kept of it can't be used. Nobody is sent more than one a minute, or five an hour.
+
+| Setting | For the admin's machine |
+|---|---|
+| `MAIL_DIR` | a folder where each email is put, as a file (`.eml`). Nothing is really sent yet. Whoever can read them can use the links that are in them. Without it there are no emails |
+| `MAIL_ONLY` | the user ids that may be written to, with commas between, or `*` for everyone. It has to be there if `MAIL_DIR` is |
+| `MAIL_FROM` | who they're from |
 
 Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
 
@@ -216,7 +225,7 @@ What it knows may be old. A host that hasn't got the event does nothing with the
 - Pages about all events, and the demo, come from the first host that answers.
 - Events that are showcase's aren't passed to showcase yet: a host shows them as a trial.
 
-**Keys for machines that are elsewhere** are made from `ADMIN_KEY` by `bin/key`: `bin/key host NAME` is a host's `ADMIN_KEY`, only for its own news and reports, and `bin/key front` is the front's `FRONT_KEY`, only for where events are.
+**Keys for machines that are elsewhere** are made from `ADMIN_KEY` by `bin/key`: `bin/key host NAME` is a host's `ADMIN_KEY`, only for its own news and reports, and `bin/key front` is the front's `FRONT_KEY`, only for where events are and for the pages that it passes on.
 
 To deploy it: `wrangler deploy` in `front/`, and once `bin/key front | wrangler secret put FRONT_KEY` there. `front/wrangler.jsonc` says where the admin's machine is.
 
@@ -263,6 +272,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
+| `node test/resets.mjs DATABASE` | someone who forgot their password: the link, who may have one and for how long, and that it counts on a server and on Cloudflare. After `bin/build-object` |
 | `node test/passwords.mjs DATABASE` | a password that's changed on the admin's machine: hosts have it while they run, and it isn't lost or undone |
 | `node test/front.mjs DATABASE` | the front, in Cloudflare's runtime, before hosts of its own: moves while it's used, hosts and an admin's machine that are gone, and what each key is for |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |

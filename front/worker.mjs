@@ -30,6 +30,32 @@ async function ask(env, ctx) {
   }
 }
 
+/** What's the admin's machine's to answer, and not a host's. Everything else there is only for whoever runs this. */
+const ITS_OWN = /^\/password\/(reset|verify)$/;
+
+/** Has it answer. Its key says that this is the front: a link in an email has the address that people came to, and only this says what that is. */
+async function of_admin(request, url, env) {
+  const look = request.method === 'GET' || request.method === 'HEAD', sent = headers(request, url); sent.set('X-Front-Key', env.FRONT_KEY);
+  if (+(request.headers.get('content-length') ?? 0) > 16_384) return page(413, 'Too long', 'That was too long, and was <b>not saved</b>.');
+  try {
+    const answer = await fetch(env.ADMIN_URL.replace(/\/$/, '') + url.pathname + url.search, { method: request.method, headers: sent, body: look ? undefined : await request.arrayBuffer(), redirect: 'manual', signal: AbortSignal.timeout(PATIENCE) });
+    if (answer.status < 500) return answer;
+    throw new Error(`it answered ${answer.status}`);
+  } catch (e) {
+    console.log(`the admin's machine can't be asked for ${url.pathname}: ${e.message}`);
+    return look ? page(503, 'Not now', "This page can't be reached now. Events go on without it. Please try again later.")
+      : page(502, 'It may not be saved', "The answer to what you sent didn't come, so it <b>may not have been saved</b>. Please try again later.");
+  }
+}
+
+/** A host asks for a name and password. Whoever gives up, as they've forgotten it, sees this. */
+function forgot(answer, url) {
+  if (answer.status !== 401 || !answer.headers.has('www-authenticate')) return answer;
+  const to = new Headers(answer.headers); to.set('Content-Type', 'text/html; charset=utf-8'); to.delete('Content-Length');
+  answer.body?.cancel();
+  return new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><title>Please sign in</title><p>Please sign in: reload the page, and give your user id and password.<p><a href="/password/reset?link=${encodeURIComponent(url.pathname)}">Forgot your password?</a>`, { status: 401, headers: to });
+}
+
 /** Whose event an address is of, as server/events.mbt has it (path_of). */
 function owner(path) {
   const parts = path.split('/').slice(1);
@@ -39,7 +65,7 @@ function owner(path) {
 function headers(request, url) {
   const to = new Headers(request.headers);
   // Only this says who's asking and for what, not who's asking.
-  for (const name of [...to.keys()]) if (/^(x-forwarded-|x-real-ip$|forwarded$|fly-)/.test(name)) to.delete(name);
+  for (const name of [...to.keys()]) if (/^(x-forwarded-|x-real-ip$|forwarded$|fly-|x-front-key$)/.test(name)) to.delete(name);
   to.set('X-Forwarded-For', request.headers.get('cf-connecting-ip') ?? '');
   to.set('X-Forwarded-Host', url.host); to.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
   return to;
@@ -49,6 +75,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), look = request.method === 'GET' || request.method === 'HEAD';
     if (url.pathname === '/health') { const now = await ask(env, ctx); return Response.json({ ok: now, version: known?.version ?? null }, { status: now ? 200 : 503 }); }
+    if (ITS_OWN.test(url.pathname)) return of_admin(request, url, env);
     if (!known) await ask(env, ctx); else if (Date.now() - known.at > FRESH) ctx.waitUntil(ask(env, ctx));
     if (!known) return page(503, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
     const sent = headers(request, url), end = Date.now() + PATIENCE;
@@ -67,7 +94,7 @@ export default {
         try { last = await send(host); } catch (e) { console.log(`${host}: ${e.message}`); last = null; }
         if (!look || (last && last.status < 500 && last.status !== 404)) break;
       }
-      return last ?? page(502, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
+      return last ? (look ? forgot(last, url) : last) : page(502, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
     }
     let wait = 50, failed = 0;
     for (;;) {
@@ -76,7 +103,7 @@ export default {
         try { answer = await send(host); } catch (e) { why = e.message; }
         // (Cloudflare's own way of saying that it couldn't reach it, or lost it.)
         if (answer?.status >= 520 && answer.status <= 530) { why = `${answer.status}`; answer = null; }
-        if (answer && !answer.headers.has(NOT_HERE)) return answer;
+        if (answer && !answer.headers.has(NOT_HERE)) return look ? forgot(answer, url) : answer;
         if (!answer) {
           console.log(`${host}: ${why}`); failed++;
           // It may have been taken, and only the answer lost: sending it twice could enter it twice.

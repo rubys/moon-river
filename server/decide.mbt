@@ -3,7 +3,7 @@
 //
 // Everything but /health needs a key. ADMIN_KEY is for everything: bin/move is how a person asks for a move. Machines that
 // are elsewhere have keys that are made from it (bin/key), each only for what that one asks: a host for its own news and
-// reports, and the front (front/) for where events are.
+// reports, and the front (front/) for where events are, and to have people's own pages here (resets.mbt).
 
 ///|
 priv struct Decider {
@@ -31,6 +31,9 @@ priv struct Decider {
   /// How long a move may take before it's a problem, and how often to look for late copies.
   slow : Int64
   again : Int64
+  mailer : Mailer?
+  /// How long until someone is sent another link (resets.mbt).
+  pause : Int64
 }
 
 ///|
@@ -77,6 +80,7 @@ async fn Decider::new(volume : String) -> Decider {
       "CREATE TABLE IF NOT EXISTS decisions (version INTEGER PRIMARY KEY, name TEXT NOT NULL, said TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL)",
       "CREATE INDEX IF NOT EXISTS decisions_name ON decisions (name, version)", "CREATE TABLE IF NOT EXISTS forced (name TEXT NOT NULL, turn TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (name, turn))",
       "CREATE TABLE IF NOT EXISTS passwords (n INTEGER PRIMARY KEY, userid TEXT NOT NULL UNIQUE, line TEXT NOT NULL, sent INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS resets (hash TEXT PRIMARY KEY, userid TEXT NOT NULL, link TEXT NOT NULL, at INTEGER NOT NULL)",
     ] {
     db.exec(sql, [])
   }
@@ -112,6 +116,8 @@ async fn Decider::new(volume : String) -> Decider {
     ready: Cond(),
     slow: milliseconds("MOVE_LATE_AFTER", 300_000),
     again: milliseconds("LOOK_AGAIN_AFTER", 60_000),
+    mailer: mailer(),
+    pause: milliseconds("LINK_AGAIN_AFTER", PAUSE),
   }
   for
     row in db.query(
@@ -269,13 +275,13 @@ async fn Decider::hosts(
 /// that nothing's lost if this fails.
 async fn Decider::stir(self : Decider) -> Unit {
   guard !self.stirred.is_empty() else { return }
-  let mut told = -1
+  let mut told = (-1, -1)
   for ;; {
-    if told == self.version {
+    if told == (self.version, self.people) {
       self.ready.wait()
       continue
     }
-    told = self.version
+    told = (self.version, self.people)
     for host in self.stirred {
       let at = self.hosts[host].trim_end(chars="/")
       try {
@@ -665,6 +671,31 @@ async fn admin_main(address : @socket.Addr) -> Unit {
           },
           Json::object(health),
         )
+        return
+      }
+      // People's own pages, for the front. Its key is beside what the person says of themselves.
+      if path.has_prefix("/password/") {
+        let given = request.headers.get("x-front-key").unwrap_or("")
+        if !same(given, decider.key_of("front")) {
+          answer(401, { "error": "it needs the key" })
+          return
+        }
+        let page = match
+          read_body(body, request.headers.get("content-length"), most=16_384) {
+          Some(bytes) => decider.pages(request, bytes, background)
+          None => @web.Response::text("That's too long.\n", status=413)
+        }
+        let bytes = @utf8.encode(page.body)
+        asked.sent(page.status, bytes.length().to_int64())
+        let headers : Map[@http.CaseInsensitiveString, String] = Map([])
+        for header in page.headers {
+          headers[header.0] = header.1
+        }
+        conn.send_response(page.status, "", extra_headers=headers)
+        if !(request.meth is Head) {
+          conn.write(bytes)
+        }
+        conn.end_response()
         return
       }
       guard decider.asker(request.headers.get("authorization").unwrap_or(""))

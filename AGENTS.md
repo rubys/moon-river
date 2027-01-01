@@ -39,6 +39,7 @@ Shell variables for these come from `. bin/env`.
 | The log, or `web/sent.mbt` | `node test/logs.mjs DATABASE`, `test/log.mjs` and `test/cloudflare-home.mjs` |
 | `object/home.mjs`, `object/shell.mjs`, or `moving/` | `bin/build-object`, then `node test/cloudflare-moves.mjs DATABASE` too |
 | Who can sign in: `server/login.mbt`, or passwords in `server/decide.mbt` | `node test/passwords.mjs DATABASE` |
+| People's own pages on the admin's machine: `server/resets.mbt`, `server/mail.mbt`, `app/password.mbt` | `bin/build-object`, then `node test/resets.mjs DATABASE` |
 | `front/`, or what a host says when it hasn't got an event | `node test/front.mjs DATABASE` |
 | `moving/`, `server/moves.mbt` or `server/decide.mbt` | `node test/moves.mjs DATABASE`. If what can happen changes, `models/moving.qnt` first, and `ruby test/moving.rb` |
 | Before a push (build first: neither does) | `bin/ci alone` and `bin/ci showcase`, as CI does |

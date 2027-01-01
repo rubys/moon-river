@@ -572,3 +572,11 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - Cloudflare asks for news once a minute, and the admin's machine took a host that had been quiet for a minute to be away. It would have refused some moves, now and then. No test is quiet for that long.
 - What's to run each minute there began 8 minutes after it was first deployed.
 - **Twenty faults were all "caught", and none was**: in a copy of the project the test failed for a reason of its own. A run with no fault has to be among them. With that, 14 of 20 were caught; two of the rest needed tests, and four do no harm or can't be seen here.
+
+## Passwords, and who forgot theirs (January 2027)
+
+- Hosts hear of a new password the way they hear of moves, so it counts within seconds and nothing restarts. Showcase tells people to expect a minute.
+- **What's random isn't always a secret.** The program's random numbers start from the clock, which is right for shuffling couples. A link made from them could have been guessed. Links come from the system's own.
+- **A link in an email has the address that the request says it came to, and anyone can say anything.** So the admin's machine only takes these requests from the front, which has a key and knows its own address.
+- Of 20 faults 19 were caught. The other was that Cloudflare wasn't told at once: it asked anyway, for a reason left over from a move just before. A test of being told has to wait until nothing else would have it ask.
+- Showcase's page lists every user id for anyone. Some accounts there share an address, which a page that asks for one has to expect.

@@ -200,7 +200,8 @@ export class Index extends DurableObject {
       CREATE TABLE IF NOT EXISTS event_locations (event TEXT NOT NULL, name TEXT, sisters TEXT, user_id INTEGER, trust_level INTEGER);
       CREATE TABLE IF NOT EXISTS sending (event TEXT PRIMARY KEY, since INTEGER NOT NULL, doubt INTEGER NOT NULL, seq INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS failing (event TEXT PRIMARY KEY);
-      CREATE TABLE IF NOT EXISTS moving (event TEXT PRIMARY KEY, said TEXT NOT NULL, again INTEGER NOT NULL, tries INTEGER NOT NULL)`);
+      CREATE TABLE IF NOT EXISTS moving (event TEXT PRIMARY KEY, said TEXT NOT NULL, again INTEGER NOT NULL, tries INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS passwords (userid TEXT PRIMARY KEY, line TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
 
   // Which events are this host's, as the admin's machine decides (server/decide.mbt). A server waits for its answer. Here nothing can wait, so
@@ -226,10 +227,20 @@ export class Index extends DurableObject {
   }
 
   async hear_news() {
-    const host = this.env.HOST ?? 'cloudflare', version = this.ctx.storage.kv.get('version') ?? 0, told = await tell_admin(this.env, `/hosts?host=${host}&after=${version}&wait=0`);
+    const host = this.env.HOST ?? 'cloudflare', version = this.ctx.storage.kv.get('version') ?? 0, people = this.ctx.storage.kv.get('people') ?? 0, told = await tell_admin(this.env, `/hosts?host=${host}&after=${version}&wait=0&people=${people}`);
     if (told.version < version) throw new Error(`it has decided ${told.version} times, and this host knows of ${version}`);
     // (With the alarm, so that it's done even if this ends now.)
-    this.ctx.storage.transactionSync(() => { for (const said of told.events) this.keep(said); this.ctx.storage.kv.put('version', told.version); this.wake(); });
+    this.ctx.storage.transactionSync(() => { for (const said of told.events) this.keep(said); this.ctx.storage.kv.put('version', told.version); if (told.people) this.hear_passwords(told.people); this.wake(); });
+  }
+
+  /** Passwords that were changed. They count for the events that came by being moved here, and not for what was put here by hand. */
+  hear_passwords({ n, lines }) {
+    this.sql.exec('DELETE FROM passwords WHERE at < ?', Date.now() - 3_600_000);
+    for (const [userid, line] of lines) {
+      this.sql.exec('INSERT OR REPLACE INTO passwords VALUES (?, ?, ?)', userid, line, Date.now());
+      this.sql.exec('UPDATE event_users SET password = ? WHERE userid = ? AND event IN (SELECT event FROM moving)', line, userid);
+    }
+    this.ctx.storage.kv.put('people', n); this.known.clear();
   }
 
   wake() { const [{ at }] = this.sql.exec('SELECT min(again) AS at FROM moving WHERE again > 0').toArray(); if (at) this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1000)); }
@@ -251,7 +262,12 @@ export class Index extends DurableObject {
     try {
       const event = this.env.EVENT.get(this.env.EVENT.idFromName(name)), listed = this.sql.exec('SELECT 1 FROM events WHERE name = ?', name).toArray().length > 0;
       const { list, told, left, forget } = await event.settle(said, listed);
-      if (list) { this.remove(name); this.add(list.event, list.people); }
+      if (list) {
+        this.remove(name); this.add(list.event, list.people);
+        // One that was changed while it came may not have been in the index yet. An hour later it is, and may have been changed there since.
+        this.sql.exec('UPDATE event_users SET password = (SELECT line FROM passwords p WHERE p.userid = event_users.userid) WHERE event = ? AND userid IN (SELECT userid FROM passwords WHERE at > ?)', name, Date.now() - 3_600_000);
+        this.known.clear();
+      }
       else if (told) { if (!this.keep(told)) later(Date.now() + Math.min(retry, 10_000)); }
       else if (left) {
         // It can't be asked for from here on.

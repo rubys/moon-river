@@ -41,6 +41,7 @@ Until then both run, as separate apps, and each event is in one or the other: th
 | Starting an event from another (Clone) | ported, compared with Rails and tried in a browser |
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
 | The documentation, at `/docs/` | showcase's own, made by Rails when `bin/assets` is run: every page compared, and every link followed. A change there is here once that's run again |
+| Choosing a new password by email | redesigned, on the admin's machine (below) |
 | Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
 
 ## Differences
@@ -55,6 +56,16 @@ These are meant, and allowed for in the comparison.
 - Forms are accepted by where they come from (`Sec-Fetch-Site`, or `Origin`), not by a token.
 - A browser without import maps is found by asking it, not by its name and version.
 - The "forbidden" and "not found" pages are plain text for now.
+
+### A forgotten password
+
+- The page asks for a user id or an email address. Showcase has a list of every user id, for anyone to see.
+- The answer is the same whether there's such a person or not, and whether they were sent anything.
+- Two people with one address are sent an email each.
+- A link works for an hour. Showcase's works until it's used. It's longer, and only a digest of it is kept.
+- It says where to go afterwards, which can only be a page here. Showcase's can be any address.
+- The new password is asked for twice, and nothing else about the person can be changed there. It counts within seconds, so there's no progress to show.
+- The email has no logo.
 
 ### Copies of events in the cloud
 
