@@ -1,11 +1,17 @@
 #!/bin/bash
 # On the machine: starts the admin's program from the image that admin/deploy made, in place of the one that's running. PORT is where the site in front finds it.
+# `start check` only says whether it could run here.
 # admin.env has ADMIN_KEY, the key to the storage and where that is, NEW_EVENTS_ON, MAIL_DIR=/volume/mail and MAIL_ONLY.
 set -eu; cd "$(dirname "$0")"; port=${PORT:-9010}
 [ -s admin.env ] || { echo "there's no admin.env" >&2; exit 1; }
-[ ! -e volume/handed-over ] || { echo "it was handed over: $(cat volume/handed-over)" >&2; exit 1; }
+[ "${1:-}" = check ] || [ ! -e volume/handed-over ] || { echo "it was handed over: $(cat volume/handed-over)" >&2; exit 1; }
+# (Storage may have an IPv6 address only, and Docker's usual network has none.)
+docker network inspect moon-river >/dev/null 2>&1 || docker network create --ipv6 moon-river >/dev/null
+reaches() { docker run --rm --network moon-river --env-file admin.env moon-river-admin bash -c 'at=${AWS_ENDPOINT_URL_S3#*://}; at=${at%%/*}; case $at in *:*) ;; *) at=$at:443;; esac; timeout 10 bash -c "exec 3<>/dev/tcp/$BUCKET_NAME.${at%:*}/${at##*:}"'; }
+reaches || { echo "the storage can't be reached from a container here" >&2; exit 1; }
+[ "${1:-}" != check ] || exit 0
 if docker container inspect moon-river-admin >/dev/null 2>&1; then docker stop -t 30 moon-river-admin >/dev/null; docker rm moon-river-admin >/dev/null; fi
-docker run -d --name moon-river-admin --restart unless-stopped --stop-timeout 30 --log-opt max-size=10m --log-opt max-file=3 \
+docker run -d --name moon-river-admin --network moon-river --restart unless-stopped --stop-timeout 30 --log-opt max-size=10m --log-opt max-file=3 \
   --env-file admin.env -e RAILS_DB_VOLUME=/volume -v "$PWD/volume:/volume" -p "$port:3000" moon-river-admin bin/moon-river --admin >/dev/null
 for _ in $(seq 60); do if said=$(curl -fsS -m 5 "http://127.0.0.1:$port/health" 2>/dev/null); then echo "$said"; exit; fi; sleep 0.5; done
 docker logs --tail 20 moon-river-admin >&2; echo "it didn't start" >&2; exit 1

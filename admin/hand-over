@@ -8,7 +8,7 @@ set -euo pipefail; from=${1:?usage: admin/hand-over USER@FROM USER@TO}; to=${2:?
 sum='find . -type f ! -name handed-over -print0 | sort -z | xargs -0 sha256sum | sha256sum'
 ssh "$to" "set -e; docker image inspect moon-river-admin >/dev/null; [ -x $at/start ]; [ -z \"\$(docker ps -q -f name=^moon-river-admin\$)\" ] || { echo 'it runs there already' >&2; exit 1; }"
 if [ "${SETTINGS:-}" != no ]; then ssh "$from" "cat $at/admin.env" | ssh "$to" "umask 077; cat >$at/admin.env"; fi
-ssh "$to" "[ -s $at/admin.env ]"
+ssh "$to" "[ -s $at/admin.env ]; $at/start check"
 ssh "$from" "set -e; cd $old; [ -s moving.sqlite3 ]; docker update --restart no $container >/dev/null; docker stop -t 30 $container >/dev/null; echo 'to ${to#*@}' >handed-over"
 # What's there from an earlier time is kept, beside it.
 ssh "$to" "set -e; cd $at; if [ -e volume ]; then mv volume volume-until-\$(date +%Y%m%d-%H%M%S); fi; rm -rf coming; mkdir -m 700 coming"
