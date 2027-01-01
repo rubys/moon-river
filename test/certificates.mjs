@@ -25,7 +25,8 @@ p.on("response", r => { if (r.status() >= 400 && r.status() !== 422 && !r.url().
 p.on("dialog", d => d.accept());
 const shot = async name => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
 const notice = async () => { await p.waitForSelector("#notice"); return p.innerText("#notice"); };
-const open = async path => { await p.goto(url + path); await p.waitForTimeout(300); };
+// (Also until the page has its PDF reader, which comes from elsewhere. A file that's chosen before that isn't shown.)
+const open = async path => { await p.goto(url + path, { waitUntil: "networkidle" }); await p.waitForTimeout(300); };
 import { writeFileSync } from "node:fs";
 sql(`PRAGMA foreign_keys = OFF; DELETE FROM people WHERE type = 'Student';
   INSERT INTO studios (id, name, created_at, updated_at) VALUES (9001, 'Test Alpha', 0, 0);

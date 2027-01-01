@@ -30,7 +30,7 @@ export const place = async (label, env = {}, more = () => "") => {
   p.off = h => through[h].off();
   p.start = async (who, more = {}) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RAILS_|AWS_|FLY_|BUCKET|EVENTS_|SHOWCASE_|HOST$|ADMIN_)/.test(k))), volume = `${dir}/${who}`;
-    const s = spawn(process.env.MOON_RIVER || repo + "bin/moon-river", who === "admin" ? ["--admin"] : ["--no-login"], { cwd: repo, env: { ...clean, PORT: ports[who], LOG: "problems", RAILS_DB_VOLUME: volume, BUCKET_NAME: "events", AWS_ACCESS_KEY_ID: "me", AWS_SECRET_ACCESS_KEY: "secret", AWS_ENDPOINT_URL_S3: b.url, ADMIN_KEY: KEY, RETRY_AFTER: 50, LOOK_AGAIN_AFTER: 100,
+    const s = spawn(process.env.MOON_RIVER || repo + "bin/moon-river", who === "admin" ? ["--admin"] : more.LOGIN ? [] : ["--no-login"], { cwd: repo, env: { ...clean, PORT: ports[who], LOG: "problems", RAILS_DB_VOLUME: volume, BUCKET_NAME: "events", AWS_ACCESS_KEY_ID: "me", AWS_SECRET_ACCESS_KEY: "secret", AWS_ENDPOINT_URL_S3: b.url, ADMIN_KEY: KEY, RETRY_AFTER: 50, LOOK_AGAIN_AFTER: 100,
       ...(who === "admin" ? {} : { EVENTS_FROM: "cloud", HOST: who, ADMIN_URL: `http://127.0.0.1:${through[who].port}/`, SEND_AFTER: 60_000 }), ...env, ...more } });
     servers.add(s); s.said = ""; for (const o of [s.stdout, s.stderr]) o.on("data", d => s.said += d); s.ended = new Promise(done => s.on("exit", code => { servers.delete(s); done(code); }));
     if (!await soon(() => /on http/.test(s.said) || s.exitCode !== null) || s.exitCode !== null) throw new Error(`${who} did not start: ${s.said}`);

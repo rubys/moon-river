@@ -32,6 +32,16 @@ priv struct Told {
   version : Int32
   addresses : Map[String, String]
   events : Array[@moving.Said]
+  /// Passwords that were changed, if it was asked for them and there are any.
+  people : People?
+}
+
+///|
+/// What's changed of who may sign in: up to which change, and for each name the line that `htpasswd` has for it, or "".
+#derive(ToJson, FromJson)
+priv struct People {
+  n : Int32
+  lines : Array[(String, String)]
 }
 
 ///|
@@ -93,6 +103,7 @@ async fn Home::hear(self : Home, told : Told, all~ : Bool) -> Unit {
     version,
     addresses: told.addresses,
     events: said.values().collect(),
+    people: None,
   }
   let file = "\{self.volume}/home/\{SAID}"
   @fs.write_file(
@@ -143,6 +154,26 @@ async fn Admin::ask(self : Admin, path : String, body? : Json) -> Told {
 }
 
 ///|
+/// Takes passwords that were changed: who has which counts from here on, without a start.
+async fn Home::meet(self : Home, people : People) -> Unit {
+  self.index.transaction(() => {
+    for one in people.lines {
+      self.index.exec("UPDATE users SET password = ? WHERE userid = ?", [
+        if one.1 == "" {
+          Null
+        } else {
+          Text(one.1)
+        },
+        Text(one.0),
+      ])
+    }
+  })
+  write_passwords(self.index, self.volume)
+  self.people = people.n
+  say("told of \{people.lines.length()} passwords")
+}
+
+///|
 /// Asks for what's new, for as long as this runs. An answer comes when there's something, or after a while.
 async fn Home::follow(self : Home, admin : Admin) -> Unit {
   let mut failures = 0
@@ -150,13 +181,16 @@ async fn Home::follow(self : Home, admin : Admin) -> Unit {
     try {
       let version = self.version
       let told = admin.ask(
-        "/hosts?host=\{self.host}&after=\{version}&wait=\{WAITING}",
+        "/hosts?host=\{self.host}&after=\{version}&wait=\{WAITING}&people=\{self.people}",
       )
       if told.version < version {
         // As if it had been put back to how it was before: its next decisions would be taken for old ones.
         fail(
           "it has decided \{told.version} times, and this host knows of \{version}",
         )
+      }
+      if told.people is Some(people) {
+        self.meet(people)
       }
       self.hear(told, all=true)
       if failures > 0 {

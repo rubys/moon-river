@@ -25,6 +25,9 @@ priv struct Decider {
   /// Copies that came after the event was taken from their host by force. A person has to look.
   late : Map[String, String]
   ready : @cond_var.Cond
+  /// The number of the last password that was changed here.
+  mut people : Int32
+  volume : String
   /// How long a move may take before it's a problem, and how often to look for late copies.
   slow : Int64
   again : Int64
@@ -73,11 +76,27 @@ async fn Decider::new(volume : String) -> Decider {
     sql in [
       "CREATE TABLE IF NOT EXISTS decisions (version INTEGER PRIMARY KEY, name TEXT NOT NULL, said TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL)",
       "CREATE INDEX IF NOT EXISTS decisions_name ON decisions (name, version)", "CREATE TABLE IF NOT EXISTS forced (name TEXT NOT NULL, turn TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (name, turn))",
+      "CREATE TABLE IF NOT EXISTS passwords (n INTEGER PRIMARY KEY, userid TEXT NOT NULL UNIQUE, line TEXT NOT NULL, sent INTEGER NOT NULL)",
     ] {
     db.exec(sql, [])
   }
+  // Those that reached the index are as it has them now, as something else may have changed them since.
+  for row in db.query("SELECT userid FROM passwords WHERE sent = 1", []) {
+    guard row is [Text(name)] else { continue }
+    let line = match
+      index.query("SELECT password FROM users WHERE userid = ?", [Text(name)]) {
+      [[Text(line)], ..] => line
+      _ => ""
+    }
+    db.exec("UPDATE passwords SET line = ? WHERE userid = ?", [
+      Text(line),
+      Text(name),
+    ])
+  }
   let decider : Decider = {
     db,
+    volume,
+    people: db.count("SELECT coalesce(max(n), 0) FROM passwords", []).to_int(),
     key,
     cloud,
     hosts,
@@ -194,8 +213,26 @@ fn Decider::decide(
 }
 
 ///|
-fn Decider::told(self : Decider, after : Int32) -> Told {
+fn Decider::told(self : Decider, after : Int32, people : Int32?) -> Told raise {
   {
+    people: match people {
+      Some(people) if people != self.people =>
+        Some({
+          n: self.people,
+          lines: self.db
+          .query("SELECT userid, line FROM passwords WHERE n > ? ORDER BY n", [
+            @db.int(people.to_int64()),
+          ])
+          .filter_map(row => {
+            if row is [Text(name), Text(line)] {
+              Some((name, line))
+            } else {
+              None
+            }
+          }),
+        })
+      _ => None
+    },
     version: self.version,
     addresses: self.hosts,
     events: self.said.values().filter(said => said.version > after).collect(),
@@ -209,13 +246,16 @@ async fn Decider::hosts(
   host : String,
   after : Int32,
   wait : Int32,
+  people : Int32?,
 ) -> Told {
   let end = @async.now() + wait.to_int64()
   for ;; {
     self.heard[host] = clock()
     let left = end - @async.now()
-    if self.version != after || left <= 0 {
-      return self.told(after)
+    if self.version != after ||
+      left <= 0 ||
+      (people is Some(people) && people != self.people) {
+      return self.told(after, people)
     }
     @async.with_timeout(left.to_int(), () => self.ready.wait()) catch {
       e if @async.is_being_cancelled() => raise e
@@ -250,6 +290,102 @@ async fn Decider::stir(self : Decider) -> Unit {
       } catch {
         e if @async.is_being_cancelled() => raise e
         e => note("WARN", "\{host} wasn't told that there's news: \{e}")
+      }
+    }
+  }
+}
+
+///|
+/// Whether the index has someone by this name, who could be in a password file.
+fn Decider::knows(self : Decider, name : String) -> Bool raise {
+  let index = open_database("\{self.volume}/index.sqlite3")
+  defer index.sql.close()
+  name != "" &&
+  !name.has_prefix("-") &&
+  name.iter().all(c => c >= ' ' && c != ':' && c != '\u{7f}') &&
+  index.count("SELECT count(*) FROM users WHERE userid = ?", [Text(name)]) == 1
+}
+
+///|
+fn salt() -> String {
+  let letters = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".to_array()
+  String::from_array(Array::makei(8, _ => letters[random.int(limit=62)]))
+}
+
+///|
+/// Someone has a new password: `line` is what `htpasswd` writes for it. It's on this disk before anyone's told.
+fn Decider::set_password(
+  self : Decider,
+  userid : String,
+  line : String,
+) -> Unit raise {
+  let n = self.people + 1
+  self.db.exec("INSERT OR REPLACE INTO passwords VALUES (?, ?, ?, 0)", [
+    @db.int(n.to_int64()),
+    Text(userid),
+    Text(line),
+  ])
+  self.people = n
+  self.ready.broadcast()
+}
+
+///|
+/// Puts passwords that were changed in the index in the cloud, for hosts that start later, for as long as this runs. It's the
+/// index as it is there now that they're put in, as something else may have changed it.
+async fn Decider::publish(self : Decider) -> Unit {
+  let folder = "\{self.volume}/publish"
+  let file = "\{folder}/index.sqlite3"
+  @fs.mkdir(folder, recursive=true, allow_exist=true)
+  let mut failures = 0
+  for ;; {
+    let last = self.people
+    let lines = self.db.query(
+      "SELECT userid, line FROM passwords WHERE sent = 0",
+      [],
+    )
+    if lines.is_empty() {
+      self.ready.wait()
+      continue
+    }
+    try {
+      for beside in ["", "-wal", "-shm"] {
+        if @fs.exists("\{file}\{beside}") {
+          @fs.remove("\{file}\{beside}")
+        }
+      }
+      let sign = signer(self.cloud)
+      Source::Cloud(sign).fetch("index", folder)
+      let index = open_database(file)
+      {
+        defer index.sql.close()
+        index.transaction(() => {
+          for row in lines {
+            guard row is [name, line] else { continue }
+            index.exec(
+              "UPDATE users SET password = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE userid = ?",
+              [line, name],
+            )
+          }
+        })
+        ignore(index.query("PRAGMA wal_checkpoint(TRUNCATE)", []))
+      }
+      let response = @async.with_timeout(30_000, () => {
+        put(sign("PUT", "db/index.sqlite3"), @fs.read_file(file).binary(), {})
+      })
+      if response.code != 200 {
+        fail("the cloud answered \{response.code}")
+      }
+      self.db.exec("UPDATE passwords SET sent = 1 WHERE n <= ?", [
+        @db.int(last.to_int64()),
+      ])
+      say("the index has \{lines.length()} new passwords")
+      failures = 0
+    } catch {
+      e if @async.is_being_cancelled() => raise e
+      e => {
+        failures += 1
+        note("ERROR", "new passwords aren't in the index yet: \{e}")
+        @async.sleep(@cmp.minimum(1000 << @cmp.minimum(failures, 5), 30_000))
       }
     }
   }
@@ -503,6 +639,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
     log.start(background)
     background.spawn_bg(no_wait=true, () => decider.look())
     background.spawn_bg(no_wait=true, () => decider.stir())
+    background.spawn_bg(no_wait=true, () => decider.publish())
     run(server, background, (asked, body, conn) => {
       let request = asked.request
       let (path, query) = @web.cut(request.path, "?")
@@ -572,6 +709,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
             host,
             number("after"),
             @cmp.minimum(number("wait"), WAITING),
+            given.get("people").bind(@web.cast_int).map(n => n.to_int()),
           )
           answer(200, ToJson::to_json(told))
         }
@@ -618,6 +756,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
             ToJson::to_json(
               (
                 {
+                  people: None,
                   version: decider.version,
                   addresses: decider.hosts,
                   events: decider.said.get(report.name).iter().collect(),
@@ -626,6 +765,34 @@ async fn admin_main(address : @socket.Addr) -> Unit {
           )
         }
         _ if asker is Host(_) => not_for_it()
+        // Gives someone a new password. (What's sent is never in the log.)
+        (Post, ["", "passwords"]) => {
+          guard read_body(
+              body,
+              request.headers.get("content-length"),
+              most=16_384,
+            )
+            is Some(bytes) else {
+            answer(413, { "error": "it's too long" })
+            return
+          }
+          let given = @json.parse(@utf8.decode_lossy(bytes)) catch {
+            _ => Json::null()
+          }
+          guard given
+            is { "userid": String(name), "password": String(word), .. } &&
+            word != "" &&
+            !word.contains("\n") else {
+            answer(422, { "error": "it needs a userid and a password" })
+            return
+          }
+          if !decider.knows(name) {
+            answer(404, { "error": "there's no such user" })
+            return
+          }
+          decider.set_password(name, "\{name}:\{@web.apr1(word, salt())}")
+          answer(200, { "n": Json::number(decider.people.to_double()) })
+        }
         (Get, ["", "events"]) => answer(200, decider.list(None))
         (Get, ["", "events", name]) =>
           answer(

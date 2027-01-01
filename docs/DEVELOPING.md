@@ -202,6 +202,8 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 `/health` on the admin's machine is 503 if a move takes longer than `MOVE_LATE_AFTER` (300000 ms), or if there are late copies, which it looks for every `LOOK_AGAIN_AFTER` (60000 ms).
 
+**Passwords** are changed on the admin's machine too (`POST /passwords`, with its key). It keeps the change, tells the hosts with the rest of the news, and puts it in the index in the cloud for those that start later. Hosts on Cloudflare don't hear of it yet: what they know of who may sign in came with the event. There's no page for it yet.
+
 Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
 
 ### The front
@@ -261,6 +263,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
+| `node test/passwords.mjs DATABASE` | a password that's changed on the admin's machine: hosts have it while they run, and it isn't lost or undone |
 | `node test/front.mjs DATABASE` | the front, in Cloudflare's runtime, before hosts of its own: moves while it's used, hosts and an admin's machine that are gone, and what each key is for |
 | `bin/compare-access DATABASE` | who may see what, at each level of trust, against Rails |
 | `node test/studios.mjs DATABASE` | the pages in Chromium with showcase's own scripts |

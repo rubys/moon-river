@@ -61,6 +61,9 @@ priv struct Home {
   mut version : Int32
   /// Where that's asked, if it can change.
   admin : Admin?
+  /// The index here, and the number of the last changed password that's in it. Nothing is known of those at a start.
+  index : @db.Db
+  mut people : Int32
   /// Where the other hosts are.
   mut addresses : Map[String, String]
   /// What's on this machine's disk, also of events that were this host's. It's here once all of it is.
@@ -113,6 +116,8 @@ async fn Home::new(index : @db.Db, from : String, volume : String) -> Home? {
     said,
     version: 0,
     admin,
+    index,
+    people: 0,
     addresses: Map([]),
     dues: Map([]),
     locks: Map([]),

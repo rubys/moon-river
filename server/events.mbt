@@ -186,6 +186,21 @@ async fn Source::fetch_index(self : Source, volume : String) -> Unit {
 }
 
 ///|
+/// Who can sign in, for login.mbt: all of it at once, as someone may be signing in.
+async fn write_passwords(index : @db.Db, volume : String) -> Unit {
+  let passwords = index
+    .query("SELECT password FROM users WHERE password IS NOT NULL", [])
+    .filter_map(row => if row is [Text(line)] { Some(line) } else { None })
+  let file = "\{volume}/htpasswd"
+  @fs.write_file(
+    "\{file}.part",
+    @utf8.encode(passwords.join("\n") + "\n"),
+    permission=0o600,
+  )
+  @fs.rename("\{file}.part", file, replace=true)
+}
+
+///|
 /// The index's events. Passwords come from it too, as showcase's htpasswd does.
 async fn Events::new(
   common : @app.Site,
@@ -198,14 +213,7 @@ async fn Events::new(
   // A folder that's used as it is has its own. Otherwise it's as the index has it now, whatever was here before.
   if !(from is Folder(folder) && folder == volume) ||
     !@fs.exists("\{volume}/htpasswd") {
-    let passwords = index
-      .query("SELECT password FROM users WHERE password IS NOT NULL", [])
-      .filter_map(row => if row is [Text(line)] { Some(line) } else { None })
-    @fs.write_file(
-      "\{volume}/htpasswd",
-      @utf8.encode(passwords.join("\n") + "\n"),
-      permission=0o600,
-    )
+    write_passwords(index, volume)
   }
   let events = listed(index)
   let demo : Demo? = if common.demo is Some(_) {
