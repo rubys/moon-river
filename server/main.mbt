@@ -87,7 +87,7 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
   } else {
     None
   }
-  let common = site("index", index, auth)
+  let common = common_site(index, auth)
   let home = Home::new(index, from, volume)
   // Where they're copies, they go when the machine does.
   let trial = if from == volume {
@@ -101,13 +101,6 @@ async fn many_events(login~ : Bool, from : String, volume : String) -> Events {
       // One for all would do for Navigator, which goes by the stream. Here the address says which event.
       cable: if env("TURBO_CABLE_BROADCAST_URL") is Some(_) {
         common.cable
-      } else {
-        None
-      },
-      index: Some(index),
-      maps: maps(),
-      demo: if @fs.exists(DEMO) {
-        Some("\{common.assets}/demo/")
       } else {
         None
       },
@@ -236,11 +229,7 @@ fn static_file(assets : String, path : String) -> (String, String)? {
 
 ///|
 /// A page of the documentation, if that's what is asked for and bin/assets has made it.
-async fn documentation(sites : Sites, path : String) -> @web.Response? {
-  let site = match sites {
-    One(site) => site
-    Many(events) => events.common
-  }
+async fn documentation(site : @app.Site, path : String) -> @web.Response? {
   if site.docs_bare(path) {
     return Some(site.docs_start())
   }
@@ -685,7 +674,14 @@ async fn main {
         return
       }
       if request.meth is (Get | Head) &&
-        documentation(sites, path) is Some(response) {
+        documentation(
+          match sites {
+            One(site) => site
+            Many(events) => events.common
+          },
+          path,
+        )
+        is Some(response) {
         let out : Map[@http.CaseInsensitiveString, String] = Map([])
         for h in response.headers {
           out[h.0] = h.1

@@ -34,6 +34,9 @@ priv struct Decider {
   mailer : Mailer?
   /// How long until someone is sent another link (resets.mbt).
   pause : Int64
+  /// For the pages about all events, and which those are now (pages.mbt).
+  common : @app.Site
+  pages : String
 }
 
 ///|
@@ -97,7 +100,11 @@ async fn Decider::new(volume : String) -> Decider {
       Text(name),
     ])
   }
+  // (It stays open, unlike the one above.)
+  let common = common_site(open_database("\{volume}/index.sqlite3"), None)
   let decider : Decider = {
+    common,
+    pages: pages_of(common.db, made_with(common)),
     db,
     volume,
     people: db.count("SELECT coalesce(max(n), 0) FROM passwords", []).to_int(),
@@ -604,10 +611,12 @@ fn Decider::asker(self : Decider, given : String) -> Asker? {
 
 ///|
 /// Which host has each event, by its place in addresses, and where the hosts are. If nothing was decided after `after`, only that.
+/// And which pages about all of them are the ones now.
 fn Decider::where_they_are(self : Decider, after : Int32) -> Json {
   let version = Json::number(self.version.to_double())
+  let pages = Json::string(self.pages)
   if self.version == after {
-    return { "version": version }
+    return { "version": version, "pages": pages }
   }
   let events : Map[String, Json] = Map([])
   for name, path in self.paths {
@@ -617,6 +626,7 @@ fn Decider::where_they_are(self : Decider, after : Int32) -> Json {
   }
   {
     "version": version,
+    "pages": pages,
     "hosts": ToJson::to_json(self.hosts),
     "events": Json::object(events),
   }
@@ -673,16 +683,15 @@ async fn admin_main(address : @socket.Addr) -> Unit {
         )
         return
       }
-      // People's own pages, for the front. Its key is beside what the person says of themselves.
-      if path.has_prefix("/password/") {
-        let given = request.headers.get("x-front-key").unwrap_or("")
+      // Pages for people, by way of the front. Its key is beside what the person says of themselves, and opens nothing else here.
+      if request.headers.get("x-front-key") is Some(given) {
         if !same(given, decider.key_of("front")) {
           answer(401, { "error": "it needs the key" })
           return
         }
         let page = match
           read_body(body, request.headers.get("content-length"), most=16_384) {
-          Some(bytes) => decider.pages(request, bytes, background)
+          Some(bytes) => decider.for_front(request, bytes, background)
           None => @web.Response::text("That's too long.\n", status=413)
         }
         let bytes = @utf8.encode(page.body)

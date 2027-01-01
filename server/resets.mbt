@@ -219,13 +219,13 @@ fn Decider::password_pages(
 }
 
 ///|
-/// The same as `Decider::password_pages`, with what came and goes as bytes. Only the front may ask.
-fn Decider::pages(
+/// What the front asks for, for someone: their own pages here, or one that it keeps (pages.mbt). Nothing else is passed on.
+async fn Decider::for_front(
   self : Decider,
   request : @http.Request,
   body : Bytes,
   background : @async.TaskGroup[Unit],
-) -> @web.Response raise {
+) -> @web.Response {
   let headers : Map[String, String] = Map([])
   for name, value in request.headers {
     headers[name.to_string().to_lower()] = value
@@ -243,6 +243,12 @@ fn Decider::pages(
     body,
   ) catch {
     _ => return @web.Response::text("That can't be read.\n", status=400)
+  }
+  if !asked.path.has_prefix("/password/") {
+    if asked.meth != "GET" {
+      return @web.Response::text("There's nothing here.\n", status=404)
+    }
+    return self.shared_page(asked)
   }
   self
   .password_pages(asked, background)

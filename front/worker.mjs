@@ -4,11 +4,13 @@
 // What it knows may be old, and that does no harm: a host that hasn't got the event says so, having done nothing with the
 // request. Then it's asked again where the event is, and the request goes there. So someone who asks while an event is
 // being moved only waits. If the admin's machine can't be reached it goes on with what it was last told.
-const NOT_HERE = 'x-event-not-here', FRESH = 30_000, PATIENCE = 15_000, MOST = 8 << 20;
-let known = null; // { version, hosts, events, at }: in this copy of the Worker, of which there are many.
+// What's the same for everyone it answers by itself. Files are uploaded with it (front/wrangler.jsonc). Pages about all the events, and
+// the documentation, it keeps as the admin's machine last made them (server/pages.mbt), and goes on with those if nothing else can be reached.
+const NOT_HERE = 'x-event-not-here', PATIENCE = 15_000, MOST = 8 << 20;
+let known = null; // { version, pages, hosts, events, at }: in this copy of the Worker, of which there are many.
 
 const page = (status, title, text, more = {}) => new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width">${more['Retry-After'] ? `<meta http-equiv="refresh" content="${more['Retry-After']}">` : ''}<title>${title}</title><p>${text}`, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...more } });
-const sleep = ms => new Promise(done => setTimeout(done, ms));
+const fresh = env => +(env.FRESH_FOR ?? 30_000), sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /** Asks the admin's machine for what's new. What it said last is also kept for copies of this that start while it's away. */
 async function ask(env, ctx) {
@@ -19,14 +21,36 @@ async function ask(env, ctx) {
     if (said.events) {
       known = { ...said, at: Date.now() };
       if (said.version !== before?.version) ctx.waitUntil(env.KEPT.put('where', JSON.stringify(said)).catch(e => console.log(`not kept: ${e.message}`)));
-    } else if (known) known = { ...known, at: Date.now() };
+    } else if (known) known = { ...known, pages: said.pages, at: Date.now() };
     return true;
   } catch (e) {
     console.log(`the admin's machine can't be asked: ${e.message}`);
     if (!known) { const kept = await env.KEPT.get('where', 'json').catch(() => null); if (kept) known = { ...kept, at: 0 }; }
     // Not again by the next request, if this one waited for nothing.
-    if (known) known = { ...known, at: Date.now() - FRESH + 5000 };
+    if (known) known = { ...known, at: Date.now() - fresh(env) + 5000 };
     return false;
+  }
+}
+
+/** The pages that are the same for everyone, and only change when the index does. (One of a studio's year may be an event, which a host has.) */
+const SHARED = /^\/(studios|events|docs|\d{4})\/?$|^\/(studios|\d{4})\/[^/]+\/?$|^\/docs\/.+/;
+
+/** One of those: as it's kept, if that's still right, or else as the admin's machine makes it. Nothing if it's neither kept nor to be had. */
+async function shared(request, url, env, ctx) {
+  const name = `page ${url.host} ${url.pathname}`, send = (body, type) => new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': 'no-cache' } });
+  const kept = await env.KEPT.getWithMetadata(name, 'arrayBuffer').catch(e => console.log(`${name}: ${e.message}`)), had = kept?.value && kept.metadata;
+  if (had && had.pages === known?.pages) return send(kept.value, had.type);
+  try {
+    const sent = headers(request, url); sent.set('X-Front-Key', env.FRONT_KEY); sent.delete('Authorization'); sent.delete('Cookie');
+    const answer = await fetch(env.ADMIN_URL.replace(/\/$/, '') + url.pathname, { headers: sent, redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    if (answer.status >= 500 || answer.status === 401) throw new Error(`it answered ${answer.status}`);
+    if (answer.status !== 200) { if (had && answer.status === 404) ctx.waitUntil(env.KEPT.delete(name).catch(() => { })); return answer; }
+    const body = await answer.arrayBuffer(), type = answer.headers.get('content-type');
+    ctx.waitUntil(env.KEPT.put(name, body, { metadata: { pages: answer.headers.get('x-pages'), type } }).catch(e => console.log(`${name} isn't kept: ${e.message}`)));
+    return send(body, type);
+  } catch (e) {
+    console.log(`the admin's machine can't be asked for ${url.pathname}: ${e.message}`);
+    return had ? send(kept.value, had.type) : null;
   }
 }
 
@@ -76,7 +100,9 @@ export default {
     const url = new URL(request.url), look = request.method === 'GET' || request.method === 'HEAD';
     if (url.pathname === '/health') { const now = await ask(env, ctx); return Response.json({ ok: now, version: known?.version ?? null }, { status: now ? 200 : 503 }); }
     if (ITS_OWN.test(url.pathname)) return of_admin(request, url, env);
-    if (!known) await ask(env, ctx); else if (Date.now() - known.at > FRESH) ctx.waitUntil(ask(env, ctx));
+    if (!known) await ask(env, ctx); else if (Date.now() - known.at > fresh(env)) ctx.waitUntil(ask(env, ctx));
+    if (look && url.pathname === '/') return new Response(null, { status: 302, headers: { Location: '/studios/' } });
+    if (look && SHARED.test(url.pathname) && !(known && owner(url.pathname))) { const answer = await shared(request, url, env, ctx); if (answer) return answer; }
     if (!known) return page(503, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });
     const sent = headers(request, url), end = Date.now() + PATIENCE;
     // What's sent is kept until it's been taken, to be able to send it again. A large file isn't, and can only be sent once.
@@ -87,11 +113,11 @@ export default {
     // (Cloudflare has only events.)
     const hosts = Object.keys(known.hosts).filter(h => known.hosts[h] && h !== 'cloudflare');
     if (!owner(url.pathname)) {
-      // The pages about all events, the demo, and what pages are made with: the same everywhere, but that one may be down or,
-      // while they're being updated, not have the file.
+      // The demo, and a file that this hasn't got, as hosts may have another version: one may be down, or not have it either. And
+      // the pages above, if the admin's machine couldn't be asked.
       let last;
       for (const host of hosts) {
-        try { last = await send(host); } catch (e) { console.log(`${host}: ${e.message}`); last = null; }
+        try { last = await send(host); } catch (e) { console.log(`${host}: ${e.message}`); if (look) continue; }
         if (!look || (last && last.status < 500 && last.status !== 404)) break;
       }
       return last ? (look ? forgot(last, url) : last) : page(502, 'Just a moment', "This can't be reached now. The page comes back by itself.", { 'Retry-After': '5' });

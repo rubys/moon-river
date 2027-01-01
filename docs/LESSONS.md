@@ -579,4 +579,5 @@ On the trial's machine, with copies of 274 real events and a bucket of their own
 - **What's random isn't always a secret.** The program's random numbers start from the clock, which is right for shuffling couples. A link made from them could have been guessed. Links come from the system's own.
 - **A link in an email has the address that the request says it came to, and anyone can say anything.** So the admin's machine only takes these requests from the front, which has a key and knows its own address.
 - Of 20 faults 19 were caught. The other was that Cloudflare wasn't told at once: it asked anyway, for a reason left over from a move just before. A test of being told has to wait until nothing else would have it ask.
+- A test that needs the Cloudflare build ran, in CI, beside the step that makes it. It passed, as it happened to come late enough. Here it always would have: what's left from the last build is there.
 - Showcase's page lists every user id for anyone. Some accounts there share an address, which a page that asks for one has to expect.

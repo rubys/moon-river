@@ -96,6 +96,24 @@ fn places_in(index : @db.Db) -> Array[Place] raise {
 }
 
 ///|
+/// All that the index has for these pages, as text: when it's the same, so are they.
+pub fn shown_of(index : @db.Db) -> String raise {
+  let said = StringBuilder()
+  for
+    sql in [
+      "SELECT json_array(l.id, \{PLACE}) FROM locations l ORDER BY l.id",
+      "SELECT json_array(id, year, key, name, location_id, \"order\", date) FROM showcases ORDER BY id",
+    ] {
+    for row in index.query(sql, []) {
+      if row is [Text(text)] {
+        said..write_string(text).write_char('\n')
+      }
+    }
+  }
+  said.to_string()
+}
+
+///|
 /// Whether this is the index and not an event.
 pub fn Site::is_index(self : Site) -> Bool {
   self.name == "index"

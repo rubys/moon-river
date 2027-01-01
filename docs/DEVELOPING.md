@@ -222,12 +222,14 @@ What it knows may be old. A host that hasn't got the event does nothing with the
 
 - A form whose answer is lost is never sent twice. The page says that it may not have been saved.
 - More than 8 MB isn't kept for a second try, so a large file sent during a move is refused, and says so.
-- Pages about all events, and the demo, come from the first host that answers.
+- **What's the same for everyone, the front answers by itself**, so it's near to whoever asks and there when nothing else is. The files that pages are made with are uploaded with it. The pages about all events and the documentation it keeps (in `KEPT`), as the admin's machine makes them.
+  `/where` says which version of those is right: a digest of what they're made from, without people's passwords. So a new studio or event is on them within half a minute of being in the index that the admin's machine has.
+- The demo, and a file that the front hasn't got, come from the first host that has it.
 - Events that are showcase's aren't passed to showcase yet: a host shows them as a trial.
 
 **Keys for machines that are elsewhere** are made from `ADMIN_KEY` by `bin/key`: `bin/key host NAME` is a host's `ADMIN_KEY`, only for its own news and reports, and `bin/key front` is the front's `FRONT_KEY`, only for where events are and for the pages that it passes on.
 
-To deploy it: `wrangler deploy` in `front/`, and once `bin/key front | wrangler secret put FRONT_KEY` there. `front/wrangler.jsonc` says where the admin's machine is.
+To deploy it: `bin/build-object`, which makes the files that are uploaded, then `wrangler deploy` in `front/`, and once `bin/key front | wrangler secret put FRONT_KEY` there. `front/wrangler.jsonc` says where the admin's machine is.
 
 ### On Cloudflare
 
@@ -272,6 +274,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
+| `node test/pages.mjs DATABASE` | what the front answers by itself: the same as a host has, new when the index is, and there when nothing else can be reached. After `bin/build-object` |
 | `node test/resets.mjs DATABASE` | someone who forgot their password: the link, who may have one and for how long, and that it counts on a server and on Cloudflare. After `bin/build-object` |
 | `node test/passwords.mjs DATABASE` | a password that's changed on the admin's machine: hosts have it while they run, and it isn't lost or undone |
 | `node test/front.mjs DATABASE` | the front, in Cloudflare's runtime, before hosts of its own: moves while it's used, hosts and an admin's machine that are gone, and what each key is for |
