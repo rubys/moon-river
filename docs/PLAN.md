@@ -18,6 +18,7 @@
      2. An event's name and dates, in the event and in the index together. Its address stays. And a second event in a year where the only one is called Showcase, whose address stays as well.
      3. Cancelling an event, which takes it off the lists and keeps its data, and bringing it back.
      4. Going back to an earlier copy: a move to a new turn that starts from that copy, after the event as it is has been kept, so that this can be undone too. `models/moving.qnt` first. To settle before that: scores that were given offline, and arrive after it.
+   - On hold until the administration is finished: a question box for owners, answered by a small language model that has a guide and a few things it can look up. `assistant/` has the guide and the questions to try it with. When it can look things up, the guide's "You can't see their event" has to change, as does what it says of Clone when that goes.
    - Also what's left of an event: some JSON pages, emailing invoices, waking the print server.
 7. **Checks of its own**, as comparing with showcase will say less once pages change:
 
