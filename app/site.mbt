@@ -41,6 +41,8 @@ pub(all) struct Site {
   demo : String?
   /// CAMPFIRE_INVITE_URL: where those who run events can ask.
   campfire : String?
+  /// Whether the page of a studio's events leads to the one that makes another.
+  creates : Bool
   /// When this program started, which tells its copies of the event from an earlier one's.
   started : String
   /// Says that something went wrong which whoever asked is only told in part.

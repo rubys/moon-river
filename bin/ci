@@ -44,7 +44,7 @@ showcase)
     check cloudflare-home node test/cloudflare-home.mjs "$one"
     check cloudflare-moves node test/cloudflare-moves.mjs "$one"
     # (These have the front, with the files that were built for it.)
-    for test in front resets pages; do check "browser-$test" node "test/$test.mjs" "$one"; done
+    for test in front resets pages create; do check "browser-$test" node "test/$test.mjs" "$one"; done
     check access bin/compare-access "$one"
     check index bin/compare-index
     check unchanged bin/unchanged --workers 2 entries heats solos formations dancers multis dances categories parts billables prices ages payments tables description options judging heat-settings advanced lists feedback-names feedback-abbrs -- $all; } &

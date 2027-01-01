@@ -24,7 +24,7 @@ services:
     <<: *host
     command: [bin/moon-river, --admin]
     # Emails are only put in a folder here, and only for one user who's there for trying things: the others are real people.
-    environment: { <<: *environment, MAIL_DIR: /volume/mail, MAIL_ONLY: test }
+    environment: { <<: *environment, MAIL_DIR: /volume/mail, MAIL_ONLY: test, NEW_EVENTS_ON: a }
     volumes: [./volumes/admin:/volume]
     ports: ["127.0.0.1:3003:3000"]
   # Gets certificates for the names that ./open gives it, and passes what's asked for on.

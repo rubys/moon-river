@@ -1,0 +1,22 @@
+<%! event_new(studio : String, key : String, name : String, from : String, to : String, problem : String?, events : Array[Held]) %>
+<% if problem is Some(text) { %><p class="wrong" role="alert"><%= text %></p><% } %>
+<form method="post" action="<%= "/studios/\{@web.percent(key)}/request" %>">
+  <label>Studio
+    <input value="<%= studio %>" readonly></label>
+  <label>Name
+    <input name="name" value="<%= name %>" required autofocus maxlength="100"></label>
+  <label>Start date
+    <input type="date" name="start_date" value="<%= from %>" required></label>
+  <label>End date, if it's more than one day
+    <input type="date" name="end_date" value="<%= to %>"></label>
+  <button>Create event</button>
+</form>
+<p><a href="<%= "/studios/\{@web.percent(key)}/" %>">Back to the studio</a></p>
+<% if !events.is_empty() { %>
+<h2>Events there are</h2>
+<ul>
+  <% for event in events { %>
+  <li><a href="<%= "/\{event.path}/" %>"><%= event.year %> <%= event.name.unwrap_or("Showcase") %></a></li>
+  <% } %>
+</ul>
+<% } %>

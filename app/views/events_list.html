@@ -63,6 +63,10 @@ can click on it to see helpful hints.</li>
 <p class="mt-4">Click on the <span class="text-emerald-600">&#x24D8;</span> in the top
     left corner of this page to see helpful hints.</p>
 
+<% if key is Some(key) && site.creates { %>
+<p class="my-4"><a class="btn-green" href="<%= "\{site.root}/studios/\{@web.percent(key)}/request" %>">New Event</a></p>
+<% } %>
+
 <%= see_also(site) %>
 
 <a class="btn-blue" href="<%= site.map_path() %>">Map</a>

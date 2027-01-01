@@ -114,6 +114,25 @@ pub fn shown_of(index : @db.Db) -> String raise {
 }
 
 ///|
+/// All that the index says, as text, but for passwords and how to reach people.
+pub fn said_in(index : @db.Db) -> String raise {
+  let said = StringBuilder()
+  said.write_string(shown_of(index))
+  for
+    sql in [
+      "SELECT json_array(id, user_id, sisters, trust_level) FROM locations ORDER BY id",
+      "SELECT json_array(id, host_id) FROM showcases ORDER BY id", "SELECT json_array(id, userid, sites) FROM users ORDER BY id",
+    ] {
+    for row in index.query(sql, []) {
+      if row is [Text(text)] {
+        said..write_string(text).write_char('\n')
+      }
+    }
+  }
+  said.to_string()
+}
+
+///|
 /// Whether this is the index and not an event.
 pub fn Site::is_index(self : Site) -> Bool {
   self.name == "index"

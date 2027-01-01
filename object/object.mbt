@@ -162,6 +162,7 @@ fn site(db : JsDb, told : Told, head : String, started : String) -> @app.Site {
     maps: {},
     demo: None,
     campfire: None,
+    creates: false,
     started,
     other: None,
     report: why => println(why),

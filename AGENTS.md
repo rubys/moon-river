@@ -40,6 +40,7 @@ Shell variables for these come from `. bin/env`.
 | `object/home.mjs`, `object/shell.mjs`, or `moving/` | `bin/build-object`, then `node test/cloudflare-moves.mjs DATABASE` too |
 | Who can sign in: `server/login.mbt`, or passwords in `server/decide.mbt` | `node test/passwords.mjs DATABASE` |
 | People's own pages on the admin's machine: `server/resets.mbt`, `server/mail.mbt`, `app/password.mbt` | `bin/build-object`, then `node test/resets.mjs DATABASE` |
+| `server/create.mbt`, `app/new_event.mbt`, or how hosts hear of a new index (`Events::renew`) | `bin/build-object`, then `node test/create.mjs DATABASE` |
 | `front/`, `server/pages.mbt`, or what a host says when it hasn't got an event | `bin/build-object`, then `node test/front.mjs DATABASE` and `test/pages.mjs` |
 | `moving/`, `server/moves.mbt` or `server/decide.mbt` | `node test/moves.mjs DATABASE`. If what can happen changes, `models/moving.qnt` first, and `ruby test/moving.rb` |
 | Before a push (build first: neither does) | `bin/ci alone` and `bin/ci showcase`, as CI does |

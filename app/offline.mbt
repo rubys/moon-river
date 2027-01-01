@@ -78,6 +78,7 @@ pub fn Setup::site(
     maps: {},
     demo: None,
     campfire: None,
+    creates: false,
     started: "",
     report: why => println(why),
     offline: true,

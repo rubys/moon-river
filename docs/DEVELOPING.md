@@ -204,7 +204,7 @@ While it moves, an event can be looked at and not changed: whoever tries is told
 
 **Passwords** are changed on the admin's machine too (`POST /passwords`, with its key). It keeps the change, tells the hosts with the rest of the news, and puts it in the index in the cloud for those that start later. Cloudflare is told as it is of moves, and has it count for the events that were moved there, not for one that was put there by hand.
 
-**Someone who forgot theirs** is shown the way to `/password/reset` when they can't sign in. They say who they are, are sent a link by email, and choose a new one with it. The front passes `/password/reset` and `/password/verify` on to the admin's machine, and nothing else of it.
+**Someone who forgot theirs** is shown the way to `/password/reset` when they can't sign in. They say who they are, are sent a link by email, and choose a new one with it. The front passes `/password/reset`, `/password/verify` and the page that makes an event (below) on to the admin's machine, and nothing else of it.
 A link works once, for an hour. What's kept of it can't be used. Nobody is sent more than one a minute, or five an hour.
 
 | Setting | For the admin's machine |
@@ -213,7 +213,10 @@ A link works once, for an hour. What's kept of it can't be used. Nobody is sent 
 | `MAIL_ONLY` | the user ids that may be written to, with commas between, or `*` for everyone. It has to be there if `MAIL_DIR` is |
 | `MAIL_FROM` | who they're from |
 
-Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for any of this.
+**Events are made** on the admin's machine as well, by a studio's owner: `/studios/KEY/request`, which the front passes on. They sign in with their own password there. What's asked for is kept, an empty database (`public/demo.db`, with its name and day) is put in `db/`, the index in the cloud has the event, and then it's decided that `NEW_EVENTS_ON` has it. If that's interrupted it goes on when the admin's machine starts again. Without `NEW_EVENTS_ON`, a host in the index, there's no such page.
+Hosts are told that the index is another one, fetch it, and go on with what it says: events, and who may come in. What something else has changed in it counts from then on too.
+
+Not built yet: moving to and from showcase, writing `db/` for showcase, removing old copies, and pages for the rest of this.
 
 ### The front
 
@@ -274,6 +277,7 @@ two events that `bin/invent` makes up, so no real event is needed, or ever sent.
 | `MOON_RIVER=object/serve.mjs bin/compare-access DATABASE` | who may see what there, against Rails |
 | `node test/cloudflare.mjs DATABASE` | who gets in there, live updates while the event sleeps, and loading, downloading and erasing one. Rails isn't asked |
 | `node test/cloudflare-moves.mjs DATABASE` | events that move to and from Cloudflare, in its runtime, while they're used, and with everything that can go wrong on the way |
+| `node test/create.mjs DATABASE` | a studio's owner makes an event: who may, what it starts as, that it's there at once wherever it's asked for, and what's interrupted. After `bin/build-object` |
 | `node test/pages.mjs DATABASE` | what the front answers by itself: the same as a host has, new when the index is, and there when nothing else can be reached. After `bin/build-object` |
 | `node test/resets.mjs DATABASE` | someone who forgot their password: the link, who may have one and for how long, and that it counts on a server and on Cloudflare. After `bin/build-object` |
 | `node test/passwords.mjs DATABASE` | a password that's changed on the admin's machine: hosts have it while they run, and it isn't lost or undone |

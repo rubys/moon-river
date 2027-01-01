@@ -63,6 +63,8 @@ priv struct Home {
   admin : Admin?
   /// The index here, and the number of the last changed password that's in it. Nothing is known of those at a start.
   index : @db.Db
+  /// Which index it was last told of, and has.
+  mut index_told : String
   mut people : Int32
   /// Where the other hosts are.
   mut addresses : Map[String, String]
@@ -118,6 +120,11 @@ async fn Home::new(index : @db.Db, from : String, volume : String) -> Home? {
     admin,
     index,
     people: 0,
+    index_told: if admin is Some(_) {
+      digest_of(index)
+    } else {
+      ""
+    },
     addresses: Map([]),
     dues: Map([]),
     locks: Map([]),

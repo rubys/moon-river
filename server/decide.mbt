@@ -36,7 +36,12 @@ priv struct Decider {
   pause : Int64
   /// For the pages about all events, and which those are now (pages.mbt).
   common : @app.Site
-  pages : String
+  made_with : String
+  mut pages : String
+  /// Which index this has (`digest_of`), for hosts to know if theirs is another.
+  mut index : String
+  /// The host where new events start, if they can be made here.
+  new_on : String?
 }
 
 ///|
@@ -83,6 +88,7 @@ async fn Decider::new(volume : String) -> Decider {
       "CREATE TABLE IF NOT EXISTS decisions (version INTEGER PRIMARY KEY, name TEXT NOT NULL, said TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL)",
       "CREATE INDEX IF NOT EXISTS decisions_name ON decisions (name, version)", "CREATE TABLE IF NOT EXISTS forced (name TEXT NOT NULL, turn TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (name, turn))",
       "CREATE TABLE IF NOT EXISTS passwords (n INTEGER PRIMARY KEY, userid TEXT NOT NULL UNIQUE, line TEXT NOT NULL, sent INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS created (name TEXT PRIMARY KEY, path TEXT NOT NULL, year INTEGER NOT NULL, location INTEGER NOT NULL, key TEXT NOT NULL, title TEXT NOT NULL, date TEXT NOT NULL, host TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, made INTEGER NOT NULL, sent INTEGER NOT NULL)",
       "CREATE TABLE IF NOT EXISTS resets (hash TEXT PRIMARY KEY, userid TEXT NOT NULL, link TEXT NOT NULL, at INTEGER NOT NULL)",
     ] {
     db.exec(sql, [])
@@ -101,10 +107,21 @@ async fn Decider::new(volume : String) -> Decider {
     ])
   }
   // (It stays open, unlike the one above.)
-  let common = common_site(open_database("\{volume}/index.sqlite3"), None)
+  let new_on = env("NEW_EVENTS_ON")
+  if new_on is Some(host) && !hosts.contains(host) {
+    fail("NEW_EVENTS_ON is \{host}, and the index has no such host")
+  }
+  let common = {
+    ..common_site(open_database("\{volume}/index.sqlite3"), None),
+    creates: new_on is Some(_),
+  }
+  let made_with = made_with(common)
   let decider : Decider = {
     common,
-    pages: pages_of(common.db, made_with(common)),
+    made_with,
+    new_on,
+    index: digest_of(common.db),
+    pages: pages_of(common.db, made_with),
     db,
     volume,
     people: db.count("SELECT coalesce(max(n), 0) FROM passwords", []).to_int(),
@@ -162,7 +179,17 @@ async fn Decider::new(volume : String) -> Decider {
       }
     }
   })
+  decider.put_back()
   decider
+}
+
+///|
+/// Passwords that aren't in the cloud's index yet count here all the same.
+fn Decider::put_back(self : Decider) -> Unit raise {
+  for
+    row in self.db.query("SELECT line, userid FROM passwords WHERE sent = 0", []) {
+    self.common.db.exec("UPDATE users SET password = ? WHERE userid = ?", row)
+  }
 }
 
 ///|
@@ -226,8 +253,18 @@ fn Decider::decide(
 }
 
 ///|
-fn Decider::told(self : Decider, after : Int32, people : Int32?) -> Told raise {
+fn Decider::told(
+  self : Decider,
+  after : Int32,
+  people : Int32?,
+  index : String?,
+) -> Told raise {
   {
+    index: if index is Some(index) && index != self.index {
+      Some(self.index)
+    } else {
+      None
+    },
     people: match people {
       Some(people) if people != self.people =>
         Some({
@@ -260,6 +297,7 @@ async fn Decider::hosts(
   after : Int32,
   wait : Int32,
   people : Int32?,
+  index : String?,
 ) -> Told {
   let end = @async.now() + wait.to_int64()
   for ;; {
@@ -267,8 +305,9 @@ async fn Decider::hosts(
     let left = end - @async.now()
     if self.version != after ||
       left <= 0 ||
-      (people is Some(people) && people != self.people) {
-      return self.told(after, people)
+      (people is Some(people) && people != self.people) ||
+      (index is Some(index) && index != self.index) {
+      return self.told(after, people, index)
     }
     @async.with_timeout(left.to_int(), () => self.ready.wait()) catch {
       e if @async.is_being_cancelled() => raise e
@@ -339,16 +378,18 @@ fn Decider::set_password(
     Text(line),
   ])
   self.people = n
+  self.common.db.exec("UPDATE users SET password = ? WHERE userid = ?", [
+    Text(line),
+    Text(userid),
+  ])
   self.ready.broadcast()
 }
 
 ///|
-/// Puts passwords that were changed in the index in the cloud, for hosts that start later, for as long as this runs. It's the
-/// index as it is there now that they're put in, as something else may have changed it.
+/// Puts what was changed here in the index in the cloud: passwords, and events that were made, for as long as this runs. It's the
+/// index as it is there now that they're put in, as something else may have changed it. What's in it then, this has too.
 async fn Decider::publish(self : Decider) -> Unit {
-  let folder = "\{self.volume}/publish"
-  let file = "\{folder}/index.sqlite3"
-  @fs.mkdir(folder, recursive=true, allow_exist=true)
+  let source = Source::Cloud(signer(self.cloud))
   let mut failures = 0
   for ;; {
     let last = self.people
@@ -356,18 +397,18 @@ async fn Decider::publish(self : Decider) -> Unit {
       "SELECT userid, line FROM passwords WHERE sent = 0",
       [],
     )
-    if lines.is_empty() {
+    let events = self.created("sent = 0", [])
+    if lines.is_empty() && events.is_empty() {
       self.ready.wait()
       continue
     }
     try {
-      for beside in ["", "-wal", "-shm"] {
-        if @fs.exists("\{file}\{beside}") {
-          @fs.remove("\{file}\{beside}")
+      for event in events {
+        if !event.made {
+          self.make(event)
         }
       }
-      let sign = signer(self.cloud)
-      Source::Cloud(sign).fetch("index", folder)
+      let file = fetch_beside(source, "\{self.volume}/publish")
       let index = open_database(file)
       {
         defer index.sql.close()
@@ -379,11 +420,18 @@ async fn Decider::publish(self : Decider) -> Unit {
               [line, name],
             )
           }
+          for event in events {
+            event.list_in(index)
+          }
         })
         ignore(index.query("PRAGMA wal_checkpoint(TRUNCATE)", []))
       }
       let response = @async.with_timeout(30_000, () => {
-        put(sign("PUT", "db/index.sqlite3"), @fs.read_file(file).binary(), {})
+        put(
+          signer(self.cloud)("PUT", "db/index.sqlite3"),
+          @fs.read_file(file).binary(),
+          {},
+        )
       })
       if response.code != 200 {
         fail("the cloud answered \{response.code}")
@@ -391,13 +439,23 @@ async fn Decider::publish(self : Decider) -> Unit {
       self.db.exec("UPDATE passwords SET sent = 1 WHERE n <= ?", [
         @db.int(last.to_int64()),
       ])
-      say("the index has \{lines.length()} new passwords")
+      adopt(self.common.db, file)
+      self.put_back()
+      self.index = digest_of(self.common.db)
+      self.pages = pages_of(self.common.db, self.made_with)
+      for event in events {
+        self.begin(event)
+      }
+      self.ready.broadcast()
+      say(
+        "the index has \{lines.length()} new passwords and \{events.length()} new events",
+      )
       failures = 0
     } catch {
       e if @async.is_being_cancelled() => raise e
       e => {
         failures += 1
-        note("ERROR", "new passwords aren't in the index yet: \{e}")
+        note("ERROR", "what was changed isn't in the index yet: \{e}")
         @async.sleep(@cmp.minimum(1000 << @cmp.minimum(failures, 5), 30_000))
       }
     }
@@ -750,6 +808,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
             number("after"),
             @cmp.minimum(number("wait"), WAITING),
             given.get("people").bind(@web.cast_int).map(n => n.to_int()),
+            given.get("index"),
           )
           answer(200, ToJson::to_json(told))
         }
@@ -797,6 +856,7 @@ async fn admin_main(address : @socket.Addr) -> Unit {
               (
                 {
                   people: None,
+                  index: None,
                   version: decider.version,
                   addresses: decider.hosts,
                   events: decider.said.get(report.name).iter().collect(),

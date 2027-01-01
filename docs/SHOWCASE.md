@@ -42,7 +42,8 @@ Until then both run, as separate apps, and each event is in one or the other: th
 | The map with the studios, a studio's events, a year's, and all of them | ported, compared with Rails for every studio and year, and tried in a browser. Only with `EVENTS_FROM` |
 | The documentation, at `/docs/` | showcase's own, made by Rails when `bin/assets` is run: every page compared, and every link followed. A change there is here once that's run again |
 | Choosing a new password by email | redesigned, on the admin's machine (below) |
-| Creating events, studios' and users' accounts, regions, and the rest of the index | not yet |
+| A studio's owner makes an event | redesigned, on the admin's machine (below) |
+| Studios' and users' accounts, regions, and the rest of the index | not yet |
 
 ## Differences
 
@@ -66,6 +67,16 @@ These are meant, and allowed for in the comparison.
 - It says where to go afterwards, which can only be a page here. Showcase's can be any address.
 - The new password is asked for twice, and nothing else about the person can be changed there. It counts within seconds, so there's no progress to show.
 - The email has no logo.
+
+### Making an event
+
+- It's there when the form is answered. Showcase says to allow two minutes, and shows how far it is.
+- It starts with the name and the date that it was given, where showcase's is called Showcase and has none.
+- It starts on the host that's set for new ones, not on the nearest or where the studio's others are.
+- An event of one day has that day for a date, and not from that day to the same.
+- A name without a letter or digit that an address can have gives `event`. Showcase refuses it, as it has no key.
+- Refused, and not by showcase: an end before the start, a year that's far off, a name whose database is there already, and a second event in a year where the only one has the key `showcase`. That one's address and its database's name would change, and here nothing can rename them yet.
+- The form sent twice makes one event.
 
 ### Copies of events in the cloud
 

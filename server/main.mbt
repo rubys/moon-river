@@ -182,6 +182,7 @@ async fn site(name : String, db : @db.Db, auth : @app.Auth?) -> @app.Site {
     maps: {},
     demo: None,
     campfire: env("CAMPFIRE_INVITE_URL"),
+    creates: false,
   }
 }
 
@@ -618,7 +619,7 @@ async fn main {
     if home is Some(home) {
       background.spawn_bg(no_wait=true, () => home.run())
       if home.admin is Some(admin) && sites is Many(events) {
-        background.spawn_bg(no_wait=true, () => home.follow(admin))
+        background.spawn_bg(no_wait=true, () => home.follow(admin, events))
         background.spawn_bg(no_wait=true, () => events.settle_all(home, live))
       }
     }
@@ -799,6 +800,11 @@ async fn main {
               opened = Some((events, event))
             }
             (event.site, () => event.done())
+          } else if home is Some({ admin: Some(_), .. }) &&
+            request.headers.get("x-event") is Some(_) {
+            // The front says that it's an event of this host's, which hasn't heard of it yet.
+            elsewhere(Soon, asked, request, conn)
+            return
           } else {
             // The pages about all of them.
             (events.common, () => ())

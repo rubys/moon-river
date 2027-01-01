@@ -40,5 +40,5 @@ await p.a.stop("SIGTERM"); is("without the hosts too", (await Promise.all(pages.
 await f.stop(); f = await front(set, p.dir + "/kept", undefined, p.ports.front, files); is("also from a front that has only just started", `${(await at("/studios/")).status} ${/Beta/.test((await at("/studios/")).text)}`, "200 true");
 // An admin's machine that's far away, or doesn't answer: nobody waits for it.
 const never = createServer(() => { }).listen(0, "127.0.0.1"); await f.stop(); f = await front({ ...set, ADMIN_URL: `http://127.0.0.1:${never.address().port}` }, p.dir + "/kept", undefined, p.ports.front, files);
-const from = Date.now(), quick = await at("/studios/"); is("one that has just started doesn't wait for the admin's machine", `${quick.status} ${Date.now() - from < 1500}`, "200 true"); never.closeAllConnections(); never.close();
+const from = Date.now(), quick = await at("/studios/"); is("one that has just started doesn't wait for the admin's machine", `${quick.status} ${Date.now() - from < 1500}`, "200 true"); await sleep(4500); const then = Date.now(); await at("/2027/beta/"); await at("/2027/beta/"); is("nor does anyone wait again and again", Date.now() - then < 1500, true); never.closeAllConnections(); never.close();
 await f.stop(); await p.end(); console.log(hosts.bad ? `${hosts.bad} failed` : "all passed"); process.exit(hosts.bad ? 1 : 0);

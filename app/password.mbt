@@ -4,7 +4,7 @@
 ///|
 /// Asks who it is. `link` is where to go once it's done.
 pub fn password_asked(link : String, problem : String?) -> @web.Html {
-  password_page("Password Reset", password_ask(link, problem))
+  plain_page("Password Reset", password_ask(link, problem))
 }
 
 ///|
@@ -13,7 +13,7 @@ pub fn password_chosen(
   token : String,
   problem : String?,
 ) -> @web.Html {
-  password_page("New password", password_choose(userid, token, problem))
+  plain_page("New password", password_choose(userid, token, problem))
 }
 
 ///|
@@ -26,7 +26,7 @@ pub fn password_said(
   let body = @web.Out::new()
   body.raw("<p>\{@web.escape(text)}</p>")
   body.raw("<p><a href=\"\{@web.escape(to.0)}\">\{@web.escape(to.1)}</a></p>")
-  password_page(title, body.html())
+  plain_page(title, body.html())
 }
 
 ///|

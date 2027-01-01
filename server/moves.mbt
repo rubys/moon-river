@@ -34,6 +34,8 @@ priv struct Told {
   events : Array[@moving.Said]
   /// Passwords that were changed, if it was asked for them and there are any.
   people : People?
+  /// Which index is the one now (`digest_of`), if it was asked and that's another than the host's.
+  index : String?
 }
 
 ///|
@@ -104,6 +106,7 @@ async fn Home::hear(self : Home, told : Told, all~ : Bool) -> Unit {
     addresses: told.addresses,
     events: said.values().collect(),
     people: None,
+    index: None,
   }
   let file = "\{self.volume}/home/\{SAID}"
   @fs.write_file(
@@ -174,14 +177,82 @@ async fn Home::meet(self : Home, people : People) -> Unit {
 }
 
 ///|
+/// Something short that differs when an index says something else, other than passwords.
+fn digest_of(index : @db.Db) -> String raise {
+  @cloud.hex(@cloud.sha256(@utf8.encode(@app.said_in(index))))[:16].to_owned()
+}
+
+///|
+/// Has an index say what the one in `file` does, while it's in use.
+fn adopt(index : @db.Db, file : String) -> Unit raise {
+  // (Neither of these can be done in a transaction.)
+  index.exec("PRAGMA foreign_keys = OFF", [])
+  defer (index.exec("PRAGMA foreign_keys = ON", []) catch { _ => () })
+  index.exec("ATTACH ? AS new", [Text(file)])
+  defer (index.exec("DETACH new", []) catch { _ => () })
+  index.transaction(() => {
+    for
+      row in index.query(
+        "SELECT name FROM new.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name IN (SELECT name FROM main.sqlite_master WHERE type = 'table')",
+        [],
+      ) {
+      guard row is [Text(table)] else { continue }
+      index.exec("DELETE FROM main.\"\{table}\"", [])
+      index.exec(
+        "INSERT INTO main.\"\{table}\" SELECT * FROM new.\"\{table}\"",
+        [],
+      )
+    }
+  })
+}
+
+///|
+/// The index as it is in the cloud, in a file beside the one that's used.
+async fn fetch_beside(source : Source, folder : String) -> String {
+  let file = "\{folder}/index.sqlite3"
+  @fs.mkdir(folder, recursive=true, allow_exist=true)
+  for beside in ["", "-wal", "-shm", "-journal"] {
+    if @fs.exists("\{file}\{beside}") {
+      @fs.remove("\{file}\{beside}")
+    }
+  }
+  source.fetch("index", folder)
+  file
+}
+
+///|
+/// The index has changed: there are other events, or others may come in. From here on it counts here too, without a start.
+async fn Events::renew(self : Events, home : Home, index : String) -> Unit {
+  adopt(home.index, fetch_beside(self.from, "\{self.volume}/renew"))
+  let now = listed(home.index)
+  let gone = self.listed
+    .keys()
+    .filter(path => {
+      path != "demo" && !now.contains(path) && !self.open.contains(path)
+    })
+    .collect()
+  for path in gone {
+    self.listed.remove(path)
+  }
+  for path, event in now {
+    self.listed[path] = event
+  }
+  // Passwords that were changed here may not be in it yet, so they're asked for again.
+  home.people = 0
+  home.index_told = index
+  write_passwords(home.index, self.volume)
+  say("the index is new: \{now.length()} events")
+}
+
+///|
 /// Asks for what's new, for as long as this runs. An answer comes when there's something, or after a while.
-async fn Home::follow(self : Home, admin : Admin) -> Unit {
+async fn Home::follow(self : Home, admin : Admin, events : Events) -> Unit {
   let mut failures = 0
   for ;; {
     try {
       let version = self.version
       let told = admin.ask(
-        "/hosts?host=\{self.host}&after=\{version}&wait=\{WAITING}&people=\{self.people}",
+        "/hosts?host=\{self.host}&after=\{version}&wait=\{WAITING}&people=\{self.people}&index=\{self.index_told}",
       )
       if told.version < version {
         // As if it had been put back to how it was before: its next decisions would be taken for old ones.
@@ -193,6 +264,9 @@ async fn Home::follow(self : Home, admin : Admin) -> Unit {
         self.meet(people)
       }
       self.hear(told, all=true)
+      if told.index is Some(index) {
+        events.renew(self, index)
+      }
       if failures > 0 {
         say("the admin's machine answers again")
       }
@@ -331,9 +405,13 @@ priv struct Look {
 ///|
 /// Does what's to be done about events that are being moved, for as long as this runs. None waits for another.
 async fn Events::settle_all(self : Events, home : Home, live : Live?) -> Unit {
-  let paths : Map[String, String] = Map([])
-  for path, event in self.listed {
-    paths[event.name] = path
+  let path_of = (name : String) => {
+    for path, event in self.listed {
+      if event.name == name {
+        return Some(path)
+      }
+    }
+    None
   }
   let looks : Map[String, Look] = Map([])
   let running : Map[String, Unit] = Map([])
@@ -370,7 +448,7 @@ async fn Events::settle_all(self : Events, home : Home, live : Live?) -> Unit {
             None => 0
           }
           let look : Look = try
-            self.settle(home, live, name, paths.get(name))
+            self.settle(home, live, name, path_of(name))
           catch {
             e if @async.is_being_cancelled() => raise e
             e => {

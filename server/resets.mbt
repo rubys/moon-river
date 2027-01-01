@@ -244,6 +244,12 @@ async fn Decider::for_front(
   ) catch {
     _ => return @web.Response::text("That can't be read.\n", status=400)
   }
+  if asked.path.split("/").map(part => part.to_owned()).collect()
+    is ["", "studios", key, "request"] {
+    return self
+      .new_event(asked, @web.unescape(key, plus=false))
+      .with_header("Cache-Control", "no-store")
+  }
   if !asked.path.has_prefix("/password/") {
     if asked.meth != "GET" {
       return @web.Response::text("There's nothing here.\n", status=404)

@@ -404,6 +404,7 @@ async fn Events::open_demo(
     }),
     index: None,
     campfire: None,
+    creates: false,
     // Anyone could fill the disk, or have their files among those of the events.
     storage: None,
     cloud: None,
