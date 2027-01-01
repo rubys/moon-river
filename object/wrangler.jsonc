@@ -9,7 +9,7 @@
   "durable_objects": { "bindings": [{ "name": "EVENT", "class_name": "Event" }, { "name": "INDEX", "class_name": "Index" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Event", "Index"] }],
   // Whose host it is, and where copies go: the trial's. It needs HOST_KEY (bin/key host cloudflare), AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
-  "vars": { "ADMIN_URL": "https://helsinki.showcase.party", "AWS_ENDPOINT_URL_S3": "https://s3.helsinki.showcase.party", "AWS_REGION": "us-east-1", "BUCKET_NAME": "showcase" },
+  "vars": { "ADMIN_URL": "https://moon-river-admin.showcase.party", "AWS_ENDPOINT_URL_S3": "https://s3.helsinki.showcase.party", "AWS_REGION": "us-east-1", "BUCKET_NAME": "showcase" },
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

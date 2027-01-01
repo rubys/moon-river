@@ -4,7 +4,7 @@
 set -eu; cd "$(dirname "$0")"; port=${PORT:-9010}
 [ -s admin.env ] || { echo "there's no admin.env" >&2; exit 1; }
 [ ! -e volume/handed-over ] || { echo "it was handed over: $(cat volume/handed-over)" >&2; exit 1; }
-if docker inspect moon-river-admin >/dev/null 2>&1; then docker stop -t 30 moon-river-admin >/dev/null; docker rm moon-river-admin >/dev/null; fi
+if docker container inspect moon-river-admin >/dev/null 2>&1; then docker stop -t 30 moon-river-admin >/dev/null; docker rm moon-river-admin >/dev/null; fi
 docker run -d --name moon-river-admin --restart unless-stopped --stop-timeout 30 --log-opt max-size=10m --log-opt max-file=3 \
   --env-file admin.env -e RAILS_DB_VOLUME=/volume -v "$PWD/volume:/volume" -p "$port:3000" moon-river-admin bin/moon-river --admin >/dev/null
 for _ in $(seq 60); do if said=$(curl -fsS -m 5 "http://127.0.0.1:$port/health" 2>/dev/null); then echo "$said"; exit; fi; sleep 0.5; done

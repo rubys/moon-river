@@ -9,6 +9,6 @@
   "preview_urls": false,
   "kv_namespaces": [{ "binding": "KEPT" }],
   "services": [{ "binding": "OBJECT", "service": "moon-river" }],
-  "vars": { "ADMIN_URL": "https://helsinki.showcase.party" },
+  "vars": { "ADMIN_URL": "https://moon-river-admin.showcase.party" },
   "observability": { "enabled": true }
 }
