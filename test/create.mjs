@@ -56,6 +56,9 @@ p.off("b"); const quiet = await make("beta", "Quiet", `${year}-07-04`), waits = 
 // Someone else's been added to the index by something else, as showcase would.
 { const now = p.dir + "/now.sqlite3"; writeFileSync(now, p.cloud.files.get("db/index.sqlite3").body); sql(now, `INSERT INTO users (id, userid, password, sites) VALUES (9, 'newcomer', '${line("newcomer")}', 'Beta')`); p.cloud.put("db/index.sqlite3", readFileSync(now)); }
 const beside = await make("beta", "Beside", `${year}-07-05`); is("what's changed elsewhere is kept, and hosts hear of that too", `${index("SELECT count(*) FROM users WHERE id = 9")} ${await soon(async () => (await at(beside.to + "people", "newcomer")).status === 200, 3000)}`, "1 true");
+// What's replaced may be seen as it was before for a while, from elsewhere.
+{ const now = p.dir + "/now.sqlite3"; writeFileSync(now, p.cloud.files.get("db/index.sqlite3").body); sql(now, `INSERT INTO users (id, userid, password, sites) VALUES (10, 'latecomer', '${line("latecomer")}', 'Beta')`); p.cloud.put("db/index.sqlite3", readFileSync(now)); }
+p.cloud.late = 6; const behind = await make("beta", "Behind", `${year}-07-06`); is("a host that's given the index from before asks again", `${behind.status} ${await soon(async () => (await at(behind.to + "people", "latecomer")).status === 200, 5000)} ${p.cloud.behind}`, "303 true 0"); p.cloud.late = 0;
 
 // A password that's changed while an index without it is sent, and that can't be sent itself for a while.
 const word = who => ({ headers: { Authorization: "Basic " + btoa(`${who}:new one`) } }); p.cloud.faults = [undefined, "slow", ...Array(6).fill("refuse")]; const meanwhile = make("beta", "Meanwhile", `${year}-07-01`); await soon(() => p.cloud.faults.length < 7); await sleep(100);

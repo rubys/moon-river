@@ -151,7 +151,7 @@ async fn Decider::has_of(self : Decider, name : String, host : String) -> Bool {
   let response = @async.with_timeout(20_000, () => {
     let (response, data) = @http.get(
       signer(self.cloud)("GET", "db/\{name}.sqlite3"),
-      headers={ "Range": "bytes=0-0" },
+      headers=strictly({ "Range": "bytes=0-0" }),
     )
     ignore(data.binary())
     response

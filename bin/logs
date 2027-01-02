@@ -30,7 +30,7 @@ def address(method, key, query={}):
     return f'{end}{path}?{asked}&X-Amz-Signature={signature}'
 
 def ask(method, key, query={}):
-    with urllib.request.urlopen(urllib.request.Request(address(method, key, query), method=method), timeout=60) as answer: return answer.read()
+    with urllib.request.urlopen(urllib.request.Request(address(method, key, query), method=method, headers={'X-Tigris-Consistent': 'true'}), timeout=60) as answer: return answer.read()
 
 def there():
     """Every file in the cloud, and how large it is."""

@@ -221,9 +221,39 @@ async fn fetch_beside(source : Source, folder : String) -> String {
 }
 
 ///|
+/// The index that the admin's machine told of, in a file. What's fetched just after it was replaced may still be the one before.
+async fn Events::fetch_told(
+  self : Events,
+  home : Home,
+  index : String,
+) -> String {
+  for wait = 100, tries = 1 {
+    let file = fetch_beside(self.from, "\{self.volume}/renew")
+    let has = {
+      let new = open_database(file)
+      defer new.sql.close()
+      digest_of(new)
+    }
+    if has == index {
+      break file
+    }
+    if tries == 8 {
+      // Something else writes it too, or it has changed again, which will be told.
+      note(
+        "ERROR",
+        "the index in the cloud isn't the one that the admin's machine told \{home.host} of: it has \{has}, and not \{index}. It's used as it is",
+      )
+      break file
+    }
+    @async.sleep(wait)
+    continue @cmp.minimum(wait * 2, 2000), tries + 1
+  }
+}
+
+///|
 /// The index has changed: there are other events, or others may come in. From here on it counts here too, without a start.
 async fn Events::renew(self : Events, home : Home, index : String) -> Unit {
-  adopt(home.index, fetch_beside(self.from, "\{self.volume}/renew"))
+  adopt(home.index, self.fetch_told(home, index))
   let now = listed(home.index)
   let gone = self.listed
     .keys()

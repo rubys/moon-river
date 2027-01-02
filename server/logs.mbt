@@ -258,9 +258,10 @@ async fn Kept::send(self : Kept, file : String) -> Unit {
     // It may be there: the answer was lost, or the cloud hung up as the name's taken.
     e => {
       let there = @async.with_timeout(20_000, () => {
-        let (response, client) = @http.get_stream(address("GET"), headers={
-          "Range": "bytes=0-0",
-        })
+        let (response, client) = @http.get_stream(
+          address("GET"),
+          headers=strictly({ "Range": "bytes=0-0" }),
+        )
         client.close()
         response.code
       })

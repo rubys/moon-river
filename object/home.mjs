@@ -162,9 +162,10 @@ export class Home {
     this.planned = undefined; this.plan();
   }
 
+  /** Asks the cloud. (The last header is as in `strictly`, server/cloud.mbt.) */
   async ask(method, key, { signed = {}, headers = {}, query = '[]', body } = {}) {
     const e = this.env, cloud = { endpoint: e.AWS_ENDPOINT_URL_S3 || 'https://fly.storage.tigris.dev', bucket: e.BUCKET_NAME, region: e.AWS_REGION || 'auto', id: e.AWS_ACCESS_KEY_ID, secret: e.AWS_SECRET_ACCESS_KEY };
-    return fetch(address(JSON.stringify(cloud), method, key, Math.floor(Date.now() / 1000), JSON.stringify(signed), query), { method, headers: { ...signed, ...headers }, body, signal: AbortSignal.timeout(60_000) });
+    return fetch(address(JSON.stringify(cloud), method, key, Math.floor(Date.now() / 1000), JSON.stringify(signed), query), { method, headers: { ...signed, ...headers, 'X-Tigris-Consistent': 'true' }, body, signal: AbortSignal.timeout(60_000) });
   }
 
   /** The number of the last copy after the `n`th that this turn has in the cloud, or `n` if there's none. */

@@ -13,7 +13,9 @@ export async function bucket(port = 0) {
     log_faults: [],
     /** A promise: what's listed is as it was when it was asked for, and answered only then. `held` counts those. */
     hold: null, held: 0,
-    put(key, body, meta = {}) { const etag = `"${createHash("md5").update(body).digest("hex")}"`; files.set(key, { body, etag, meta }); return etag; },
+    /** How many times a file that's been replaced is then given as it was before, as happens for a while when that was done far away. `behind`: how many are left. */
+    late: 0, behind: 0,
+    put(key, body, meta = {}) { const etag = `"${createHash("md5").update(body).digest("hex")}"`; files.set(key, { body, etag, meta, before: files.has(key) ? { ...files.get(key), before: undefined } : undefined }); return etag; },
     /** An event's copies, in order. */
     copies: name => [...files.keys()].filter(k => k.startsWith(`history/${name}/`)).sort(),
     puts: () => log.filter(l => l.startsWith("PUT") && !l.startsWith("PUT logs/")),
@@ -27,6 +29,8 @@ export async function bucket(port = 0) {
       const body = Buffer.concat(parts), end = (code, headers = {}, said = "") => r.writeHead(code, headers).end(said), v = n => u.searchParams.get(n);
       const key = decodeURIComponent(u.pathname.replace(/^\/[^/]+\//, "")), signed = (v("X-Amz-SignedHeaders") ?? "").split(";"), had = files.get(key);
       if (!v("X-Amz-Signature") || !signed.includes("host") || Object.keys(q.headers).some(h => h.startsWith("x-amz-") && !signed.includes(h))) { log.push(`${q.method} ${key} unsigned`); return end(403); }
+      // Nothing of ours may leave this out: `strictly`, server/cloud.mbt. (A real one would answer, and might be behind.)
+      if (q.headers["x-tigris-consistent"] !== "true") { log.push(`${q.method} ${key} not strict`); return end(400); }
       if (q.method === "GET" && !key) {
         if (v("list-type") !== "2") return end(400);
         log.push(`LIST ${v("prefix")}`);
@@ -38,6 +42,7 @@ export async function bucket(port = 0) {
       if (q.method === "GET") {
         log.push(`GET ${key}`);
         if (!had) return end(404);
+        if (had.before && it.behind > 0) { it.behind--; return end(200, { ETag: had.before.etag, ...had.before.meta }, had.before.body); }
         const headers = { ETag: had.etag, ...had.meta }, part = q.headers.range === "bytes=0-0";
         return end(part ? 206 : 200, headers, part ? had.body.subarray(0, 1) : had.body);
       }
@@ -50,7 +55,7 @@ export async function bucket(port = 0) {
       if (fault === "hang") return log.push(`PUT ${key} hangs`);
       if (fault === "drop") { log.push(`PUT ${key} dropped`); return r.destroy(); }
       if (q.headers["if-none-match"] === "*" && had) { log.push(`PUT ${key} 412`); return end(412); }
-      if (had) log.push(`REPLACED ${key}`);
+      if (had) { log.push(`REPLACED ${key}`); it.behind = it.late; }
       const etag = it.put(key, body, Object.fromEntries(Object.entries(q.headers).filter(([h]) => h.startsWith("x-amz-meta-"))));
       log.push(`PUT ${key} ${fault === "lose" ? "lost" : 200}`);
       if (fault === "lose") return r.destroy();

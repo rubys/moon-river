@@ -31,6 +31,16 @@ fn signer(cloud : @cloud.Cloud) -> (String, String) -> String {
 }
 
 ///|
+/// What every request to the cloud has to say. Tigris keeps a bucket in many places at once. Without this, one place can be seconds behind
+/// another, and two that each add a file by the same name are both told that they did. Others take no notice of it.
+fn strictly(
+  headers : Map[@http.CaseInsensitiveString, String],
+) -> Map[@http.CaseInsensitiveString, String] {
+  headers["X-Tigris-Consistent"] = "true"
+  headers
+}
+
+///|
 /// Starts putting a file of `size` bytes at a signed address: what's in it is to be written, and the client closed.
 /// S3 refuses a file that it isn't told the size of, and the library leaves that out unless it's given for the request itself.
 async fn putting(
@@ -45,7 +55,7 @@ async fn putting(
     }
     _ => fail("no address: \{url}")
   }
-  let client = @http.Client(host, headers~)
+  let client = @http.Client(host, headers=strictly(headers))
   errdefer client.close()
   client.request(Put, path, extra_headers={ "Content-Length": size.to_string() })
   client
@@ -96,9 +106,10 @@ async fn there(source : @web.Source) -> (@web.Source, Int64)? {
     }
     File(_) => None
     Address(url, size) => {
-      let (response, client) = @http.get_stream(url, headers={
-        "Range": "bytes=0-0",
-      })
+      let (response, client) = @http.get_stream(
+        url,
+        headers=strictly({ "Range": "bytes=0-0" }),
+      )
       defer client.close()
       if response.code is (200 | 206) {
         Some((source, size))
@@ -139,9 +150,10 @@ async fn Download::next(self : Download, n : Int32) -> Bytes {
       let client = match self.client {
         Some(client) => client
         None => {
-          let (response, client) = @http.get_stream(self.url, headers={
-            "Range": "bytes=\{self.at}-",
-          })
+          let (response, client) = @http.get_stream(
+            self.url,
+            headers=strictly({ "Range": "bytes=\{self.at}-" }),
+          )
           self.client = Some(client)
           if response.code != 206 {
             raise Refused(response.code)

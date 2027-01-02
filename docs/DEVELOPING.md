@@ -135,6 +135,7 @@ With `HOST`, this server is the host of that name in the index's `hosts`, for `m
 `RAILS_DB_VOLUME` on a disk that stays: what hasn't been sent when a machine ends is sent when it's back. Other events are as in a trial, and so are all of them without `HOST`. **The trial on Fly.io has none, and its key can't write.**
 
 Each copy is a new file, `history/2027-boston/1-iad/000042.sqlite3`: the event, the host's turn to have it (see "Moving events"), and a number that goes up. **None is ever replaced or removed.**
+On Tigris, a bucket that's in many places (Global) only keeps to that, and only shows what's newest, for requests that say `X-Tigris-Consistent: true`. Everything here says so (`strictly` in `server/cloud.mbt`), and the stand-in in `test/bucket.mjs` refuses what doesn't. A browser that's sent there for a song can't.
 A machine without the event starts from the last of them or, if there's none, from `db/2027-boston.sqlite3`, which is never written. So nothing reaches showcase or the admin's machine this way yet.
 
 | | |

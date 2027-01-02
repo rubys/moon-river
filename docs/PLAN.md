@@ -51,6 +51,9 @@
 - Live updates come from Moon River itself. The way to have Navigator send them stays until showcase goes. More pages can follow, one at a time: a page is told that something changed, and asks for itself again.
 - SQLite is the only database, until there's a clear need for another.
 
+- Storage is Tigris. Once Moon River takes over it's showcase's own bucket, so that songs are where an event says also if it goes back to showcase. Until then it's a fork of that, which can be changed without changing the original. **Only one program writes the index.**
+- Whoever looks after it is told on the phone, with Pushover for now, and it will be more than one person. What's sent names a host and what's wrong, and never an event or a person. Copies are kept at home as well.
+
 ## Where an event is, and moving it
 
 A first design, to be made better as better ways are found. It's for one failure at a time.
@@ -80,7 +83,6 @@ Every decision has a number, so that what's late or was meant for an earlier mov
 
 ## Undecided
 
-- How the person is told: on the phone, by Sentry or by email.
 - Whether events run on servers, on Cloudflare as Durable Objects, or both. `object/` is the second, to be tried with a real event that's over. The idea is that an event's object is only there while the event is: it's fetched from the cloud when it's first asked for, and saved there, checked and cleared once it's over. What people see before they sign in would be plain files.
 
 ## Risks

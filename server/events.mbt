@@ -135,7 +135,10 @@ async fn Source::fetch(self : Source, name : String, volume : String) -> Unit {
     }
     Cloud(sign) =>
       @async.with_timeout(30000, () => {
-        let (response, data) = @http.get(sign("GET", "db/\{name}.sqlite3"))
+        let (response, data) = @http.get(
+          sign("GET", "db/\{name}.sqlite3"),
+          headers=strictly({}),
+        )
         match response.code {
           200 => data.binary()
           404 => raise Missing(name)

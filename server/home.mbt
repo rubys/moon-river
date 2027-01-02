@@ -272,6 +272,7 @@ async fn newest(
           lasting=300,
           query=@cloud.listing(name, turn, n),
         ),
+        headers=strictly({}),
       )
       (response, data.binary())
     })
@@ -337,7 +338,10 @@ async fn Home::load(
   let started = @env.now()
   let file = "\{self.volume}/\{name}.sqlite3"
   let (response, bytes) = @async.with_timeout(30000, () => {
-    let (response, data) = @http.get(self.address("GET", key))
+    let (response, data) = @http.get(
+      self.address("GET", key),
+      headers=strictly({}),
+    )
     (response, data.binary())
   })
   match response.code {
@@ -627,9 +631,10 @@ async fn Home::put(
 /// Whether a copy that's there was sent from here.
 async fn Home::is_own(self : Home, due : Due, key : String) -> Bool {
   let response = @async.with_timeout(20000, () => {
-    let (response, client) = @http.get_stream(self.address("GET", key), headers={
-      "Range": "bytes=0-0",
-    })
+    let (response, client) = @http.get_stream(
+      self.address("GET", key),
+      headers=strictly({ "Range": "bytes=0-0" }),
+    )
     client.close()
     response
   })
